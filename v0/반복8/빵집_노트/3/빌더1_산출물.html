@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; background: #faf6ef; color: #3a2e22; line-height: 1.5; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.5rem; margin: 8px 0 4px; }
+  .lead { margin: 0 0 16px; color: #6b5b4a; font-size: .95rem; }
+  section { background: #fff; border: 1px solid #e6dccc; border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+  h2 { font-size: 1.05rem; margin: 0 0 10px; }
+  .bread { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0e8da; }
+  .bread:last-child { border-bottom: 0; }
+  .qty { display: flex; align-items: center; gap: 6px; }
+  .qty button { width: 36px; height: 36px; border: 1px solid #c9b79c; background: #fff7ea; border-radius: 8px; font-size: 1.1rem; cursor: pointer; }
+  .qty input { width: 64px; height: 36px; text-align: center; border: 1px solid #c9b79c; border-radius: 8px; font-size: 1rem; }
+  .options { display: grid; gap: 8px; }
+  .options.dates { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+  .opt { display: flex; align-items: center; gap: 8px; border: 1px solid #d9cbb4; border-radius: 8px; padding: 10px 12px; cursor: pointer; }
+  .opt.off { background: #f3efe8; color: #a39684; cursor: not-allowed; }
+  .opt small { color: #a0522d; }
+  label.field { display: block; margin-bottom: 10px; }
+  label.field span { display: block; font-size: .9rem; margin-bottom: 4px; }
+  label.field input { width: 100%; height: 40px; border: 1px solid #c9b79c; border-radius: 8px; padding: 0 10px; font-size: 1rem; }
+  .note { font-size: .88rem; color: #6b5b4a; margin: 8px 0 0; }
+  #error { color: #b3261e; font-weight: 600; margin: 0 0 10px; min-height: 1.2em; }
+  .submit { width: 100%; height: 50px; border: 0; border-radius: 10px; background: #8a4b1f; color: #fff; font-size: 1.05rem; font-weight: 700; cursor: pointer; }
+  .secondary { width: 100%; height: 44px; border: 1px solid #8a4b1f; border-radius: 10px; background: #fff; color: #8a4b1f; font-size: 1rem; cursor: pointer; margin-top: 12px; }
+  dl { margin: 0; }
+  dt { font-size: .85rem; color: #6b5b4a; margin-top: 10px; }
+  dd { margin: 2px 0 0; font-weight: 600; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>빵 예약 주문</h1>
+  <p class="lead">받으러 오시는 날의 전날 저녁 8시까지 예약해 주세요. 당일 예약은 받지 않으며, 월요일은 쉽니다.</p>
+
+  <form id="form" novalidate>
+    <section>
+      <h2>1. 빵 고르기</h2>
+      <div id="breads"></div>
+    </section>
+
+    <section>
+      <h2>2. 받으러 올 날</h2>
+      <div id="dates" class="options dates"></div>
+      <p class="note">예약하는 날의 다음 날부터 7일 안에서 고를 수 있습니다.</p>
+    </section>
+
+    <section>
+      <h2>3. 받으러 올 시간대</h2>
+      <div id="slots" class="options"></div>
+    </section>
+
+    <section>
+      <h2>4. 예약하시는 분</h2>
+      <label class="field"><span>이름</span><input id="name" type="text" autocomplete="name"></label>
+      <label class="field"><span>연락처</span><input id="phone" type="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+    </section>
+
+    <p id="error" role="alert"></p>
+    <button type="submit" class="submit">예약하기</button>
+  </form>
+
+  <section id="done" hidden>
+    <h2>예약이 끝났습니다</h2>
+    <dl id="summary"></dl>
+    <button type="button" class="secondary" id="again">새 예약 하기</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  // 이 화면에서 파는 빵. 사장님이 늘 잘 팔리는 빵을 알려 주시면 이 목록에서 그 빵만 남긴다.
+  var BREADS = ['소금빵', '식빵', '크루아상', '바게트'];
+  var SLOTS = ['오전 10시~12시', '오후 2시~5시'];
+  var CLOSED_DAY = 1;        // 월요일 휴무 (0=일 … 6=토)
+  var CUTOFF_HOUR = 20;      // 전날 저녁 8시 마감
+  var WINDOW_DAYS = 7;       // 다음 날부터 7일 안
+  var DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+  var DAY_MS = 86400000;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  // 한국 시간 기준의 '지금'. 반환된 Date는 getUTC* 로 읽는다.
+  function seoulNow() { return new Date(Date.now() + 9 * 3600000); }
+
+  function dateKey(d) {
+    return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+  }
+  function dateLabel(d) {
+    return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 (' + DAY_NAMES[d.getUTCDay()] + ')';
+  }
+
+  // 다음 날부터 7일. 각 날짜에 고를 수 없는 이유(reason)가 있으면 선택 불가.
+  function pickupDates() {
+    var now = seoulNow();
+    var today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+    var pastCutoff = now.getUTCHours() >= CUTOFF_HOUR;
+    var list = [];
+    for (var i = 1; i <= WINDOW_DAYS; i++) {
+      var d = new Date(today + i * DAY_MS);
+      var reason = '';
+      if (d.getUTCDay() === CLOSED_DAY) reason = '휴무';
+      else if (i === 1 && pastCutoff) reason = '예약 마감';
+      list.push({ key: dateKey(d), label: dateLabel(d), reason: reason });
+    }
+    return list;
+  }
+
+  function renderBreads() {
+    var box = $('breads');
+    box.innerHTML = '';
+    BREADS.forEach(function (name, idx) {
+      var row = document.createElement('div');
+      row.className = 'bread';
+      var title = document.createElement('span');
+      title.textContent = name;
+      var qty = document.createElement('div');
+      qty.className = 'qty';
+      var minus = document.createElement('button');
+      minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', name + ' 줄이기');
+      var input = document.createElement('input');
+      input.type = 'number'; input.min = '0'; input.step = '1'; input.value = '0';
+      input.inputMode = 'numeric'; input.id = 'qty-' + idx; input.setAttribute('aria-label', name + ' 개수');
+      var plus = document.createElement('button');
+      plus.type = 'button'; plus.textContent = '+'; plus.setAttribute('aria-label', name + ' 늘리기');
+      minus.addEventListener('click', function () { input.value = Math.max(0, readQty(input) - 1); });
+      plus.addEventListener('click', function () { input.value = readQty(input) + 1; });
+      input.addEventListener('change', function () { input.value = readQty(input); });
+      qty.appendChild(minus); qty.appendChild(input); qty.appendChild(plus);
+      row.appendChild(title); row.appendChild(qty);
+      box.appendChild(row);
+    });
+  }
+
+  function readQty(input) {
+    var n = Math.floor(Number(input.value));
+    return isFinite(n) && n > 0 ? n : 0;
+  }
+
+  function renderDates() {
+    var box = $('dates');
+    var chosen = selected('date');
+    box.innerHTML = '';
+    pickupDates().forEach(function (d) {
+      var label = document.createElement('label');
+      label.className = 'opt' + (d.reason ? ' off' : '');
+      var radio = document.createElement('input');
+      radio.type = 'radio'; radio.name = 'date'; radio.value = d.key;
+      radio.dataset.label = d.label;
+      radio.disabled = !!d.reason;
+      if (!d.reason && d.key === chosen) radio.checked = true;
+      var text = document.createElement('span');
+      text.textContent = d.label;
+      label.appendChild(radio); label.appendChild(text);
+      if (d.reason) {
+        var why = document.createElement('small');
+        why.textContent = d.reason;
+        label.appendChild(why);
+      }
+      box.appendChild(label);
+    });
+  }
+
+  function renderSlots() {
+    var box = $('slots');
+    box.innerHTML = '';
+    SLOTS.forEach(function (s) {
+      var label = document.createElement('label');
+      label.className = 'opt';
+      var radio = document.createElement('input');
+      radio.type = 'radio'; radio.name = 'slot'; radio.value = s;
+      var text = document.createElement('span');
+      text.textContent = s;
+      label.appendChild(radio); label.appendChild(text);
+      box.appendChild(label);
+    });
+  }
+
+  function selected(name) {
+    var el = document.querySelector('input[name="' + name + '"]:checked');
+    return el ? el.value : '';
+  }
+
+  function fail(msg) { $('error').textContent = msg; return false; }
+
+  $('form').addEventListener('submit', function (e) {
+    e.preventDefault();
+    $('error').textContent = '';
+
+    var items = [];
+    BREADS.forEach(function (name, idx) {
+      var n = readQty($('qty-' + idx));
+      if (n > 0) items.push({ bread: name, count: n });
+    });
+    if (!items.length) return fail('빵을 한 개 이상 골라 주세요.');
+
+    var dateValue = selected('date');
+    if (!dateValue) return fail('받으러 올 날을 골라 주세요.');
+
+    // 화면을 열어 둔 사이 마감(저녁 8시)이나 날짜가 지났을 수 있으므로 다시 확인한다.
+    var match = pickupDates().filter(function (d) { return d.key === dateValue; })[0];
+    if (!match || match.reason) {
+      renderDates();
+      return fail('고르신 날은 이제 예약할 수 없습니다. 다른 날을 골라 주세요.');
+    }
+
+    var slot = selected('slot');
+    if (!slot) return fail('받으러 올 시간대를 골라 주세요.');
+
+    var name = $('name').value.trim();
+    var phone = $('phone').value.trim();
+    if (!name) return fail('이름을 적어 주세요.');
+    if (phone.replace(/\D/g, '').length < 9) return fail('연락처를 정확히 적어 주세요.');
+
+    var order = {
+      items: items, date: match.key, dateLabel: match.label, slot: slot,
+      name: name, phone: phone, createdAt: new Date().toISOString()
+    };
+    try {
+      var saved = JSON.parse(localStorage.getItem('breadReservations') || '[]');
+      saved.push(order);
+      localStorage.setItem('breadReservations', JSON.stringify(saved));
+    } catch (err) { /* 저장이 막힌 환경에서도 확인 화면은 보여 준다 */ }
+
+    showDone(order);
+  });
+
+  function showDone(order) {
+    var dl = $('summary');
+    dl.innerHTML = '';
+    var rows = [
+      ['예약한 빵', order.items.map(function (i) { return i.bread + ' ' + i.count + '개'; }).join(', ')],
+      ['받으러 올 날', order.dateLabel],
+      ['받으러 올 시간대', order.slot],
+      ['이름', order.name],
+      ['연락처', order.phone]
+    ];
+    rows.forEach(function (r) {
+      var dt = document.createElement('dt'); dt.textContent = r[0];
+      var dd = document.createElement('dd'); dd.textContent = r[1];
+      dl.appendChild(dt); dl.appendChild(dd);
+    });
+    $('form').hidden = true;
+    $('done').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  $('again').addEventListener('click', function () {
+    $('form').reset();
+    renderBreads(); renderDates(); renderSlots();
+    $('error').textContent = '';
+    $('done').hidden = true;
+    $('form').hidden = false;
+  });
+
+  renderBreads();
+  renderDates();
+  renderSlots();
+  // 저녁 8시나 자정이 지나면 고를 수 있는 날이 바뀌므로 주기적으로 다시 그린다.
+  setInterval(renderDates, 60000);
+})();
+</script>
+</body>
+</html>

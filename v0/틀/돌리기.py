@@ -14,10 +14,10 @@ import argparse, os, re, subprocess, sys, tempfile, time, concurrent.futures as 
 빈곳 = tempfile.mkdtemp(prefix="틀_")  # CLAUDE.md 같은 것이 없는 빈 폴더에서 부른다
 
 
-def 부르기(글, 시간=900, 다시=8):
+def 부르기(글, 시간=900, 다시=8, 모델=None):
     for n in range(다시):
         try:
-            r = subprocess.run(["claude", "-p", "--tools", ""], input=글, text=True,
+            r = subprocess.run(["claude", "-p", "--tools", ""] + (["--model", 모델] if 모델 else []), input=글, text=True,
                                capture_output=True, timeout=시간, cwd=빈곳)
             나온 = r.stdout.strip()
             if r.returncode == 0 and 나온:
@@ -187,6 +187,7 @@ def main():
     ap.add_argument("--최대답변", type=int, default=14)
     ap.add_argument("--자료뒤", type=int, default=4, help="몇째 답변 뒤에 자료를 건네는지")
     ap.add_argument("--빌더번", type=int, default=2, help="재는 빌더를 몇 번 돌리는지")
+    ap.add_argument("--모델", help="만드는 쪽을 맡길 모델. 답변자, 재는 빌더, 채점은 늘 기본 모델이다")
     ap.add_argument("--처음정리", help="빈 정리가 아니라 이 글에서 시작한다")
     ap.add_argument("--처음자료", action="append", default=[], help="처음부터 받은 자료로 줄 글")
     ap.add_argument("--재기안함", action="store_true", help="문답만 돌리고 재는 빌더와 채점은 돌리지 않는다")
@@ -214,9 +215,9 @@ def main():
     말번, 답변수, 끝 = 1, 0, ""
 
     while True:
-        r = 가르기(부르기(만드는쪽글(a, 정리, 자료들, 문답, 들어온말)), ["진행", "정리", "다음 말"])
+        r = 가르기(부르기(만드는쪽글(a, 정리, 자료들, 문답, 들어온말), 모델=a.모델), ["진행", "정리", "다음 말"])
         if not r["정리"] and not r["다음 말"]:
-            r = 가르기(부르기(만드는쪽글(a, 정리, 자료들, 문답, 들어온말)), ["진행", "정리", "다음 말"])
+            r = 가르기(부르기(만드는쪽글(a, 정리, 자료들, 문답, 들어온말), 모델=a.모델), ["진행", "정리", "다음 말"])
         if r["정리"]:
             정리 = r["정리"]
         쓰기(os.path.join(out, "정리.md"), 정리 + "\n")
@@ -289,6 +290,7 @@ def main():
     결과 = f"""# 결과
 
 - 만드는 쪽 프롬프트: {a.통짜 or a.프롬프트}
+- 만드는 쪽 모델: {a.모델 or "기본"}
 - 시나리오: {a.시나리오}
 - 문답이 끝난 까닭: {끝}
 - 답변 횟수: {답변수}

@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>빵 예약</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#faf6ef;color:#2b2118;line-height:1.5}
+  main{max-width:520px;margin:0 auto;padding:16px 16px 48px}
+  h1{font-size:1.5rem;margin:12px 0 4px}
+  h2{font-size:1.05rem;margin:24px 0 8px}
+  p.note{margin:4px 0;color:#6b5a48;font-size:.92rem}
+  label.f{display:block;margin:10px 0 4px;font-weight:600}
+  input[type=text],input[type=tel],input[type=date]{width:100%;padding:12px;font-size:1rem;border:1px solid #cdbfae;border-radius:10px;background:#fff}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opts label{flex:1 1 30%;min-width:96px;text-align:center;padding:10px 6px;border:1px solid #cdbfae;border-radius:10px;background:#fff;cursor:pointer}
+  .opts input{position:absolute;opacity:0}
+  .opts label.on{background:#8a4b14;color:#fff;border-color:#8a4b14}
+  .bread{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;margin-bottom:8px;background:#fff;border:1px solid #e2d6c6;border-radius:10px}
+  .bread.out{opacity:.55}
+  .bread b{font-size:1.05rem}
+  .bread small{display:block;color:#6b5a48}
+  .step{display:flex;align-items:center;gap:6px}
+  .step button{width:40px;height:40px;font-size:1.3rem;border:1px solid #cdbfae;border-radius:10px;background:#fff}
+  .step button:disabled{opacity:.35}
+  .step span{min-width:28px;text-align:center;font-weight:700;font-size:1.1rem}
+  .sum{margin:12px 0;padding:12px;background:#f1e7d8;border-radius:10px}
+  button.main{width:100%;padding:14px;font-size:1.1rem;font-weight:700;color:#fff;background:#8a4b14;border:0;border-radius:12px;margin-top:8px}
+  .err{color:#b3261e;font-weight:600;margin:10px 0;white-space:pre-line}
+  pre{white-space:pre-wrap;word-break:break-all;background:#fff;border:1px solid #e2d6c6;border-radius:10px;padding:12px;font-family:inherit}
+  ul{padding-left:20px;margin:6px 0}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* ---------- 정해진 것 ---------- */
+const BREADS = [
+  { name: '소금빵',   price: 3200, daily: 60 },
+  { name: '식빵',     price: 5500, daily: 20 },
+  { name: '크루아상', price: 4000, daily: 30 },
+  { name: '바게트',   price: 4500, daily: 15 }
+];
+const SLOTS = [
+  { id: 'am', label: '오전 10시~12시' },
+  { id: 'pm', label: '오후 2시~5시' }
+];
+const CLOSED_DOW = 1;      // 월요일 쉼
+const CUTOFF_HOUR = 20;    // 전날 저녁 8시까지
+/* ---------- 짐작으로 채운 것 ---------- */
+const DAYS_AHEAD = 7;                               // 며칠 뒤까지 고를 수 있는지
+const limitOf = b => Math.floor(b.daily / 2);       // 바게트 7.5 → 7
+const STORE_KEY = 'bakery-reservations-v1';         // 이 기기 안에만 저장됨
+
+/* ---------- 도구 ---------- */
+const DOW = ['일','월','화','수','목','금','토'];
+const DAY = 86400000;
+const won = n => n.toLocaleString('ko-KR') + '원';
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// 한국 시간 기준의 지금 (UTC 필드로 읽는다)
+function kstNow() { return new Date(Date.now() + 9 * 3600000); }
+function keyOf(d) { return d.toISOString().slice(0, 10); }
+function labelOf(key) {
+  const d = new Date(key + 'T00:00:00Z');
+  return (d.getUTCMonth() + 1) + '/' + d.getUTCDate() + '(' + DOW[d.getUTCDay()] + ')';
+}
+// 지금 고를 수 있는 받는 날들
+function availableDates() {
+  const now = kstNow();
+  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const out = [];
+  for (let i = 1; i <= DAYS_AHEAD; i++) {
+    const d = new Date(today + i * DAY);
+    if (d.getUTCDay() === CLOSED_DOW) continue;                 // 월요일 쉼
+    if (i === 1 && now.getUTCHours() >= CUTOFF_HOUR) continue;  // 전날 저녁 8시 지남
+    out.push(keyOf(d));
+  }
+  return out;
+}
+
+function loadOrders() {
+  try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch (e) { return []; }
+}
+function saveOrders(list) { localStorage.setItem(STORE_KEY, JSON.stringify(list)); }
+function reserved(date, bread) {
+  return loadOrders().filter(o => o.date === date)
+    .reduce((s, o) => s + (o.items[bread] || 0), 0);
+}
+function remaining(date, b) { return Math.max(0, limitOf(b) - reserved(date, b.name)); }
+
+/* ---------- 예약 화면 ---------- */
+const app = document.getElementById('app');
+const state = { name: '', phone: '', date: null, slot: null, qty: {}, error: '' };
+
+function clipQty() {
+  BREADS.forEach(b => {
+    const max = state.date ? remaining(state.date, b) : 0;
+    if ((state.qty[b.name] || 0) > max) state.qty[b.name] = max;
+  });
+}
+
+function renderForm() {
+  const dates = availableDates();
+  if (state.date && !dates.includes(state.date)) state.date = null;
+  clipQty();
+
+  let total = 0;
+  const breadHtml = BREADS.map((b, i) => {
+    const q = state.qty[b.name] || 0;
+    total += q * b.price;
+    if (!state.date) {
+      return `<div class="bread"><div><b>${b.name}</b><small>${won(b.price)}</small></div><small>날을 먼저 골라 주세요</small></div>`;
+    }
+    const rem = remaining(state.date, b);
+    if (rem === 0) {
+      return `<div class="bread out"><div><b>${b.name}</b><small>${won(b.price)}</small></div><small>이 날 예약 마감</small></div>`;
+    }
+    return `<div class="bread">
+      <div><b>${b.name}</b><small>${won(b.price)} · 예약 가능 ${rem}개</small></div>
+      <div class="step">
+        <button type="button" data-b="${i}" data-d="-1" ${q <= 0 ? 'disabled' : ''} aria-label="${b.name} 줄이기">−</button>
+        <span>${q}</span>
+        <button type="button" data-b="${i}" data-d="1" ${q >= rem ? 'disabled' : ''} aria-label="${b.name} 늘리기">+</button>
+      </div>
+    </div>`;
+  }).join('');
+
+  app.innerHTML = `
+    <h1>빵 예약</h1>
+    <p class="note">받으러 오실 날의 전날 저녁 8시까지 예약할 수 있어요. 당일 예약은 받지 않고, 월요일은 쉽니다.</p>
+
+    <h2>받는 날</h2>
+    <div class="opts" id="dates">
+      ${dates.map(k => `<label class="${state.date === k ? 'on' : ''}"><input type="radio" name="date" value="${k}" ${state.date === k ? 'checked' : ''}>${labelOf(k)}</label>`).join('')}
+    </div>
+
+    <h2>받는 시간</h2>
+    <div class="opts" id="slots">
+      ${SLOTS.map(s => `<label class="${state.slot === s.id ? 'on' : ''}"><input type="radio" name="slot" value="${s.id}" ${state.slot === s.id ? 'checked' : ''}>${s.label}</label>`).join('')}
+    </div>
+
+    <h2>빵</h2>
+    <div id="breads">${breadHtml}</div>
+    <div class="sum">합계 <b>${won(total)}</b><br><span class="note">빵값은 받으러 오실 때 가게에서 내시면 됩니다.</span></div>
+
+    <h2>예약하시는 분</h2>
+    <label class="f" for="name">이름</label>
+    <input type="text" id="name" autocomplete="name" value="${esc(state.name)}">
+    <label class="f" for="phone">전화번호</label>
+    <input type="tel" id="phone" autocomplete="tel" inputmode="tel" placeholder="010-0000-0000" value="${esc(state.phone)}">
+
+    ${state.error ? `<div class="err" role="alert">${esc(state.error)}</div>` : ''}
+    <button class="main" id="submit" type="button">예약하기</button>
+  `;
+
+  app.querySelector('#name').oninput = e => state.name = e.target.value;
+  app.querySelector('#phone').oninput = e => state.phone = e.target.value;
+  app.querySelectorAll('input[name=date]').forEach(r => r.onchange = () => { state.date = r.value; state.error = ''; renderForm(); });
+  app.querySelectorAll('input[name=slot]').forEach(r => r.onchange = () => { state.slot = r.value; state.error = ''; renderForm(); });
+  app.querySelectorAll('.step button').forEach(btn => btn.onclick = () => {
+    const b = BREADS[+btn.dataset.b];
+    const max = remaining(state.date, b);
+    const q = (state.qty[b.name] || 0) + (+btn.dataset.d);
+    state.qty[b.name] = Math.min(max, Math.max(0, q));
+    state.error = '';
+    renderForm();
+  });
+  app.querySelector('#submit').onclick = submit;
+}
+
+function submit() {
+  const errs = [];
+  const name = state.name.trim();
+  const digits = state.phone.replace(/\D/g, '');
+  const dates = availableDates();   // 누르는 순간 다시 따진다 (8시가 지났을 수 있음)
+
+  if (!state.date) errs.push('받는 날을 골라 주세요.');
+  else if (!dates.includes(state.date)) { errs.push('고르신 날은 예약 시간이 지났어요. 다른 날을 골라 주세요.'); state.date = null; }
+  if (!state.slot) errs.push('받는 시간을 골라 주세요.');
+
+  const items = {};
+  if (state.date) {
+    BREADS.forEach(b => {
+      const q = state.qty[b.name] || 0;
+      if (q <= 0) return;
+      const rem = remaining(state.date, b);
+      if (q > rem) {
+        errs.push(rem === 0 ? `${b.name}은(는) 이 날 예약이 마감됐어요.` : `${b.name}은(는) 이 날 ${rem}개까지만 예약할 수 있어요.`);
+        state.qty[b.name] = rem;
+      } else items[b.name] = q;
+    });
+  }
+  if (!errs.length && Object.keys(items).length === 0) errs.push('빵을 한 개 이상 골라 주세요.');
+  if (!name) errs.push('이름을 적어 주세요.');
+  if (!/^0\d{8,10}$/.test(digits)) errs.push('전화번호를 바르게 적어 주세요.');
+
+  if (errs.length) { state.error = errs.join('\n'); renderForm(); return; }
+
+  const order = { id: Date.now() + '-' + Math.random().toString(36).slice(2, 7), at: Date.now(),
+                  name, phone: digits, date: state.date, slot: state.slot, items };
+  const list = loadOrders();
+  list.push(order);
+  saveOrders(list);
+  renderDone(order);
+}
+
+function itemsText(items) {
+  return BREADS.filter(b => items[b.name]).map(b => `${b.name} ${items[b.name]}개`).join(', ');
+}
+function fmtPhone(p) {
+  return p.replace(/^(02|0\d{2})(\d{3,4})(\d{4})$/, '$1-$2-$3');
+}
+
+function renderDone(o) {
+  const total = BREADS.reduce((s, b) => s + (o.items[b.name] || 0) * b.price, 0);
+  const slot = SLOTS.find(s => s.id === o.slot).label;
+  app.innerHTML = `
+    <h1>예약이 접수됐어요</h1>
+    <div class="sum">
+      <b>${esc(o.name)}</b> 님 · ${esc(fmtPhone(o.phone))}<br>
+      받는 때: <b>${labelOf(o.date)} ${slot}</b>
+      <ul>${BREADS.filter(b => o.items[b.name]).map(b => `<li>${b.name} ${o.items[b.name]}개 · ${won(o.items[b.name] * b.price)}</li>`).join('')}</ul>
+      합계 <b>${won(total)}</b>
+    </div>
+    <p class="note">빵값은 받으러 오실 때 가게에서 내시면 됩니다.</p>
+    <button class="main" id="again" type="button">예약 하나 더 하기</button>
+  `;
+  app.querySelector('#again').onclick = () => {
+    state.date = null; state.slot = null; state.qty = {}; state.error = '';
+    renderForm();
+  };
+}
+
+/* ---------- 주문 목록 (아침 6시 문자에 들어갈 글) ---------- */
+function listMessage(dateKey) {
+  const orders = loadOrders().filter(o => o.date === dateKey).sort((a, b) => a.at - b.at);
+  const head = `[예약 주문] ${labelOf(dateKey)}`;
+  if (!orders.length) return head + '\n오늘 받으러 올 예약 주문이 없습니다.';
+  const totals = BREADS.map(b => [b.name, orders.reduce((s, o) => s + (o.items[b.name] || 0), 0)])
+    .filter(t => t[1] > 0).map(t => `${t[0]} ${t[1]}개`).join(', ');
+  const lines = [head, `모두 ${orders.length}건 / ${totals}`];
+  SLOTS.forEach(s => {
+    const part = orders.filter(o => o.slot === s.id);
+    if (!part.length) return;
+    lines.push('', `■ ${s.label}`);
+    part.forEach(o => lines.push(`${o.name} ${fmtPhone(o.phone)} - ${itemsText(o.items)}`));
+  });
+  return lines.join('\n');
+}
+
+function renderList() {
+  const now = kstNow();
+  const todayKey = keyOf(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate())));
+  app.innerHTML = `
+    <h1>주문 목록</h1>
+    <p class="note">아침 6시 문자에 들어갈 글입니다. 이 기기에 저장된 예약 주문만 보입니다.</p>
+    <label class="f" for="ld">받는 날</label>
+    <input type="date" id="ld" value="${todayKey}">
+    <pre id="msg"></pre>
+  `;
+  const ld = app.querySelector('#ld'), msg = app.querySelector('#msg');
+  const show = () => { msg.textContent = ld.value ? listMessage(ld.value) : ''; };
+  ld.onchange = show;
+  show();
+}
+
+/* ---------- 시작 ---------- */
+function route() {
+  if (decodeURIComponent(location.hash) === '#목록') renderList();
+  else renderForm();
+}
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

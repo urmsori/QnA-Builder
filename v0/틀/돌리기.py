@@ -14,7 +14,7 @@ import argparse, os, re, subprocess, sys, tempfile, time, concurrent.futures as 
 빈곳 = tempfile.mkdtemp(prefix="틀_")  # CLAUDE.md 같은 것이 없는 빈 폴더에서 부른다
 
 
-def 부르기(글, 시간=900, 다시=3):
+def 부르기(글, 시간=900, 다시=8):
     for n in range(다시):
         try:
             r = subprocess.run(["claude", "-p", "--tools", ""], input=글, text=True,
@@ -22,10 +22,10 @@ def 부르기(글, 시간=900, 다시=3):
             나온 = r.stdout.strip()
             if r.returncode == 0 and 나온:
                 return 나온
-            sys.stderr.write(f"[틀] 다시 부름 {n+1}: rc={r.returncode} {r.stderr[:200]}\n")
+            sys.stderr.write(f"[틀] 다시 부름 {n+1}: rc={r.returncode} {r.stderr[:200]} {r.stdout[:200]}\n")
         except subprocess.TimeoutExpired:
             sys.stderr.write(f"[틀] 시간 넘김 {n+1}\n")
-        time.sleep(5 * (n + 1))
+        time.sleep(min(30 * (n + 1), 180))
     raise RuntimeError("부르기 실패")
 
 

@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body { font-family: sans-serif; background: #faf6ef; color: #3a2e22; margin: 0; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.5rem; }
+  h2 { font-size: 1.1rem; margin-top: 28px; }
+  .note { font-size: .85rem; color: #7a6a58; }
+  .dates { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 8px; }
+  .dates button { padding: 10px 6px; border: 1px solid #c9b79f; background: #fff; border-radius: 8px; font-size: .95rem; cursor: pointer; color: inherit; }
+  .dates button.sel { background: #8a5a2b; color: #fff; border-color: #8a5a2b; }
+  .dates button:disabled { background: #ece6dc; color: #a39683; cursor: not-allowed; }
+  .dates small { display: block; font-size: .75rem; }
+  .item { display: flex; align-items: center; justify-content: space-between; background: #fff; border: 1px solid #e2d6c4; border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .item.closed { background: #ece6dc; color: #a39683; }
+  .item .name { font-weight: bold; }
+  .badge { background: #a33; color: #fff; border-radius: 4px; padding: 2px 8px; font-size: .8rem; margin-left: 6px; }
+  .qty { display: flex; align-items: center; gap: 6px; }
+  .qty button { width: 32px; height: 32px; border: 1px solid #c9b79f; background: #fff; border-radius: 6px; font-size: 1rem; cursor: pointer; }
+  .qty button:disabled { color: #bbb; cursor: not-allowed; }
+  .qty span { min-width: 26px; text-align: center; }
+  #submit { margin-top: 20px; width: 100%; padding: 14px; font-size: 1rem; border: 0; border-radius: 8px; background: #8a5a2b; color: #fff; cursor: pointer; }
+  #submit:disabled { background: #c9bba8; cursor: not-allowed; }
+  #msg { color: #a33; min-height: 1.2em; margin-top: 10px; }
+  .confirm { background: #fff; border: 1px solid #e2d6c4; border-radius: 8px; padding: 16px; }
+  .confirm dt { font-size: .85rem; color: #7a6a58; margin-top: 10px; }
+  .confirm dd { margin: 2px 0 0; font-size: 1.05rem; font-weight: bold; }
+  .confirm ul { margin: 2px 0 0; padding-left: 18px; font-weight: bold; }
+  .linkbtn { margin-top: 16px; padding: 10px 14px; border: 1px solid #8a5a2b; background: #fff; color: #8a5a2b; border-radius: 8px; cursor: pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>빵 예약 주문</h1>
+
+  <section id="orderView">
+    <h2>1. 받을 날짜</h2>
+    <p class="note">당일 예약은 받지 않습니다. 받는 날 전날 저녁 8시까지 예약할 수 있고, 오늘부터 1주일 안의 날짜만 고를 수 있습니다. 월요일은 쉽니다.</p>
+    <div class="dates" id="dates"></div>
+
+    <h2>2. 빵 고르기</h2>
+    <p class="note" id="breadHint"></p>
+    <div id="items"></div>
+
+    <div id="msg" role="alert"></div>
+    <button id="submit">예약하기</button>
+    <p class="note">예약 변경·취소는 페이지에서 할 수 없고, 가게에 전화로만 받습니다.</p>
+  </section>
+
+  <section id="confirmView" hidden>
+    <h2>예약이 완료되었습니다</h2>
+    <div class="confirm">
+      <dl>
+        <dt>예약 번호</dt><dd id="cNo"></dd>
+        <dt>받을 날짜</dt><dd id="cDate"></dd>
+        <dt>품목</dt><dd><ul id="cItems"></ul></dd>
+      </dl>
+    </div>
+    <p class="note">예약 변경·취소는 가게에 전화로만 받습니다. 전화하실 때 예약 번호를 알려 주세요.</p>
+    <button class="linkbtn" id="again">새 예약 하기</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  var ITEMS = [
+    { name: '소금빵', limit: 30 },
+    { name: '식빵', limit: 10 },
+    { name: '크루아상', limit: 15 },
+    { name: '바게트', limit: 7 }
+  ];
+  var STORE = 'bakery_reservations_v1';
+  var DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  var state = { date: null, qty: {} };
+
+  function load() {
+    try { return JSON.parse(localStorage.getItem(STORE)) || []; } catch (e) { return []; }
+  }
+  function save(list) { localStorage.setItem(STORE, JSON.stringify(list)); }
+
+  function key(d) {
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  }
+  function label(k) {
+    var p = k.split('-').map(Number);
+    var d = new Date(p[0], p[1] - 1, p[2]);
+    return p[1] + '월 ' + p[2] + '일 (' + DOW[d.getDay()] + ')';
+  }
+
+  // 내일부터 오늘+7일까지. 막힌 날은 이유와 함께 돌려준다.
+  function dateOptions() {
+    var now = new Date(), out = [];
+    for (var i = 1; i <= 7; i++) {
+      var d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      var blocked = '';
+      if (d.getDay() === 1) blocked = '휴무';
+      else if (i === 1 && now.getHours() >= 20) blocked = '예약 마감';
+      out.push({ key: key(d), blocked: blocked });
+    }
+    return out;
+  }
+  function dateSelectable(k) {
+    return dateOptions().some(function (o) { return o.key === k && !o.blocked; });
+  }
+
+  function remaining(dateKey, item) {
+    var used = 0;
+    load().forEach(function (r) {
+      if (r.date === dateKey) used += (r.items[item.name] || 0);
+    });
+    return Math.max(0, item.limit - used);
+  }
+
+  function renderDates() {
+    var box = document.getElementById('dates');
+    box.innerHTML = '';
+    if (state.date && !dateSelectable(state.date)) state.date = null;
+    dateOptions().forEach(function (o) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label(o.key);
+      if (o.blocked) {
+        b.disabled = true;
+        var s = document.createElement('small');
+        s.textContent = o.blocked;
+        b.appendChild(s);
+      }
+      if (o.key === state.date) b.className = 'sel';
+      b.onclick = function () { state.date = o.key; setMsg(''); render(); };
+      box.appendChild(b);
+    });
+  }
+
+  function renderItems() {
+    var box = document.getElementById('items');
+    box.innerHTML = '';
+    document.getElementById('breadHint').textContent = state.date
+      ? label(state.date) + '에 받을 빵을 골라 주세요.'
+      : '받을 날짜를 먼저 골라 주세요.';
+    ITEMS.forEach(function (it) {
+      var rem = state.date ? remaining(state.date, it) : null;
+      var q = state.qty[it.name] || 0;
+      if (rem !== null && q > rem) { q = rem; state.qty[it.name] = q; }
+      if (rem === null) q = state.qty[it.name] = 0;
+      var closed = rem === 0;
+
+      var row = document.createElement('div');
+      row.className = 'item' + (closed ? ' closed' : '');
+      var left = document.createElement('div');
+      var nm = document.createElement('span');
+      nm.className = 'name';
+      nm.textContent = it.name;
+      left.appendChild(nm);
+      if (closed) {
+        var bd = document.createElement('span');
+        bd.className = 'badge';
+        bd.textContent = '마감';
+        left.appendChild(bd);
+      } else if (rem !== null) {
+        var sm = document.createElement('div');
+        sm.className = 'note';
+        sm.textContent = '예약 가능 ' + rem + '개';
+        left.appendChild(sm);
+      }
+      row.appendChild(left);
+
+      var qty = document.createElement('div');
+      qty.className = 'qty';
+      var minus = document.createElement('button');
+      minus.type = 'button'; minus.textContent = '−';
+      minus.setAttribute('aria-label', it.name + ' 줄이기');
+      minus.disabled = rem === null || closed || q <= 0;
+      minus.onclick = function () { state.qty[it.name] = q - 1; setMsg(''); render(); };
+      var num = document.createElement('span');
+      num.textContent = q;
+      var plus = document.createElement('button');
+      plus.type = 'button'; plus.textContent = '+';
+      plus.setAttribute('aria-label', it.name + ' 늘리기');
+      plus.disabled = rem === null || closed || q >= rem;
+      plus.onclick = function () { state.qty[it.name] = q + 1; setMsg(''); render(); };
+      qty.appendChild(minus); qty.appendChild(num); qty.appendChild(plus);
+      row.appendChild(qty);
+      box.appendChild(row);
+    });
+  }
+
+  function totalQty() {
+    return ITEMS.reduce(function (s, it) { return s + (state.qty[it.name] || 0); }, 0);
+  }
+  function setMsg(t) { document.getElementById('msg').textContent = t; }
+
+  function render() {
+    renderDates();
+    renderItems();
+    document.getElementById('submit').disabled = !state.date || totalQty() === 0;
+  }
+
+  document.getElementById('submit').onclick = function () {
+    // 누르는 순간의 시각과 저장된 예약으로 다시 확인한다.
+    if (!state.date || !dateSelectable(state.date)) {
+      state.date = null; render();
+      setMsg('고르신 날짜는 지금 예약할 수 없습니다. 날짜를 다시 골라 주세요.');
+      return;
+    }
+    var over = ITEMS.filter(function (it) {
+      return (state.qty[it.name] || 0) > remaining(state.date, it);
+    });
+    if (over.length) {
+      render();
+      setMsg(over.map(function (it) { return it.name; }).join(', ') + '의 예약 가능 수량이 바뀌었습니다. 수량을 확인해 주세요.');
+      return;
+    }
+    if (totalQty() === 0) { setMsg('빵을 하나 이상 골라 주세요.'); return; }
+
+    var items = {};
+    ITEMS.forEach(function (it) {
+      var q = state.qty[it.name] || 0;
+      if (q > 0) items[it.name] = q;
+    });
+    var list = load();
+    var p = state.date.split('-');
+    var no = p[1] + p[2] + '-' + String(list.length + 1).padStart(4, '0');
+    list.push({ no: no, date: state.date, items: items, createdAt: new Date().toISOString() });
+    save(list);
+    showConfirm({ no: no, date: state.date, items: items });
+  };
+
+  function showConfirm(r) {
+    document.getElementById('cNo').textContent = r.no;
+    document.getElementById('cDate').textContent = label(r.date);
+    var ul = document.getElementById('cItems');
+    ul.innerHTML = '';
+    Object.keys(r.items).forEach(function (n) {
+      var li = document.createElement('li');
+      li.textContent = n + ' ' + r.items[n] + '개';
+      ul.appendChild(li);
+    });
+    document.getElementById('orderView').hidden = true;
+    document.getElementById('confirmView').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  document.getElementById('again').onclick = function () {
+    state = { date: null, qty: {} };
+    setMsg('');
+    document.getElementById('confirmView').hidden = true;
+    document.getElementById('orderView').hidden = false;
+    render();
+  };
+
+  // 페이지를 열어 둔 채 저녁 8시나 자정이 지나는 경우를 반영한다.
+  setInterval(function () {
+    if (!document.getElementById('orderView').hidden) render();
+  }, 30000);
+
+  render();
+})();
+</script>
+</body>
+</html>

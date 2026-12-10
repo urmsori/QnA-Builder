@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#faf5ec;color:#3a2a1c;line-height:1.5}
+  main{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:1.5rem;margin:8px 0 4px}
+  .lead{margin:0 0 20px;color:#6b5645;font-size:.95rem}
+  section{background:#fff;border:1px solid #e6d9c6;border-radius:12px;padding:16px;margin-bottom:14px}
+  h2{font-size:1.05rem;margin:0 0 10px}
+  .opts{display:flex;flex-wrap:wrap;gap:8px}
+  .opt{border:1px solid #cdb99d;background:#fff;border-radius:8px;padding:10px 12px;font:inherit;color:inherit;cursor:pointer}
+  .opt[aria-pressed="true"]{background:#8a4b1f;border-color:#8a4b1f;color:#fff}
+  .bread{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #f0e6d6}
+  .bread:first-of-type{border-top:0}
+  .bread .name{font-weight:600}
+  .bread .left{font-size:.85rem;color:#6b5645}
+  .bread.sold .name{color:#a59685}
+  .badge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#b3261e;color:#fff;font-size:.8rem;font-weight:600}
+  .step{display:flex;align-items:center;gap:8px}
+  .step button{width:36px;height:36px;border-radius:8px;border:1px solid #cdb99d;background:#fff;font-size:1.2rem;cursor:pointer;color:inherit}
+  .step button:disabled{opacity:.35;cursor:not-allowed}
+  .step output{min-width:24px;text-align:center;font-weight:600}
+  label{display:block;font-size:.9rem;margin:10px 0 4px}
+  input[type=text],input[type=tel]{width:100%;padding:10px;border:1px solid #cdb99d;border-radius:8px;font:inherit}
+  .submit{width:100%;padding:14px;border:0;border-radius:10px;background:#8a4b1f;color:#fff;font:inherit;font-weight:700;font-size:1.05rem;cursor:pointer}
+  .err{color:#b3261e;margin:0 0 12px;font-weight:600}
+  .note{font-size:.85rem;color:#6b5645;margin:8px 0 0}
+  dl{margin:0}
+  dt{font-size:.85rem;color:#6b5645;margin-top:10px}
+  dd{margin:0;font-weight:600}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// ── 가게가 정한 품목별 하루 생산량(고정값). 바꿀 때는 이 숫자를 고친다. ──
+const PRODUCTION = { "소금빵": 60, "식빵": 20, "크루아상": 30, "바게트": 15 };
+const SLOTS = ["오전 10시~12시", "오후 2시~5시"];
+const DAYS_AHEAD = 7;          // 고를 수 있는 날짜 수
+const CLOSE_HOUR = 20;         // 전날 저녁 8시 마감 (한국 시간)
+const KEY = "bakery_reservations_v1";
+
+const limitOf = item => Math.floor(PRODUCTION[item] / 2);
+
+// 저장: 이 브라우저 안에만 남는다.
+let memory = [];
+function load() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return memory; }
+}
+function save(list) {
+  memory = list;
+  try { localStorage.setItem(KEY, JSON.stringify(list)); } catch (e) {}
+}
+function reserved(date, item) {
+  return load().reduce((s, r) => s + (r.date === date ? (r.items[item] || 0) : 0), 0);
+}
+const remaining = (date, item) => Math.max(0, limitOf(item) - reserved(date, item));
+
+// 한국 시간 기준으로 지금 예약 가능한 날짜들
+function availableDates() {
+  const k = new Date(Date.now() + 9 * 3600 * 1000);
+  const first = k.getUTCHours() >= CLOSE_HOUR ? 2 : 1;
+  const out = [];
+  for (let i = 0; i < DAYS_AHEAD; i++) {
+    const d = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + first + i));
+    out.push(d.toISOString().slice(0, 10));
+  }
+  return out;
+}
+function dateLabel(key) {
+  const d = new Date(key + "T00:00:00Z");
+  return (d.getUTCMonth() + 1) + "월 " + d.getUTCDate() + "일 (" + "일월화수목금토"[d.getUTCDay()] + ")";
+}
+
+const state = { date: null, slot: null, qty: {}, name: "", phone: "", error: "", done: null };
+const app = document.getElementById("app");
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+function clampQty() {
+  for (const item in PRODUCTION) {
+    const left = state.date ? remaining(state.date, item) : 0;
+    state.qty[item] = Math.min(state.qty[item] || 0, left);
+  }
+}
+
+function render() {
+  if (state.done) return renderDone();
+  const dates = availableDates();
+  if (!dates.includes(state.date)) state.date = dates[0];
+  clampQty();
+
+  let h = '<h1>빵 예약 주문</h1><p class="lead">빵을 고르고 받으러 오실 날짜와 시간대를 정해 주세요. 예약은 받으러 오시는 날 전날 저녁 8시까지 받으며, 당일 예약은 받지 않습니다.</p>';
+  if (state.error) h += '<p class="err" role="alert">' + esc(state.error) + '</p>';
+
+  h += '<section><h2>1. 받으러 오실 날짜</h2><div class="opts">';
+  dates.forEach(d => { h += '<button type="button" class="opt" data-date="' + d + '" aria-pressed="' + (d === state.date) + '">' + dateLabel(d) + '</button>'; });
+  h += '</div></section>';
+
+  h += '<section><h2>2. 시간대</h2><div class="opts">';
+  SLOTS.forEach(s => { h += '<button type="button" class="opt" data-slot="' + s + '" aria-pressed="' + (s === state.slot) + '">' + s + '</button>'; });
+  h += '</div></section>';
+
+  h += '<section><h2>3. 빵 고르기</h2>';
+  Object.keys(PRODUCTION).forEach(item => {
+    const left = remaining(state.date, item), q = state.qty[item] || 0, sold = left <= 0;
+    h += '<div class="bread' + (sold ? ' sold' : '') + '"><div><span class="name">' + item + '</span>' +
+      (sold ? '<span class="badge">품절</span>' : '<div class="left">예약 가능 ' + left + '개</div>') + '</div>' +
+      '<div class="step"><button type="button" data-item="' + item + '" data-d="-1" aria-label="' + item + ' 줄이기"' + (sold || q <= 0 ? ' disabled' : '') + '>−</button>' +
+      '<output>' + q + '</output>' +
+      '<button type="button" data-item="' + item + '" data-d="1" aria-label="' + item + ' 늘리기"' + (sold || q >= left ? ' disabled' : '') + '>+</button></div></div>';
+  });
+  h += '<p class="note">수량은 ' + dateLabel(state.date) + ' 기준입니다. 날짜를 바꾸면 달라질 수 있습니다.</p></section>';
+
+  h += '<section><h2>4. 예약하시는 분</h2>' +
+    '<label for="nm">이름</label><input id="nm" type="text" autocomplete="name" value="' + esc(state.name) + '">' +
+    '<label for="ph">전화번호</label><input id="ph" type="tel" autocomplete="tel" inputmode="tel" placeholder="010-0000-0000" value="' + esc(state.phone) + '">' +
+    '</section>';
+
+  h += '<button type="button" class="submit" id="go">예약하기</button>';
+  app.innerHTML = h;
+}
+
+function renderDone() {
+  const r = state.done;
+  const items = Object.keys(r.items).map(i => i + " " + r.items[i] + "개").join(", ");
+  app.innerHTML = '<h1>예약이 접수되었습니다</h1><section><dl>' +
+    '<dt>받으러 오실 날</dt><dd>' + dateLabel(r.date) + '</dd>' +
+    '<dt>시간대</dt><dd>' + esc(r.slot) + '</dd>' +
+    '<dt>예약한 빵</dt><dd>' + esc(items) + '</dd>' +
+    '<dt>이름</dt><dd>' + esc(r.name) + '</dd>' +
+    '<dt>전화번호</dt><dd>' + esc(r.phone) + '</dd>' +
+    '</dl></section><button type="button" class="submit" id="again">새 예약 하기</button>';
+}
+
+function submit() {
+  state.error = "";
+  const dates = availableDates();
+  const name = state.name.trim(), phone = state.phone.trim();
+  const digits = phone.replace(/\D/g, "");
+  const items = {};
+  for (const item in PRODUCTION) if (state.qty[item] > 0) items[item] = state.qty[item];
+
+  if (!dates.includes(state.date)) state.error = "고르신 날짜의 예약이 마감되었습니다. 날짜를 다시 골라 주세요.";
+  else if (!state.slot) state.error = "받으러 오실 시간대를 골라 주세요.";
+  else if (!Object.keys(items).length) state.error = "빵을 한 개 이상 골라 주세요.";
+  else if (Object.keys(items).some(i => items[i] > remaining(state.date, i))) state.error = "그사이 예약 가능 수량이 줄었습니다. 수량을 다시 확인해 주세요.";
+  else if (!name) state.error = "이름을 적어 주세요.";
+  else if (digits.length < 9 || digits.length > 11) state.error = "전화번호를 정확히 적어 주세요.";
+
+  if (state.error) { render(); window.scrollTo(0, 0); return; }
+
+  const rec = { date: state.date, slot: state.slot, items, name, phone, at: new Date().toISOString() };
+  const list = load(); list.push(rec); save(list);
+  state.done = rec;
+  render(); window.scrollTo(0, 0);
+}
+
+app.addEventListener("click", e => {
+  const t = e.target.closest("button"); if (!t) return;
+  if (t.dataset.date) { state.date = t.dataset.date; state.error = ""; render(); }
+  else if (t.dataset.slot) { state.slot = t.dataset.slot; render(); }
+  else if (t.dataset.item) {
+    const item = t.dataset.item, left = remaining(state.date, item);
+    state.qty[item] = Math.max(0, Math.min(left, (state.qty[item] || 0) + Number(t.dataset.d)));
+    render();
+  }
+  else if (t.id === "go") submit();
+  else if (t.id === "again") { state.done = null; state.qty = {}; state.slot = null; state.name = ""; state.phone = ""; state.error = ""; render(); }
+});
+app.addEventListener("input", e => {
+  if (e.target.id === "nm") state.name = e.target.value;
+  if (e.target.id === "ph") state.phone = e.target.value;
+});
+
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>○○빵집 예약 주문</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #faf6ef; color: #2b2118; line-height: 1.5; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.5rem; margin: 8px 0 4px; }
+  .sub { color: #6b5a48; font-size: .9rem; margin: 0 0 16px; }
+  fieldset { border: 1px solid #e2d6c3; border-radius: 12px; background: #fff; margin: 0 0 16px; padding: 14px; }
+  legend { font-weight: 700; padding: 0 6px; }
+  .opts { display: flex; flex-wrap: wrap; gap: 8px; }
+  .opt { flex: 1 1 140px; position: relative; }
+  .opt input { position: absolute; opacity: 0; }
+  .opt span { display: block; border: 1px solid #cdbfa8; border-radius: 10px; padding: 10px; text-align: center; cursor: pointer; background: #fff; }
+  .opt small { display: block; color: #8a7762; }
+  .opt input:checked + span { border-color: #8a4b12; background: #fbe9d2; font-weight: 700; }
+  .opt input:focus-visible + span { outline: 2px solid #8a4b12; outline-offset: 2px; }
+  .opt input:disabled + span { opacity: .45; cursor: not-allowed; background: #f1ece4; }
+  .bread { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid #f0e8da; }
+  .bread:last-child { border-bottom: 0; }
+  .bread .info { flex: 1; }
+  .bread .name { font-weight: 700; }
+  .bread .meta { font-size: .85rem; color: #6b5a48; }
+  .bread input { width: 72px; padding: 8px; font-size: 1rem; border: 1px solid #cdbfa8; border-radius: 8px; text-align: right; }
+  .bread.full { opacity: .4; }
+  .bread.full .meta { font-weight: 700; }
+  label.field { display: block; margin-bottom: 10px; font-size: .9rem; }
+  label.field input { display: block; width: 100%; padding: 10px; font-size: 1rem; border: 1px solid #cdbfa8; border-radius: 8px; margin-top: 4px; }
+  .total { text-align: right; font-weight: 700; margin: 8px 0 0; }
+  #msg { background: #fde4e1; border: 1px solid #d9796d; color: #7a1c12; border-radius: 10px; padding: 12px; margin-bottom: 16px; white-space: pre-line; }
+  button { width: 100%; padding: 14px; font-size: 1.05rem; font-weight: 700; border: 0; border-radius: 12px; background: #8a4b12; color: #fff; cursor: pointer; }
+  button.ghost { background: #fff; color: #8a4b12; border: 1px solid #8a4b12; margin-top: 12px; }
+  #done { background: #fff; border: 1px solid #e2d6c3; border-radius: 12px; padding: 18px; }
+  #done h2 { margin-top: 0; }
+  #done ul { padding-left: 20px; }
+  .note { font-size: .82rem; color: #8a7762; margin-top: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>○○빵집 예약 주문</h1>
+  <p class="sub">빵을 미리 예약하고 정한 시간에 찾아가세요. 예약은 다음 날부터 3일 뒤까지 받습니다. 당일 예약은 받지 않으며, 다음 날 예약은 전날 저녁 8시까지만 받습니다.</p>
+
+  <form id="form" novalidate>
+    <fieldset>
+      <legend>찾아갈 날짜</legend>
+      <div class="opts" id="dates"></div>
+    </fieldset>
+
+    <fieldset>
+      <legend>찾아갈 시간대</legend>
+      <div class="opts">
+        <label class="opt"><input type="radio" name="slot" value="오전 10시~12시"><span>오전 10시~12시</span></label>
+        <label class="opt"><input type="radio" name="slot" value="오후 2시~5시"><span>오후 2시~5시</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>빵과 개수</legend>
+      <div id="breads"></div>
+      <p class="total" id="total"></p>
+    </fieldset>
+
+    <fieldset>
+      <legend>예약하시는 분</legend>
+      <label class="field">이름<input type="text" id="custName" autocomplete="name" maxlength="30"></label>
+      <label class="field">전화번호<input type="tel" id="custPhone" autocomplete="tel" maxlength="20" placeholder="010-0000-0000"></label>
+    </fieldset>
+
+    <div id="msg" role="alert" hidden></div>
+    <button type="submit">예약 주문 보내기</button>
+    <p class="note">이 페이지에서는 결제하지 않습니다. 예약 내용은 이 브라우저에 저장됩니다.</p>
+  </form>
+
+  <section id="done" hidden>
+    <h2>예약을 받았습니다</h2>
+    <div id="doneBody"></div>
+    <button type="button" class="ghost" id="again">다른 예약 하기</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  var BREADS = [
+    { id: 'salt', name: '소금빵', price: 3200, made: 60 },
+    { id: 'loaf', name: '식빵', price: 5500, made: 20 },
+    { id: 'croissant', name: '크루아상', price: 4000, made: 30 },
+    { id: 'baguette', name: '바게트', price: 4500, made: 15 }
+  ];
+  var KEY = 'bakery_reservations_v1';
+  var CUTOFF_HOUR = 20;           // 다음 날 예약은 전날 저녁 8시까지
+  var DAY_NAMES = ['일', '월', '화', '수', '목', '금', '토'];
+
+  function limitOf(b) { return Math.floor(b.made / 2); }
+
+  // 한국 시간: UTC 게터로 읽으면 한국 시각이 나오는 Date
+  function kstNow() { return new Date(Date.now() + 9 * 3600 * 1000); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function key(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function label(d) { return (d.getUTCMonth() + 1) + '월 ' + d.getUTCDate() + '일 (' + DAY_NAMES[d.getUTCDay()] + ')'; }
+
+  // 예약 가능 기간: 다음 날 ~ 3일 뒤
+  function dateOptions() {
+    var now = kstNow(), out = [];
+    for (var i = 1; i <= 3; i++) {
+      var d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + i));
+      var reason = '';
+      if (d.getUTCDay() === 0) reason = '일요일 휴무';
+      else if (i === 1 && now.getUTCHours() >= CUTOFF_HOUR) reason = '저녁 8시 마감';
+      out.push({ key: key(d), label: label(d), reason: reason });
+    }
+    return out;
+  }
+
+  function loadOrders() {
+    try {
+      var v = JSON.parse(localStorage.getItem(KEY) || '[]');
+      return Array.isArray(v) ? v : [];
+    } catch (e) { return []; }
+  }
+  function saveOrders(list) { localStorage.setItem(KEY, JSON.stringify(list)); }
+
+  // 날짜별·빵별 예약된 개수 (시간대는 나누지 않음)
+  function reservedOn(dateKey) {
+    var sum = {};
+    BREADS.forEach(function (b) { sum[b.id] = 0; });
+    loadOrders().forEach(function (o) {
+      if (o && o.date === dateKey && o.items) {
+        BREADS.forEach(function (b) { sum[b.id] += Number(o.items[b.id]) || 0; });
+      }
+    });
+    return sum;
+  }
+  function remainingOn(dateKey) {
+    var r = reservedOn(dateKey), rem = {};
+    BREADS.forEach(function (b) { rem[b.id] = Math.max(0, limitOf(b) - r[b.id]); });
+    return rem;
+  }
+
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), datesEl = $('dates'), breadsEl = $('breads'), msgEl = $('msg');
+  var selectedDate = null;
+  var qty = {};
+  BREADS.forEach(function (b) { qty[b.id] = 0; });
+
+  function won(n) { return n.toLocaleString('ko-KR') + '원'; }
+
+  function renderDates() {
+    var opts = dateOptions();
+    var stillOk = opts.some(function (o) { return o.key === selectedDate && !o.reason; });
+    if (!stillOk) {
+      var first = opts.filter(function (o) { return !o.reason; })[0];
+      selectedDate = first ? first.key : null;
+    }
+    datesEl.textContent = '';
+    opts.forEach(function (o) {
+      var lab = document.createElement('label'); lab.className = 'opt';
+      var inp = document.createElement('input');
+      inp.type = 'radio'; inp.name = 'date'; inp.value = o.key;
+      inp.disabled = !!o.reason; inp.checked = o.key === selectedDate;
+      inp.addEventListener('change', function () { selectedDate = o.key; renderBreads(); });
+      var sp = document.createElement('span'); sp.textContent = o.label;
+      if (o.reason) { var sm = document.createElement('small'); sm.textContent = o.reason; sp.appendChild(sm); }
+      lab.appendChild(inp); lab.appendChild(sp); datesEl.appendChild(lab);
+    });
+  }
+
+  function renderBreads() {
+    var rem = selectedDate ? remainingOn(selectedDate) : null;
+    breadsEl.textContent = '';
+    BREADS.forEach(function (b) {
+      var left = rem ? rem[b.id] : 0;
+      var full = !rem || left <= 0;
+      if (qty[b.id] > left) qty[b.id] = left;
+
+      var row = document.createElement('div');
+      row.className = 'bread' + (full ? ' full' : '');
+      var info = document.createElement('div'); info.className = 'info';
+      var nm = document.createElement('div'); nm.className = 'name'; nm.textContent = b.name + ' · ' + won(b.price);
+      var meta = document.createElement('div'); meta.className = 'meta';
+      meta.textContent = !rem ? '날짜를 먼저 골라 주세요' : (full ? '이 날짜 예약 마감' : '남은 예약 ' + left + '개');
+      info.appendChild(nm); info.appendChild(meta);
+
+      var inp = document.createElement('input');
+      inp.type = 'number'; inp.min = 0; inp.max = left; inp.step = 1; inp.inputMode = 'numeric';
+      inp.value = qty[b.id]; inp.disabled = full;
+      inp.setAttribute('aria-label', b.name + ' 개수');
+      inp.addEventListener('input', function () {
+        var n = Math.floor(Number(inp.value));
+        qty[b.id] = (isFinite(n) && n > 0) ? n : 0;
+        renderTotal();
+      });
+      row.appendChild(info); row.appendChild(inp); breadsEl.appendChild(row);
+    });
+    renderTotal();
+  }
+
+  function renderTotal() {
+    var t = 0;
+    BREADS.forEach(function (b) { t += qty[b.id] * b.price; });
+    $('total').textContent = '합계 ' + won(t);
+  }
+
+  function showMsg(text) { msgEl.textContent = text; msgEl.hidden = false; msgEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    msgEl.hidden = true;
+
+    // 보내는 순간 기준으로 날짜가 아직 받을 수 있는지 다시 본다
+    var opts = dateOptions();
+    var dateOpt = opts.filter(function (o) { return o.key === selectedDate; })[0];
+    if (!dateOpt || dateOpt.reason) {
+      renderDates(); renderBreads();
+      showMsg(dateOpt && dateOpt.reason
+        ? dateOpt.label + ' 예약은 받을 수 없습니다 (' + dateOpt.reason + '). 다른 날짜를 골라 주세요.'
+        : '찾아갈 날짜를 골라 주세요.');
+      return;
+    }
+    var slotEl = form.querySelector('input[name="slot"]:checked');
+    if (!slotEl) { showMsg('찾아갈 시간대를 골라 주세요.'); return; }
+
+    var picked = BREADS.filter(function (b) { return qty[b.id] > 0; });
+    if (!picked.length) { showMsg('빵을 하나 이상 골라 주세요.'); return; }
+
+    // 보내는 순간 한도를 다시 센다
+    var rem = remainingOn(selectedDate), blocked = [];
+    picked.forEach(function (b) {
+      if (rem[b.id] <= 0) blocked.push(b.name + ': 이 날짜 예약이 다 찼습니다.');
+      else if (qty[b.id] > rem[b.id]) blocked.push(b.name + ': 남은 예약은 ' + rem[b.id] + '개입니다.');
+    });
+    if (blocked.length) {
+      renderBreads();
+      showMsg('아래 빵 때문에 주문을 보낼 수 없습니다.\n' + blocked.join('\n'));
+      return;
+    }
+
+    var name = $('custName').value.trim();
+    var phone = $('custPhone').value.trim();
+    if (!name) { showMsg('이름을 적어 주세요.'); return; }
+    if (phone.replace(/\D/g, '').length < 9) { showMsg('전화번호를 적어 주세요.'); return; }
+
+    var items = {};
+    picked.forEach(function (b) { items[b.id] = qty[b.id]; });
+    var order = {
+      id: 'R' + Date.now().toString(36).toUpperCase() + Math.floor(Math.random() * 36).toString(36).toUpperCase(),
+      date: selectedDate, slot: slotEl.value, items: items, name: name, phone: phone,
+      at: new Date().toISOString()
+    };
+    var list = loadOrders(); list.push(order);
+    try { saveOrders(list); } catch (err) { showMsg('예약을 저장하지 못했습니다. 다시 시도해 주세요.'); return; }
+
+    showDone(order, dateOpt.label);
+  });
+
+  function showDone(order, dateLabel) {
+    var body = $('doneBody'); body.textContent = '';
+    function p(t) { var el = document.createElement('p'); el.textContent = t; body.appendChild(el); }
+    p('예약 번호: ' + order.id);
+    p('찾아갈 때: ' + dateLabel + ' ' + order.slot);
+    var ul = document.createElement('ul'), total = 0;
+    BREADS.forEach(function (b) {
+      if (order.items[b.id]) {
+        var li = document.createElement('li');
+        li.textContent = b.name + ' ' + order.items[b.id] + '개';
+        ul.appendChild(li); total += order.items[b.id] * b.price;
+      }
+    });
+    body.appendChild(ul);
+    p('합계 ' + won(total));
+    p('예약하신 분: ' + order.name + ' (' + order.phone + ')');
+    form.hidden = true; $('done').hidden = false;
+    window.scrollTo(0, 0);
+  }
+
+  $('again').addEventListener('click', function () {
+    BREADS.forEach(function (b) { qty[b.id] = 0; });
+    form.reset(); msgEl.hidden = true;
+    $('done').hidden = true; form.hidden = false;
+    renderDates(); renderBreads();
+  });
+
+  // 다른 탭에서 예약이 들어오거나 시간이 지나 마감이 바뀌면 다시 그린다
+  window.addEventListener('storage', function (e) { if (e.key === KEY) renderBreads(); });
+  setInterval(function () {
+    var before = selectedDate;
+    var active = document.activeElement;
+    if (active && active.type === 'number') return;
+    renderDates();
+    if (before !== selectedDate) renderBreads();
+  }, 60000);
+
+  renderDates();
+  renderBreads();
+})();
+</script>
+</body>
+</html>

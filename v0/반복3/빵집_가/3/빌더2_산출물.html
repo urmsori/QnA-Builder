@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;background:#faf6ef;color:#3a2c1e;margin:0;padding:16px;line-height:1.5}
+  main{max-width:520px;margin:0 auto;background:#fff;border-radius:12px;padding:20px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  h1{font-size:1.4rem;margin:0 0 4px}
+  h2{font-size:1.05rem;margin:22px 0 8px;border-bottom:1px solid #eadfce;padding-bottom:4px}
+  .note{font-size:.9rem;color:#7a6650}
+  label{display:block;margin:8px 0}
+  select,input[type=text],input[type=tel],input[type=number]{font-size:1rem;padding:8px;border:1px solid #cdbfa8;border-radius:6px;box-sizing:border-box}
+  select,input[type=text],input[type=tel]{width:100%}
+  .item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px dashed #eadfce}
+  .item input{width:80px}
+  .item small{color:#7a6650}
+  .full{color:#b3261e}
+  button{font-size:1.05rem;padding:12px;width:100%;margin-top:16px;border:0;border-radius:8px;background:#8a5a2b;color:#fff;cursor:pointer}
+  .err{color:#b3261e;margin-top:10px;white-space:pre-line}
+  table{border-collapse:collapse;width:100%;font-size:.95rem}
+  td,th{border:1px solid #eadfce;padding:6px 8px;text-align:left;vertical-align:top}
+  .radio label{display:inline-block;margin-right:16px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+"use strict";
+/* ── 정해진 것 ── */
+const DAILY_MAKE = { "소금빵": 60, "식빵": 20, "크루아상": 30, "바게트": 15 }; // 하루 만드는 양
+const ITEMS = Object.keys(DAILY_MAKE);
+const LIMIT = {}; // 하루 예약 한도 = 절반 (바게트 7.5는 7로 내림 — 미정)
+ITEMS.forEach(k => LIMIT[k] = Math.floor(DAILY_MAKE[k] / 2));
+const SLOTS = ["오전 10시~12시", "오후 2시~5시"];
+const CLOSED_DAY = 1;      // 월요일
+const DAYS_AHEAD = 14;     // 며칠 뒤까지 고를 수 있는지 (미정 — 짐작)
+const WEEK = ["일","월","화","수","목","금","토"];
+
+/* ── 저장소 ──
+   지금은 이 브라우저 안(localStorage)에만 저장한다.
+   실제로 쓰려면 이 두 함수를 서버 저장소 호출로 바꿔야 한다. */
+const store = {
+  load(){ try{ return JSON.parse(localStorage.getItem("bakery_orders")||"[]"); }catch(e){ return []; } },
+  add(order){ const a = this.load(); a.push(order); localStorage.setItem("bakery_orders", JSON.stringify(a)); }
+};
+
+/* ── 날짜 (한국 시간) ── */
+const KST = 9*3600e3;
+function todayStr(){ return new Date(Date.now()+KST).toISOString().slice(0,10); }
+function addDays(s,n){ return new Date(Date.parse(s+"T00:00:00Z")+n*864e5).toISOString().slice(0,10); }
+function weekday(s){ return new Date(s+"T00:00:00Z").getUTCDay(); }
+function label(s){ const p=s.split("-"); return Number(p[1])+"월 "+Number(p[2])+"일 ("+WEEK[weekday(s)]+")"; }
+// 예약 마감: 찾으러 오는 날의 전날 저녁 8시
+function beforeDeadline(s){ return Date.now() < Date.parse(s+"T00:00:00+09:00") - 4*3600e3; }
+function canPick(s){ return weekday(s)!==CLOSED_DAY && beforeDeadline(s); }
+function availableDates(){
+  const t=todayStr(), out=[];
+  for(let i=1;i<=DAYS_AHEAD;i++){ const d=addDays(t,i); if(canPick(d)) out.push(d); }
+  return out;
+}
+function reserved(date){
+  const sum={}; ITEMS.forEach(k=>sum[k]=0);
+  store.load().forEach(o=>{ if(o.date===date) ITEMS.forEach(k=>sum[k]+=(o.items[k]||0)); });
+  return sum;
+}
+
+/* ── 화면 도구 ── */
+const app=document.getElementById("app");
+function el(tag,attrs,...kids){
+  const e=document.createElement(tag);
+  if(attrs) for(const k in attrs){ if(k==="text") e.textContent=attrs[k]; else if(k.startsWith("on")) e.addEventListener(k.slice(2),attrs[k]); else e.setAttribute(k,attrs[k]); }
+  kids.forEach(c=>e.append(c));
+  return e;
+}
+
+/* ── 손님 화면 ── */
+function customerView(){
+  app.innerHTML="";
+  app.append(el("h1",{text:"빵 예약 주문"}),
+    el("p",{class:"note",text:"회원가입 없이 예약합니다. 빵값은 찾으러 오실 때 가게에서 받습니다. 월요일은 쉽니다. 예약은 찾으러 오는 날 전날 저녁 8시까지 받습니다."}));
+  const dates=availableDates();
+  if(!dates.length){ app.append(el("p",{text:"지금 예약할 수 있는 날이 없습니다."})); return; }
+
+  const dateSel=el("select",{id:"date"});
+  dates.forEach(d=>dateSel.append(el("option",{value:d,text:label(d)})));
+  app.append(el("h2",{text:"찾으러 오는 날"}),dateSel);
+
+  const radio=el("div",{class:"radio"});
+  SLOTS.forEach((s,i)=>{
+    const r=el("input",{type:"radio",name:"slot",value:s}); if(i===0) r.checked=true;
+    radio.append(el("label",null,r," "+s));
+  });
+  app.append(el("h2",{text:"시간대"}),radio);
+
+  const itemsBox=el("div");
+  app.append(el("h2",{text:"품목과 개수"}),itemsBox);
+  const inputs={};
+  function drawItems(){
+    const keep={}; ITEMS.forEach(k=>{ if(inputs[k]) keep[k]=inputs[k].value; });
+    itemsBox.innerHTML="";
+    const used=reserved(dateSel.value);
+    ITEMS.forEach(k=>{
+      const left=Math.max(0,LIMIT[k]-used[k]);
+      const inp=el("input",{type:"number",min:"0",max:String(left),step:"1",value:"0",inputmode:"numeric"});
+      if(left===0){ inp.disabled=true; }
+      else if(keep[k]) inp.value=String(Math.min(left,Math.max(0,parseInt(keep[k],10)||0)));
+      inputs[k]=inp;
+      const info=left===0? el("small",{class:"full",text:"예약 마감 (한도 참)"}) : el("small",{text:"남은 예약 "+left+"개"});
+      itemsBox.append(el("div",{class:"item"},el("div",null,el("strong",{text:k}),el("br"),info),inp));
+    });
+  }
+  dateSel.addEventListener("change",drawItems);
+  drawItems();
+
+  const nameIn=el("input",{type:"text",maxlength:"30",autocomplete:"name"});
+  const telIn=el("input",{type:"tel",maxlength:"20",autocomplete:"tel",placeholder:"010-0000-0000"});
+  const err=el("div",{class:"err"});
+  app.append(el("h2",{text:"주문하시는 분"}),
+    el("label",null,"이름",nameIn), el("label",null,"전화번호",telIn),
+    el("button",{type:"button",text:"예약 주문 넣기",onclick:submit}), err);
+
+  function submit(){
+    err.textContent="";
+    const date=dateSel.value, slot=(document.querySelector("input[name=slot]:checked")||{}).value;
+    const name=nameIn.value.trim(), tel=telIn.value.trim(), digits=tel.replace(/\D/g,"");
+    const problems=[];
+    if(!canPick(date)) problems.push("고르신 날은 예약 마감이 지났습니다. 다른 날을 골라 주세요.");
+    if(!SLOTS.includes(slot)) problems.push("시간대를 골라 주세요.");
+    const used=reserved(date), items={}; let total=0;
+    ITEMS.forEach(k=>{
+      const raw=inputs[k].value.trim(); if(raw===""||raw==="0") return;
+      const n=Number(raw);
+      if(!Number.isInteger(n)||n<0){ problems.push(k+" 개수를 바르게 적어 주세요."); return; }
+      const left=Math.max(0,LIMIT[k]-used[k]);
+      if(n>left){ problems.push(left===0? k+"은(는) 그날 예약 한도가 찼습니다." : k+"은(는) 그날 "+left+"개까지만 예약할 수 있습니다."); return; }
+      items[k]=n; total+=n;
+    });
+    if(total===0 && !problems.length) problems.push("품목을 하나 이상 골라 주세요.");
+    if(!name) problems.push("이름을 적어 주세요.");
+    if(digits.length<9||digits.length>11) problems.push("전화번호를 바르게 적어 주세요.");
+    if(problems.length){ err.textContent=problems.join("\n"); if(!canPick(date)) customerViewKeep(); else drawItems(); return; }
+    store.add({date,slot,items,name,tel,at:new Date().toISOString()});
+    doneView({date,slot,items,name,tel});
+  }
+  function customerViewKeep(){ /* 마감이 지난 날은 목록에서 빼기 위해 다시 그림 */
+    const msg=err.textContent; customerView();
+    app.append(el("div",{class:"err",text:msg}));
+  }
+}
+
+function doneView(o){
+  app.innerHTML="";
+  const ul=el("ul");
+  Object.keys(o.items).forEach(k=>ul.append(el("li",{text:k+" "+o.items[k]+"개"})));
+  app.append(el("h1",{text:"예약 주문이 들어갔습니다"}),
+    el("p",{text:o.name+" 님 ("+o.tel+")"}),
+    el("p",{text:"찾으러 오는 날: "+label(o.date)+" "+o.slot}), ul,
+    el("p",{class:"note",text:"빵값은 찾으러 오셨을 때 가게에서 받습니다."}),
+    el("button",{type:"button",text:"주문 하나 더 넣기",onclick:customerView}));
+}
+
+/* ── 주인 화면: 그날 찾으러 오는 주문 목록 ── */
+function ownerView(){
+  app.innerHTML="";
+  const t=todayStr();
+  const orders=store.load().filter(o=>o.date===t);
+  app.append(el("h1",{text:"오늘 찾으러 오는 주문"}),el("p",{class:"note",text:label(t)+" · 모두 "+orders.length+"건"}));
+  if(weekday(t)===CLOSED_DAY){ app.append(el("p",{text:"오늘은 쉬는 날입니다."})); return; }
+  if(!orders.length){ app.append(el("p",{text:"오늘 찾으러 오는 주문이 없습니다."})); return; }
+
+  const sum={}; ITEMS.forEach(k=>sum[k]=0);
+  orders.forEach(o=>ITEMS.forEach(k=>sum[k]+=(o.items[k]||0)));
+  const st=el("table",null,el("tr",null,el("th",{text:"품목"}),el("th",{text:"예약 합계"})));
+  ITEMS.forEach(k=>st.append(el("tr",null,el("td",{text:k}),el("td",{text:sum[k]+"개"}))));
+  app.append(el("h2",{text:"품목별 합계"}),st);
+
+  SLOTS.forEach(s=>{
+    const list=orders.filter(o=>o.slot===s);
+    app.append(el("h2",{text:s+" ("+list.length+"건)"}));
+    if(!list.length){ app.append(el("p",{class:"note",text:"없음"})); return; }
+    const tb=el("table",null,el("tr",null,el("th",{text:"이름"}),el("th",{text:"전화번호"}),el("th",{text:"품목과 개수"})));
+    list.forEach(o=>tb.append(el("tr",null,el("td",{text:o.name}),el("td",{text:o.tel}),
+      el("td",{text:ITEMS.filter(k=>o.items[k]).map(k=>k+" "+o.items[k]+"개").join(", ")}))));
+    app.append(tb);
+  });
+}
+
+/* ── 들어가는 길: 주소 끝에 #주인 을 붙이면 주인 화면 ── */
+function route(){
+  let h=location.hash; try{ h=decodeURIComponent(h); }catch(e){}
+  (h==="#주인"||h==="#owner") ? ownerView() : customerView();
+}
+window.addEventListener("hashchange",route);
+route();
+</script>
+</body>
+</html>

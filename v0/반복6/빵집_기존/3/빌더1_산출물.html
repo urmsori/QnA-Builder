@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body{font-family:sans-serif;max-width:520px;margin:24px auto;padding:0 16px;color:#222;line-height:1.5}
+  h1{font-size:1.4em}
+  label{display:block;margin-top:16px;font-weight:bold}
+  select,input[type=number]{width:100%;padding:8px;font-size:1em;box-sizing:border-box;margin-top:4px}
+  .slot label{display:inline-block;font-weight:normal;margin:4px 16px 0 0}
+  button{margin-top:20px;padding:10px 20px;font-size:1em}
+  .note{font-size:.9em;color:#555}
+  #msg{margin-top:14px;font-weight:bold}
+  #msg.err{color:#b00020}
+  #msg.ok{color:#0a6b2d}
+  .closed{background:#fde8e8;padding:10px;border-radius:6px;margin-top:12px}
+  ul{padding-left:20px}
+</style>
+</head>
+<body>
+<h1>빵 예약 주문</h1>
+<p class="note">
+  예약은 받으러 오시는 날 전날 저녁 8시까지 받습니다(전날이 휴무일이면 그 앞 영업일 저녁 8시까지).
+  당일 예약은 받지 않습니다. 매주 월요일은 쉽니다.
+</p>
+<div id="closedBox" class="closed" hidden>오늘은 쉬는 날이라 예약을 받지 않습니다.</div>
+
+<form id="f">
+  <label for="date">받으러 올 날짜</label>
+  <select id="date" required></select>
+
+  <label for="bread">빵 종류</label>
+  <select id="bread" required></select>
+  <div id="remain" class="note"></div>
+
+  <label for="qty">개수</label>
+  <input type="number" id="qty" min="1" step="1" value="1" required>
+
+  <label>받으러 오는 시간대</label>
+  <div class="slot">
+    <label><input type="radio" name="slot" value="오전 10시~12시" required> 오전 10시~12시</label>
+    <label><input type="radio" name="slot" value="오후 2시~5시"> 오후 2시~5시</label>
+  </div>
+
+  <button type="submit" id="submit">예약하기</button>
+  <div id="msg"></div>
+</form>
+
+<h2 style="font-size:1.1em;margin-top:32px">이 기기에서 접수된 예약</h2>
+<ul id="list"></ul>
+
+<script>
+// ── 임시 자료: 실제 메뉴판의 빵 이름과 하루 생산량으로 바꿔야 한다 ──
+const MENU = [
+  { name: '(예시) 식빵',     daily: 20 },
+  { name: '(예시) 소금빵',   daily: 40 },
+  { name: '(예시) 크루아상', daily: 30 },
+  { name: '(예시) 단팥빵',   daily: 25 }
+];
+const CLOSED_DOW = 1;        // 월요일 휴무
+const RANGE_DAYS = 7;        // 오늘부터 7일 뒤까지
+const CUTOFF_HOUR = 20;      // 저녁 8시
+const KEY = 'bakery_reservations_v1';
+const DOW = ['일','월','화','수','목','금','토'];
+
+const $ = id => document.getElementById(id);
+const startOfDay = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const keyOf = d => d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+const parseKey = k => { const [y,m,d] = k.split('-').map(Number); return new Date(y, m-1, d); };
+const isOpen = d => d.getDay() !== CLOSED_DOW;
+const labelOf = d => (d.getMonth()+1) + '월 ' + d.getDate() + '일 (' + DOW[d.getDay()] + ')';
+
+// 받으러 가는 날의 예약 마감 시각: 전날 저녁 8시, 전날이 휴무면 그 앞 영업일 저녁 8시
+function deadlineFor(pickup) {
+  let d = addDays(pickup, -1);
+  while (!isOpen(d)) d = addDays(d, -1);
+  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), CUTOFF_HOUR, 0, 0);
+}
+
+// 날짜를 고를 수 없는 이유(고를 수 있으면 '')
+function blockReason(pickup, now) {
+  const today = startOfDay(now);
+  if (!isOpen(today)) return '오늘 휴무';
+  if (pickup <= today) return '당일 예약 불가';
+  if (pickup > addDays(today, RANGE_DAYS)) return '예약 가능 기간 밖';
+  if (!isOpen(pickup)) return '휴무일';
+  if (now >= deadlineFor(pickup)) return '예약 마감';
+  return '';
+}
+
+function load() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } }
+function save(a) { localStorage.setItem(KEY, JSON.stringify(a)); }
+
+const capOf = name => Math.floor(MENU.find(m => m.name === name).daily / 2);
+const reservedSum = (name, dateKey) =>
+  load().filter(r => r.bread === name && r.date === dateKey).reduce((s, r) => s + r.qty, 0);
+const remainOf = (name, dateKey) => Math.max(0, capOf(name) - reservedSum(name, dateKey));
+
+function renderDates() {
+  const now = new Date(), today = startOfDay(now), sel = $('date'), prev = sel.value;
+  sel.innerHTML = '<option value="">날짜를 고르세요</option>';
+  for (let i = 0; i <= RANGE_DAYS; i++) {
+    const d = addDays(today, i), why = blockReason(d, now);
+    const o = document.createElement('option');
+    o.value = keyOf(d);
+    o.textContent = labelOf(d) + (why ? ' - ' + why : '');
+    o.disabled = !!why;
+    sel.appendChild(o);
+  }
+  if (prev && [...sel.options].some(o => o.value === prev && !o.disabled)) sel.value = prev;
+  const closedToday = !isOpen(today);
+  $('closedBox').hidden = !closedToday;
+  $('submit').disabled = closedToday;
+}
+
+function renderBreads() {
+  const sel = $('bread'), prev = sel.value, dateKey = $('date').value;
+  sel.innerHTML = '<option value="">빵을 고르세요</option>';
+  MENU.forEach(m => {
+    const o = document.createElement('option');
+    o.value = m.name;
+    if (dateKey) {
+      const r = remainOf(m.name, dateKey);
+      o.textContent = m.name + (r > 0 ? ' (예약 가능 ' + r + '개)' : ' - 예약 마감');
+      o.disabled = r <= 0;
+    } else o.textContent = m.name;
+    sel.appendChild(o);
+  });
+  if (prev && [...sel.options].some(o => o.value === prev && !o.disabled)) sel.value = prev;
+  renderRemain();
+}
+
+function renderRemain() {
+  const name = $('bread').value, dateKey = $('date').value;
+  if (name && dateKey) {
+    const r = remainOf(name, dateKey);
+    $('remain').textContent = '이 날짜에 예약으로 받을 수 있는 남은 개수: ' + r + '개';
+    $('qty').max = r;
+  } else { $('remain').textContent = ''; $('qty').removeAttribute('max'); }
+}
+
+function renderList() {
+  const ul = $('list'); ul.innerHTML = '';
+  const a = load();
+  if (!a.length) { ul.innerHTML = '<li class="note">아직 없습니다.</li>'; return; }
+  a.forEach(r => {
+    const li = document.createElement('li');
+    li.textContent = labelOf(parseKey(r.date)) + ' ' + r.slot + ' · ' + r.bread + ' ' + r.qty + '개';
+    ul.appendChild(li);
+  });
+}
+
+function show(text, ok) { const m = $('msg'); m.textContent = text; m.className = ok ? 'ok' : 'err'; }
+
+$('date').addEventListener('change', renderBreads);
+$('bread').addEventListener('change', renderRemain);
+
+$('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const now = new Date();
+  const dateKey = $('date').value, name = $('bread').value;
+  const qty = Number($('qty').value);
+  const slotEl = document.querySelector('input[name=slot]:checked');
+
+  if (!isOpen(startOfDay(now))) return show('오늘은 쉬는 날이라 예약을 받지 않습니다.');
+  if (!dateKey) return show('받으러 올 날짜를 골라 주세요.');
+  const why = blockReason(parseKey(dateKey), now);
+  if (why) { renderDates(); renderBreads(); return show('이 날짜는 예약할 수 없습니다: ' + why); }
+  if (!name || !MENU.some(m => m.name === name)) return show('빵 종류를 골라 주세요.');
+  if (!Number.isInteger(qty) || qty < 1) return show('개수는 1 이상의 정수로 넣어 주세요.');
+  if (!slotEl) return show('받으러 오는 시간대를 골라 주세요.');
+
+  const r = remainOf(name, dateKey);
+  if (qty > r) {
+    renderBreads();
+    return show(r > 0
+      ? '이 날짜에 이 빵은 ' + r + '개까지만 예약할 수 있습니다.'
+      : '이 날짜에 이 빵은 예약이 마감되었습니다.');
+  }
+
+  const a = load();
+  a.push({ bread: name, qty: qty, date: dateKey, slot: slotEl.value, at: now.toISOString() });
+  save(a);
+  show('예약되었습니다: ' + labelOf(parseKey(dateKey)) + ' ' + slotEl.value + ', ' + name + ' ' + qty + '개', true);
+  $('qty').value = 1;
+  renderBreads(); renderList();
+});
+
+renderDates(); renderBreads(); renderList();
+// 마감 시각이 지나면 고를 수 있는 날짜가 바뀌므로 주기적으로 다시 그린다
+setInterval(() => { renderDates(); renderBreads(); }, 30000);
+</script>
+</body>
+</html>

@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body { font-family: sans-serif; background: #faf6ef; color: #3a2e22; margin: 0; padding: 16px; }
+  main { max-width: 520px; margin: 0 auto; background: #fff; padding: 20px; border-radius: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  h1 { font-size: 1.4rem; margin-top: 0; }
+  fieldset { border: 1px solid #e2d6c3; border-radius: 8px; margin: 0 0 16px; padding: 12px; }
+  legend { font-weight: bold; padding: 0 6px; }
+  .item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0e8da; }
+  .item:last-child { border-bottom: 0; }
+  .item.full { color: #aaa; }
+  .left { font-size: .85rem; color: #8a6d3b; }
+  .full .left { color: #c0392b; font-weight: bold; }
+  input[type=number] { width: 64px; padding: 6px; font-size: 1rem; }
+  input[type=text], input[type=tel], select { width: 100%; box-sizing: border-box; padding: 8px; font-size: 1rem; margin-top: 4px; }
+  label.block { display: block; margin-bottom: 10px; }
+  label.slot { display: block; padding: 6px 0; }
+  button { width: 100%; padding: 12px; font-size: 1.05rem; background: #8a5a2b; color: #fff; border: 0; border-radius: 8px; cursor: pointer; }
+  #msg { margin: 12px 0; padding: 10px; border-radius: 8px; display: none; white-space: pre-line; }
+  #msg.err { display: block; background: #fdecea; color: #a12a1f; }
+  #msg.ok { display: block; background: #eaf6ea; color: #23662a; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { border: 1px solid #e2d6c3; padding: 6px; text-align: left; vertical-align: top; }
+</style>
+</head>
+<body>
+<main>
+  <section id="orderView">
+    <h1>빵 예약 주문</h1>
+    <form id="form" novalidate>
+      <fieldset>
+        <legend>받으러 올 날짜</legend>
+        <select id="date"></select>
+      </fieldset>
+      <fieldset>
+        <legend>품목</legend>
+        <div id="items"></div>
+      </fieldset>
+      <fieldset>
+        <legend>받으러 올 시간대</legend>
+        <div id="slots"></div>
+      </fieldset>
+      <fieldset>
+        <legend>예약자</legend>
+        <label class="block">이름 <input type="text" id="name" autocomplete="name"></label>
+        <label class="block">전화번호 <input type="tel" id="phone" autocomplete="tel"></label>
+      </fieldset>
+      <div id="msg"></div>
+      <button type="submit">예약하기</button>
+    </form>
+  </section>
+  <section id="listView" hidden>
+    <h1>예약 목록</h1>
+    <div id="list"></div>
+  </section>
+</main>
+<script>
+// 품목과 품목별 하루 예약 개수 (임시 값 — 실제 빵집 것으로 바꿀 것)
+const ITEMS = [
+  { id: 'saltbread', name: '소금빵',   limit: 30 },
+  { id: 'croissant', name: '크루아상', limit: 20 },
+  { id: 'shokupan',  name: '식빵',     limit: 12 },
+  { id: 'baguette',  name: '바게트',   limit: 10 }
+];
+const SLOTS = ['오전 10시~12시', '오후 2시~5시'];
+const DAYS_AHEAD = 7;
+const KEY = 'bakery_reservations';
+
+const $ = id => document.getElementById(id);
+function loadOrders() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; }
+}
+function saveOrders(o) { localStorage.setItem(KEY, JSON.stringify(o)); }
+
+function fmt(d) {
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function remaining(date, itemId) {
+  const item = ITEMS.find(i => i.id === itemId);
+  let used = 0;
+  for (const o of loadOrders()) if (o.date === date) used += (o.items[itemId] || 0);
+  return Math.max(0, item.limit - used);
+}
+
+function renderDates() {
+  const wd = ['일', '월', '화', '수', '목', '금', '토'];
+  const sel = $('date');
+  for (let i = 1; i <= DAYS_AHEAD; i++) {
+    const d = new Date(); d.setDate(d.getDate() + i);
+    const opt = document.createElement('option');
+    opt.value = fmt(d);
+    opt.textContent = fmt(d) + ' (' + wd[d.getDay()] + ')';
+    sel.appendChild(opt);
+  }
+}
+function renderItems() {
+  const date = $('date').value;
+  const box = $('items');
+  box.innerHTML = '';
+  for (const it of ITEMS) {
+    const left = remaining(date, it.id);
+    const row = document.createElement('div');
+    row.className = 'item' + (left === 0 ? ' full' : '');
+    const info = document.createElement('div');
+    const nm = document.createElement('div'); nm.textContent = it.name;
+    const lf = document.createElement('div'); lf.className = 'left';
+    lf.textContent = left === 0 ? '예약 마감' : '예약 가능 ' + left + '개';
+    info.append(nm, lf);
+    const qty = document.createElement('input');
+    qty.type = 'number'; qty.min = 0; qty.max = left; qty.value = 0; qty.step = 1;
+    qty.dataset.id = it.id;
+    qty.disabled = left === 0;
+    qty.setAttribute('aria-label', it.name + ' 수량');
+    row.append(info, qty);
+    box.appendChild(row);
+  }
+}
+function renderSlots() {
+  SLOTS.forEach(s => {
+    const l = document.createElement('label'); l.className = 'slot';
+    const r = document.createElement('input'); r.type = 'radio'; r.name = 'slot'; r.value = s;
+    l.append(r, ' ' + s);
+    $('slots').appendChild(l);
+  });
+}
+function showMsg(text, cls) { const m = $('msg'); m.textContent = text; m.className = cls; }
+
+$('date').addEventListener('change', () => { renderItems(); showMsg('', ''); });
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const date = $('date').value;
+  const items = {};
+  const errs = [];
+  let total = 0;
+  document.querySelectorAll('#items input').forEach(inp => {
+    const n = Math.floor(Number(inp.value) || 0);
+    if (n <= 0) return;
+    const it = ITEMS.find(i => i.id === inp.dataset.id);
+    const left = remaining(date, it.id); // 저장된 값을 다시 읽어 확인
+    if (left === 0) errs.push(it.name + '은(는) 이 날짜 예약이 마감되었습니다.');
+    else if (n > left) errs.push(it.name + '은(는) ' + left + '개까지만 예약할 수 있습니다.');
+    items[it.id] = n; total += n;
+  });
+  if (total === 0 && errs.length === 0) errs.push('예약할 품목의 수량을 넣어 주세요.');
+  const slotEl = document.querySelector('input[name=slot]:checked');
+  if (!slotEl) errs.push('받으러 올 시간대를 골라 주세요.');
+  const name = $('name').value.trim(), phone = $('phone').value.trim();
+  if (!name) errs.push('이름을 넣어 주세요.');
+  if (!phone) errs.push('전화번호를 넣어 주세요.');
+  if (errs.length) { showMsg(errs.join('\n'), 'err'); renderKeep(); return; }
+
+  const orders = loadOrders();
+  orders.push({ date, slot: slotEl.value, name, phone, items, at: new Date().toISOString() });
+  saveOrders(orders);
+
+  const summary = Object.keys(items).map(id => ITEMS.find(i => i.id === id).name + ' ' + items[id] + '개').join(', ');
+  $('form').reset();
+  $('date').value = date;
+  renderItems();
+  showMsg('예약되었습니다.\n' + date + ' ' + slotEl.value + '\n' + summary + '\n' + name + ' 님', 'ok');
+});
+
+// 오류 시 입력한 수량은 그대로 두되 남은 개수 표시만 새로 고침
+function renderKeep() {
+  const vals = {};
+  document.querySelectorAll('#items input').forEach(i => vals[i.dataset.id] = i.value);
+  renderItems();
+  document.querySelectorAll('#items input').forEach(i => { if (!i.disabled) i.value = vals[i.dataset.id]; });
+}
+
+function renderList() {
+  const orders = loadOrders().slice().sort((a, b) => (a.date + a.slot).localeCompare(b.date + b.slot));
+  const box = $('list');
+  box.innerHTML = '';
+  if (!orders.length) { box.textContent = '예약이 없습니다.'; return; }
+  const t = document.createElement('table');
+  const head = t.insertRow();
+  ['날짜', '시간대', '품목', '예약자', '전화'].forEach(h => { const th = document.createElement('th'); th.textContent = h; head.appendChild(th); });
+  for (const o of orders) {
+    const r = t.insertRow();
+    const itemsTxt = Object.keys(o.items).map(id => {
+      const it = ITEMS.find(i => i.id === id);
+      return (it ? it.name : id) + ' ' + o.items[id];
+    }).join(', ');
+    [o.date, o.slot, itemsTxt, o.name, o.phone].forEach(v => { r.insertCell().textContent = v; });
+  }
+  box.appendChild(t);
+}
+function route() {
+  const isList = location.hash === '#list';
+  $('orderView').hidden = isList;
+  $('listView').hidden = !isList;
+  if (isList) renderList(); else renderItems();
+}
+window.addEventListener('hashchange', route);
+window.addEventListener('storage', route);
+
+renderDates();
+renderSlots();
+route();
+</script>
+</body>
+</html>

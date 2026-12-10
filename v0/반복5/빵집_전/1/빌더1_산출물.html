@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #faf6ef; color: #3a2d22; }
+  main { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .step { color: #8a7461; font-size: .9rem; margin-bottom: 20px; }
+  .card { background: #fff; border: 1px solid #e6dccd; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .name { font-weight: 600; }
+  .price { color: #8a7461; font-size: .9rem; }
+  .qty { display: flex; align-items: center; gap: 10px; }
+  .qty button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #c9b79f; background: #fff; font-size: 1.2rem; cursor: pointer; }
+  .qty span { min-width: 24px; text-align: center; font-weight: 600; }
+  label.card { cursor: pointer; justify-content: flex-start; }
+  label.card input { width: 20px; height: 20px; }
+  .total { text-align: right; font-weight: 600; margin: 16px 0; }
+  .actions { display: flex; gap: 10px; margin-top: 16px; }
+  .btn { flex: 1; padding: 14px; border-radius: 10px; border: 0; background: #8b5a2b; color: #fff; font-size: 1rem; cursor: pointer; }
+  .btn.sub { background: #fff; color: #8b5a2b; border: 1px solid #8b5a2b; }
+  .btn:disabled { background: #d5c8b8; cursor: not-allowed; }
+  .hint { color: #b0462f; font-size: .9rem; min-height: 1.3em; margin-top: 8px; }
+  ul { padding-left: 20px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <!-- 1.1 첫 화면: 메뉴 선택 -->
+  <section id="s1">
+    <h1>예약 주문</h1>
+    <div class="step">1단계 · 메뉴와 수량을 골라 주세요</div>
+    <div id="menu"></div>
+    <div class="total" id="total1"></div>
+    <div class="actions">
+      <button class="btn" id="to2" disabled>다음: 받으러 올 시간대 고르기</button>
+    </div>
+    <div class="hint" id="hint1"></div>
+  </section>
+
+  <!-- 1.2 시간대 선택 화면 -->
+  <section id="s2" hidden>
+    <h1>받으러 올 시간대</h1>
+    <div class="step">2단계 · 시간대를 골라 주세요</div>
+    <label class="card"><input type="radio" name="slot" value="오전 10시~12시"> <span class="name">오전 10시~12시</span></label>
+    <label class="card"><input type="radio" name="slot" value="오후 2시~5시"> <span class="name">오후 2시~5시</span></label>
+    <div class="actions">
+      <button class="btn sub" id="back1">이전</button>
+      <button class="btn" id="to3" disabled>다음</button>
+    </div>
+    <div class="hint" id="hint2">시간대를 골라야 다음으로 넘어갈 수 있습니다.</div>
+  </section>
+
+  <!-- 다음 단계(정리에 없음): 고른 내용 확인만 -->
+  <section id="s3" hidden>
+    <h1>고른 내용 확인</h1>
+    <div class="step">고르신 메뉴와 시간대입니다</div>
+    <div class="card" style="display:block">
+      <div class="name">메뉴</div>
+      <ul id="sumItems"></ul>
+      <div class="total" id="total3"></div>
+      <div class="name">받으러 올 시간대</div>
+      <p id="sumSlot"></p>
+    </div>
+    <div class="actions">
+      <button class="btn sub" id="back2">이전</button>
+    </div>
+  </section>
+</main>
+
+<script>
+  // 메뉴: 받은 메뉴판을 그대로 옮긴 것(짐작). 바꾸려면 이 목록만 고치면 된다.
+  var MENU = [
+    { name: "소금빵", price: 3200 },
+    { name: "식빵", price: 5500 },
+    { name: "크루아상", price: 4000 },
+    { name: "바게트", price: 4500 }
+  ];
+  var MAX_QTY = 99;
+  var qty = MENU.map(function () { return 0; });
+  var slot = null;
+
+  function $(id) { return document.getElementById(id); }
+  function won(n) { return n.toLocaleString("ko-KR") + "원"; }
+  function totalCount() { return qty.reduce(function (a, b) { return a + b; }, 0); }
+  function totalPrice() { return qty.reduce(function (a, q, i) { return a + q * MENU[i].price; }, 0); }
+
+  function show(id) {
+    ["s1", "s2", "s3"].forEach(function (s) { $(s).hidden = s !== id; });
+    window.scrollTo(0, 0);
+  }
+
+  function renderMenu() {
+    var box = $("menu");
+    box.innerHTML = "";
+    MENU.forEach(function (m, i) {
+      var card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML =
+        '<div><div class="name"></div><div class="price"></div></div>' +
+        '<div class="qty"><button type="button" aria-label="줄이기">−</button><span></span><button type="button" aria-label="늘리기">+</button></div>';
+      card.querySelector(".name").textContent = m.name;
+      card.querySelector(".price").textContent = won(m.price);
+      card.querySelector(".qty span").textContent = qty[i];
+      var btns = card.querySelectorAll("button");
+      btns[0].disabled = qty[i] <= 0;
+      btns[1].disabled = qty[i] >= MAX_QTY;
+      btns[0].onclick = function () { if (qty[i] > 0) { qty[i]--; renderMenu(); } };
+      btns[1].onclick = function () { if (qty[i] < MAX_QTY) { qty[i]++; renderMenu(); } };
+      box.appendChild(card);
+    });
+    $("total1").textContent = "합계 " + totalCount() + "개 · " + won(totalPrice());
+    $("to2").disabled = totalCount() === 0;
+    $("hint1").textContent = totalCount() === 0 ? "메뉴를 하나 이상 골라 주세요." : "";
+  }
+
+  function updateSlot() {
+    var checked = document.querySelector('input[name="slot"]:checked');
+    slot = checked ? checked.value : null;
+    $("to3").disabled = !slot;
+    $("hint2").textContent = slot ? "" : "시간대를 골라야 다음으로 넘어갈 수 있습니다.";
+  }
+
+  $("to2").onclick = function () {
+    if (totalCount() === 0) return;
+    updateSlot();
+    show("s2");
+  };
+  $("back1").onclick = function () { show("s1"); };
+  document.querySelectorAll('input[name="slot"]').forEach(function (r) {
+    r.onchange = updateSlot;
+  });
+  $("to3").onclick = function () {
+    updateSlot();
+    if (!slot) return; // 시간대를 고르지 않으면 넘어갈 수 없다
+    var ul = $("sumItems");
+    ul.innerHTML = "";
+    MENU.forEach(function (m, i) {
+      if (qty[i] > 0) {
+        var li = document.createElement("li");
+        li.textContent = m.name + " " + qty[i] + "개 · " + won(m.price * qty[i]);
+        ul.appendChild(li);
+      }
+    });
+    $("total3").textContent = "합계 " + totalCount() + "개 · " + won(totalPrice());
+    $("sumSlot").textContent = slot;
+    show("s3");
+  };
+  $("back2").onclick = function () { show("s2"); };
+
+  renderMenu();
+</script>
+</body>
+</html>

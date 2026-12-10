@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #faf5ee; color: #3a2d22; }
+  main { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  .step { color: #8a7461; font-size: .9rem; margin-bottom: 20px; }
+  h2 { font-size: 1.15rem; margin: 0 0 12px; }
+  .card { background: #fff; border: 1px solid #e6d9c8; border-radius: 12px; padding: 14px 16px; margin-bottom: 10px; }
+  .item { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  .name { font-weight: 600; }
+  .price { color: #8a7461; font-size: .9rem; }
+  .qty { display: flex; align-items: center; gap: 8px; }
+  .qty button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #c9b59c; background: #fff; font-size: 1.2rem; cursor: pointer; }
+  .qty span { min-width: 28px; text-align: center; font-weight: 600; }
+  .total { display: flex; justify-content: space-between; font-weight: 700; margin: 16px 4px; }
+  label.slot { display: flex; align-items: center; gap: 12px; cursor: pointer; }
+  label.slot input { width: 20px; height: 20px; }
+  .actions { display: flex; gap: 10px; margin-top: 18px; }
+  .btn { flex: 1; padding: 14px; border-radius: 10px; border: 0; font-size: 1rem; font-weight: 600; cursor: pointer; background: #a5612a; color: #fff; }
+  .btn.sub { background: #fff; color: #a5612a; border: 1px solid #a5612a; flex: 0 0 96px; }
+  .btn:disabled { background: #d8ccbd; color: #fff; cursor: not-allowed; }
+  .hint { color: #b0452c; font-size: .9rem; min-height: 1.3em; margin-top: 8px; }
+  .note { background: #fff7e0; border: 1px solid #ecd9a0; border-radius: 10px; padding: 12px 14px; font-size: .9rem; margin-top: 14px; }
+  ul.sum { list-style: none; padding: 0; margin: 0; }
+  ul.sum li { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px dashed #e6d9c8; }
+  ul.sum li:last-child { border-bottom: 0; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>빵집 예약 주문</h1>
+
+  <!-- 1.1 첫 화면: 메뉴 선택 -->
+  <section id="s1">
+    <div class="step">1단계 · 메뉴 고르기</div>
+    <h2>무엇을 예약하시겠어요?</h2>
+    <div id="menu"></div>
+    <div class="total"><span>합계</span><span id="total1">0원</span></div>
+    <div class="actions">
+      <button class="btn" id="to2" disabled>다음: 받으러 올 시간대 고르기</button>
+    </div>
+    <div class="hint" id="hint1">메뉴를 한 개 이상 골라 주세요.</div>
+  </section>
+
+  <!-- 1.2 시간대 선택 화면 -->
+  <section id="s2" hidden>
+    <div class="step">2단계 · 받으러 올 시간대 고르기</div>
+    <h2>언제 받으러 오시나요?</h2>
+    <div class="card"><label class="slot"><input type="radio" name="slot" value="오전 10시~12시"> 오전 10시~12시</label></div>
+    <div class="card"><label class="slot"><input type="radio" name="slot" value="오후 2시~5시"> 오후 2시~5시</label></div>
+    <div class="actions">
+      <button class="btn sub" id="back1">이전</button>
+      <button class="btn" id="to3" disabled>다음</button>
+    </div>
+    <div class="hint" id="hint2">시간대를 골라야 다음으로 넘어갈 수 있습니다.</div>
+  </section>
+
+  <!-- 확인 화면 -->
+  <section id="s3" hidden>
+    <div class="step">고른 내용 확인</div>
+    <h2>고르신 내용입니다</h2>
+    <div class="card"><ul class="sum" id="sumItems"></ul></div>
+    <div class="card"><ul class="sum">
+      <li><span>받으러 올 시간대</span><strong id="sumSlot"></strong></li>
+      <li><span>합계</span><strong id="sumTotal"></strong></li>
+    </ul></div>
+    <div class="note">이 화면은 고른 내용을 보여 주기만 합니다. 아직 주문이 매장으로 전달되지는 않습니다.</div>
+    <div class="actions">
+      <button class="btn sub" id="back2">이전</button>
+    </div>
+  </section>
+</main>
+
+<script>
+(function () {
+  var MENU = [
+    { name: "소금빵", price: 3200 },
+    { name: "식빵", price: 5500 },
+    { name: "크루아상", price: 4000 },
+    { name: "바게트", price: 4500 }
+  ];
+  var MAX = 99;
+  var qty = MENU.map(function () { return 0; });
+  var $ = function (id) { return document.getElementById(id); };
+  var won = function (n) { return n.toLocaleString("ko-KR") + "원"; };
+
+  var menuEl = $("menu");
+  MENU.forEach(function (m, i) {
+    var d = document.createElement("div");
+    d.className = "card item";
+    d.innerHTML =
+      '<div><div class="name">' + m.name + '</div><div class="price">' + won(m.price) + '</div></div>' +
+      '<div class="qty">' +
+      '<button type="button" data-i="' + i + '" data-d="-1" aria-label="' + m.name + ' 줄이기">−</button>' +
+      '<span id="q' + i + '">0</span>' +
+      '<button type="button" data-i="' + i + '" data-d="1" aria-label="' + m.name + ' 늘리기">+</button>' +
+      '</div>';
+    menuEl.appendChild(d);
+  });
+
+  function total() {
+    return MENU.reduce(function (s, m, i) { return s + m.price * qty[i]; }, 0);
+  }
+  function count() {
+    return qty.reduce(function (s, n) { return s + n; }, 0);
+  }
+  function refresh1() {
+    qty.forEach(function (n, i) { $("q" + i).textContent = n; });
+    $("total1").textContent = won(total());
+    var ok = count() > 0;
+    $("to2").disabled = !ok;
+    $("hint1").textContent = ok ? "" : "메뉴를 한 개 이상 골라 주세요.";
+  }
+  menuEl.addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var i = +b.dataset.i;
+    qty[i] = Math.min(MAX, Math.max(0, qty[i] + (+b.dataset.d)));
+    refresh1();
+  });
+
+  function slot() {
+    var r = document.querySelector('input[name="slot"]:checked');
+    return r ? r.value : null;
+  }
+  function refresh2() {
+    var ok = !!slot();
+    $("to3").disabled = !ok;
+    $("hint2").textContent = ok ? "" : "시간대를 골라야 다음으로 넘어갈 수 있습니다.";
+  }
+  document.querySelectorAll('input[name="slot"]').forEach(function (r) {
+    r.addEventListener("change", refresh2);
+  });
+
+  function show(n) {
+    ["s1", "s2", "s3"].forEach(function (id, i) { $(id).hidden = (i + 1 !== n); });
+    window.scrollTo(0, 0);
+  }
+
+  $("to2").addEventListener("click", function () {
+    if (count() > 0) { refresh2(); show(2); }
+  });
+  $("back1").addEventListener("click", function () { show(1); });
+  $("to3").addEventListener("click", function () {
+    var s = slot();
+    if (!s || count() === 0) { refresh2(); return; }
+    var ul = $("sumItems");
+    ul.innerHTML = "";
+    MENU.forEach(function (m, i) {
+      if (!qty[i]) return;
+      var li = document.createElement("li");
+      li.innerHTML = "<span>" + m.name + " × " + qty[i] + "</span><span>" + won(m.price * qty[i]) + "</span>";
+      ul.appendChild(li);
+    });
+    $("sumSlot").textContent = s;
+    $("sumTotal").textContent = won(total());
+    show(3);
+  });
+  $("back2").addEventListener("click", function () { show(2); });
+
+  refresh1();
+  refresh2();
+})();
+</script>
+</body>
+</html>

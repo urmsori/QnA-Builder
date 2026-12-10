@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Malgun Gothic", sans-serif; background: #faf6f0; color: #3a2e25; }
+  main { max-width: 560px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 1.5rem; margin: 12px 0 4px; }
+  p.lead { margin: 0 0 20px; color: #7a6a5c; }
+  section { background: #fff; border: 1px solid #eadfd2; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .bread { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f3ebe1; }
+  .bread:last-child { border-bottom: 0; }
+  .qty { display: flex; align-items: center; gap: 10px; }
+  .qty button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #c9b8a5; background: #fff; font-size: 1.2rem; cursor: pointer; }
+  .qty span { min-width: 24px; text-align: center; font-weight: 600; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  .choices label { cursor: pointer; }
+  .choices input { position: absolute; opacity: 0; }
+  .choices span { display: inline-block; padding: 10px 14px; border: 1px solid #c9b8a5; border-radius: 10px; background: #fff; }
+  .choices input:checked + span { background: #8a5a2b; border-color: #8a5a2b; color: #fff; }
+  .choices input:focus-visible + span { outline: 2px solid #3a2e25; outline-offset: 2px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; margin-bottom: 4px; font-size: .9rem; color: #7a6a5c; }
+  .field input { width: 100%; padding: 12px; font-size: 1rem; border: 1px solid #c9b8a5; border-radius: 10px; }
+  #error { color: #b3261e; min-height: 1.4em; margin: 0 0 10px; }
+  button.primary { width: 100%; padding: 14px; font-size: 1.05rem; border: 0; border-radius: 12px; background: #8a5a2b; color: #fff; cursor: pointer; }
+  dl { margin: 0; }
+  dt { font-size: .85rem; color: #7a6a5c; margin-top: 10px; }
+  dd { margin: 2px 0 0; font-weight: 600; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div id="orderView">
+    <h1>빵 예약 주문</h1>
+    <p class="lead">빵을 고르고, 받으러 오실 날짜와 시간대를 정해 주세요.</p>
+    <form id="form" novalidate>
+      <section>
+        <h2>1. 빵 고르기</h2>
+        <div id="breads"></div>
+      </section>
+      <section>
+        <h2>2. 받으러 올 날짜</h2>
+        <div class="choices" id="dates"></div>
+      </section>
+      <section>
+        <h2>3. 받으러 올 시간대</h2>
+        <div class="choices" id="slots"></div>
+      </section>
+      <section>
+        <h2>4. 주문하시는 분</h2>
+        <div class="field">
+          <label for="name">이름</label>
+          <input id="name" type="text" autocomplete="name" maxlength="30">
+        </div>
+        <div class="field">
+          <label for="phone">전화번호</label>
+          <input id="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="010-0000-0000">
+        </div>
+      </section>
+      <p id="error" role="alert"></p>
+      <button type="submit" class="primary">예약 주문하기</button>
+    </form>
+  </div>
+
+  <div id="doneView" class="hidden">
+    <h1>예약 주문이 접수되었습니다</h1>
+    <p class="lead">아래 내용으로 준비해 두겠습니다.</p>
+    <section>
+      <dl id="summary"></dl>
+    </section>
+    <button type="button" class="primary" id="again">새 주문 하기</button>
+  </div>
+</main>
+
+<script>
+// ── 가게에서 바꿀 값 ─────────────────────────────
+// 빵 종류: 임시 목록. 실제 가게 품목으로 바꾼다.
+const BREADS = ["식빵", "소금빵", "크루아상", "단팥빵", "바게트", "깜빠뉴"];
+// 받으러 올 시간대
+const SLOTS = ["오전 10시~12시", "오후 2시~5시"];
+// 고를 수 있는 날짜: 내일부터 며칠 동안
+const DAYS_AHEAD = 14;
+
+// 주문을 가게로 보내는 곳. 전달 방법이 정해지면 여기에 연결한다.
+// 지금은 이 브라우저에만 저장한다(가게로 전송되지 않음).
+function sendOrder(order) {
+  try {
+    const list = JSON.parse(localStorage.getItem("breadOrders") || "[]");
+    list.push(order);
+    localStorage.setItem("breadOrders", JSON.stringify(list));
+  } catch (e) {}
+}
+// ────────────────────────────────────────────────
+
+const qty = BREADS.map(() => 0);
+const $ = id => document.getElementById(id);
+
+function renderBreads() {
+  const box = $("breads");
+  BREADS.forEach((name, i) => {
+    const row = document.createElement("div");
+    row.className = "bread";
+    const label = document.createElement("span");
+    label.textContent = name;
+    const q = document.createElement("div");
+    q.className = "qty";
+    const minus = document.createElement("button");
+    minus.type = "button"; minus.textContent = "−"; minus.setAttribute("aria-label", name + " 줄이기");
+    const num = document.createElement("span");
+    num.textContent = "0";
+    const plus = document.createElement("button");
+    plus.type = "button"; plus.textContent = "+"; plus.setAttribute("aria-label", name + " 늘리기");
+    minus.onclick = () => { if (qty[i] > 0) { qty[i]--; num.textContent = qty[i]; } };
+    plus.onclick = () => { qty[i]++; num.textContent = qty[i]; };
+    q.append(minus, num, plus);
+    row.append(label, q);
+    box.append(row);
+  });
+}
+
+function dateLabel(d) {
+  const w = ["일", "월", "화", "수", "목", "금", "토"][d.getDay()];
+  return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + w + ")";
+}
+
+function renderChoices(boxId, groupName, items) {
+  const box = $(boxId);
+  items.forEach(text => {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "radio"; input.name = groupName; input.value = text;
+    const span = document.createElement("span");
+    span.textContent = text;
+    label.append(input, span);
+    box.append(label);
+  });
+}
+
+function picked(groupName) {
+  const el = document.querySelector('input[name="' + groupName + '"]:checked');
+  return el ? el.value : "";
+}
+
+renderBreads();
+const dates = [];
+for (let i = 1; i <= DAYS_AHEAD; i++) {
+  const d = new Date();
+  d.setDate(d.getDate() + i);
+  dates.push(dateLabel(d));
+}
+renderChoices("dates", "date", dates);
+renderChoices("slots", "slot", SLOTS);
+
+$("form").addEventListener("submit", e => {
+  e.preventDefault();
+  const items = BREADS.map((n, i) => ({ name: n, count: qty[i] })).filter(x => x.count > 0);
+  const date = picked("date");
+  const slot = picked("slot");
+  const name = $("name").value.trim();
+  const phone = $("phone").value.trim();
+  const digits = phone.replace(/\D/g, "");
+  let msg = "";
+  if (!items.length) msg = "빵을 하나 이상 골라 주세요.";
+  else if (!date) msg = "받으러 올 날짜를 골라 주세요.";
+  else if (!slot) msg = "받으러 올 시간대를 골라 주세요.";
+  else if (!name) msg = "이름을 적어 주세요.";
+  else if (digits.length < 9 || digits.length > 11) msg = "전화번호를 정확히 적어 주세요.";
+  $("error").textContent = msg;
+  if (msg) return;
+
+  const order = { items, date, slot, name, phone, createdAt: new Date().toISOString() };
+  sendOrder(order);
+
+  const dl = $("summary");
+  dl.textContent = "";
+  const add = (k, v) => {
+    const dt = document.createElement("dt"); dt.textContent = k;
+    const dd = document.createElement("dd"); dd.textContent = v;
+    dl.append(dt, dd);
+  };
+  add("빵", items.map(x => x.name + " " + x.count + "개").join(", "));
+  add("받으러 올 날짜", date);
+  add("시간대", slot);
+  add("이름", name);
+  add("전화번호", phone);
+  $("orderView").classList.add("hidden");
+  $("doneView").classList.remove("hidden");
+  window.scrollTo(0, 0);
+});
+
+$("again").onclick = () => location.reload();
+</script>
+</body>
+</html>

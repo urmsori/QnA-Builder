@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #faf6ef; color: #3a2e22; }
+  main { max-width: 480px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.5rem; margin: 8px 0 4px; }
+  p.lead { margin: 0 0 20px; color: #7a6a58; }
+  form, #done { background: #fff; border: 1px solid #e6dccd; border-radius: 12px; padding: 20px; }
+  .field { margin-bottom: 16px; }
+  label, legend { display: block; font-weight: 600; margin-bottom: 6px; padding: 0; }
+  fieldset { border: 0; margin: 0 0 16px; padding: 0; }
+  input[type=text], input[type=number], input[type=date], input[type=tel] {
+    width: 100%; padding: 10px 12px; font-size: 1rem; border: 1px solid #cfc2ae; border-radius: 8px; background: #fff; color: inherit;
+  }
+  input:focus { outline: 2px solid #b9772f; outline-offset: 1px; }
+  .slot { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid #cfc2ae; border-radius: 8px; margin-bottom: 8px; font-weight: 400; cursor: pointer; }
+  .slot input { margin: 0; }
+  .err { color: #b3261e; font-size: .875rem; margin-top: 4px; min-height: 1em; }
+  button { width: 100%; padding: 12px; font-size: 1rem; font-weight: 600; border: 0; border-radius: 8px; background: #b9772f; color: #fff; cursor: pointer; }
+  button:hover { background: #a06525; }
+  dl { margin: 12px 0 20px; display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
+  dt { color: #7a6a58; }
+  dd { margin: 0; font-weight: 600; word-break: break-all; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>빵 예약 주문</h1>
+  <p class="lead">받으러 오실 빵을 미리 예약해 주세요.</p>
+
+  <form id="form" novalidate>
+    <div class="field">
+      <label for="bread">빵 종류</label>
+      <input type="text" id="bread" name="bread" autocomplete="off">
+      <div class="err" id="e-bread" aria-live="polite"></div>
+    </div>
+
+    <div class="field">
+      <label for="qty">개수</label>
+      <input type="number" id="qty" name="qty" min="1" step="1" inputmode="numeric">
+      <div class="err" id="e-qty" aria-live="polite"></div>
+    </div>
+
+    <div class="field">
+      <label for="date">받으러 올 날짜</label>
+      <input type="date" id="date" name="date">
+      <div class="err" id="e-date" aria-live="polite"></div>
+    </div>
+
+    <fieldset>
+      <legend>받으러 올 시간대</legend>
+      <label class="slot"><input type="radio" name="slot" value="오전 10시~12시"> 오전 10시~12시</label>
+      <label class="slot"><input type="radio" name="slot" value="오후 2시~5시"> 오후 2시~5시</label>
+      <div class="err" id="e-slot" aria-live="polite"></div>
+    </fieldset>
+
+    <div class="field">
+      <label for="name">이름</label>
+      <input type="text" id="name" name="name" autocomplete="name">
+      <div class="err" id="e-name" aria-live="polite"></div>
+    </div>
+
+    <div class="field">
+      <label for="phone">전화번호</label>
+      <input type="tel" id="phone" name="phone" autocomplete="tel" inputmode="tel">
+      <div class="err" id="e-phone" aria-live="polite"></div>
+    </div>
+
+    <button type="submit">예약하기</button>
+  </form>
+
+  <section id="done" hidden>
+    <h2 style="margin-top:0">예약 내용</h2>
+    <dl>
+      <dt>빵 종류</dt><dd id="r-bread"></dd>
+      <dt>개수</dt><dd id="r-qty"></dd>
+      <dt>날짜</dt><dd id="r-date"></dd>
+      <dt>시간대</dt><dd id="r-slot"></dd>
+      <dt>이름</dt><dd id="r-name"></dd>
+      <dt>전화번호</dt><dd id="r-phone"></dd>
+    </dl>
+    <button type="button" id="again">새로 예약하기</button>
+  </section>
+</main>
+
+<script>
+(function () {
+  var form = document.getElementById('form');
+  var done = document.getElementById('done');
+  var dateEl = document.getElementById('date');
+
+  function todayStr() {
+    var d = new Date();
+    var m = String(d.getMonth() + 1).padStart(2, '0');
+    var day = String(d.getDate()).padStart(2, '0');
+    return d.getFullYear() + '-' + m + '-' + day;
+  }
+  dateEl.min = todayStr();
+
+  function setErr(key, msg) {
+    document.getElementById('e-' + key).textContent = msg || '';
+    return !msg;
+  }
+
+  form.addEventListener('submit', function (ev) {
+    ev.preventDefault();
+    var bread = form.bread.value.trim();
+    var qtyRaw = form.qty.value.trim();
+    var qty = Number(qtyRaw);
+    var date = form.date.value;
+    var slotEl = form.querySelector('input[name=slot]:checked');
+    var name = form.name.value.trim();
+    var phone = form.phone.value.trim();
+    var digits = phone.replace(/[\s-]/g, '');
+
+    var ok = true;
+    ok = setErr('bread', bread ? '' : '빵 종류를 적어 주세요.') && ok;
+    ok = setErr('qty', (qtyRaw && Number.isInteger(qty) && qty >= 1) ? '' : '개수는 1 이상의 숫자로 적어 주세요.') && ok;
+    ok = setErr('date', !date ? '받으러 올 날짜를 골라 주세요.' : (date < todayStr() ? '지난 날짜는 고를 수 없습니다.' : '')) && ok;
+    ok = setErr('slot', slotEl ? '' : '받으러 올 시간대를 골라 주세요.') && ok;
+    ok = setErr('name', name ? '' : '이름을 적어 주세요.') && ok;
+    ok = setErr('phone', /^\d{9,11}$/.test(digits) ? '' : '전화번호를 바르게 적어 주세요.') && ok;
+
+    if (!ok) {
+      var first = form.querySelector('.err:not(:empty)');
+      if (first) first.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      return;
+    }
+
+    document.getElementById('r-bread').textContent = bread;
+    document.getElementById('r-qty').textContent = qty + '개';
+    document.getElementById('r-date').textContent = date;
+    document.getElementById('r-slot').textContent = slotEl.value;
+    document.getElementById('r-name').textContent = name;
+    document.getElementById('r-phone').textContent = phone;
+
+    form.hidden = true;
+    done.hidden = false;
+    window.scrollTo(0, 0);
+  });
+
+  document.getElementById('again').addEventListener('click', function () {
+    form.reset();
+    dateEl.min = todayStr();
+    done.hidden = true;
+    form.hidden = false;
+  });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body { font-family: sans-serif; background: #faf6f0; color: #332; margin: 0; padding: 24px 16px; }
+  main { max-width: 440px; margin: 0 auto; background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+  h1 { font-size: 1.4rem; margin: 0 0 4px; }
+  p.lead { margin: 0 0 20px; color: #665; font-size: .95rem; }
+  label, legend { display: block; font-weight: bold; margin: 16px 0 6px; padding: 0; }
+  input[type=text], input[type=number], input[type=date], input[type=tel] {
+    width: 100%; box-sizing: border-box; padding: 10px; font-size: 1rem; border: 1px solid #cbb; border-radius: 8px;
+  }
+  fieldset { border: 0; padding: 0; margin: 0; }
+  .slot { display: block; font-weight: normal; margin: 6px 0; }
+  button { margin-top: 24px; width: 100%; padding: 12px; font-size: 1rem; border: 0; border-radius: 8px; background: #8a5a2b; color: #fff; cursor: pointer; }
+  button.sub { background: #eee; color: #332; }
+  dl { margin: 16px 0 0; }
+  dt { font-weight: bold; margin-top: 10px; }
+  dd { margin: 2px 0 0; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <section id="formView">
+    <h1>빵 예약 주문</h1>
+    <p class="lead">받으러 오실 빵을 미리 예약해 주세요.</p>
+    <form id="form">
+      <label for="bread">빵 종류</label>
+      <input type="text" id="bread" required>
+
+      <label for="count">개수</label>
+      <input type="number" id="count" min="1" step="1" value="1" required>
+
+      <label for="date">받으러 올 날짜</label>
+      <input type="date" id="date" required>
+
+      <fieldset>
+        <legend>받으러 올 시간대</legend>
+        <label class="slot"><input type="radio" name="slot" value="오전 10시~12시" required> 오전 10시~12시</label>
+        <label class="slot"><input type="radio" name="slot" value="오후 2시~5시"> 오후 2시~5시</label>
+      </fieldset>
+
+      <label for="name">이름</label>
+      <input type="text" id="name" autocomplete="name" required>
+
+      <label for="phone">전화번호</label>
+      <input type="tel" id="phone" autocomplete="tel" required>
+
+      <button type="submit">예약하기</button>
+    </form>
+  </section>
+
+  <section id="doneView" hidden>
+    <h1>예약 내용</h1>
+    <p class="lead">아래 내용으로 예약을 적으셨습니다.</p>
+    <dl>
+      <dt>빵 종류</dt><dd id="oBread"></dd>
+      <dt>개수</dt><dd id="oCount"></dd>
+      <dt>받으러 올 날짜</dt><dd id="oDate"></dd>
+      <dt>받으러 올 시간대</dt><dd id="oSlot"></dd>
+      <dt>이름</dt><dd id="oName"></dd>
+      <dt>전화번호</dt><dd id="oPhone"></dd>
+    </dl>
+    <button type="button" class="sub" id="again">새로 예약하기</button>
+  </section>
+</main>
+<script>
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form');
+
+  function todayStr() {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  $('date').min = todayStr();
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var texts = ['bread', 'name', 'phone'];
+    for (var i = 0; i < texts.length; i++) {
+      var el = $(texts[i]);
+      el.value = el.value.trim();
+      el.setCustomValidity(el.value ? '' : '내용을 적어 주세요.');
+    }
+    var date = $('date');
+    date.min = todayStr();
+    date.setCustomValidity(date.value && date.value < date.min ? '오늘이나 그 뒤 날짜를 골라 주세요.' : '');
+    if (!form.reportValidity()) return;
+
+    $('oBread').textContent = $('bread').value;
+    $('oCount').textContent = $('count').value + '개';
+    $('oDate').textContent = date.value;
+    $('oSlot').textContent = form.querySelector('input[name=slot]:checked').value;
+    $('oName').textContent = $('name').value;
+    $('oPhone').textContent = $('phone').value;
+    $('formView').hidden = true;
+    $('doneView').hidden = false;
+  });
+
+  form.addEventListener('input', function (e) {
+    if (e.target.setCustomValidity) e.target.setCustomValidity('');
+  });
+
+  $('again').addEventListener('click', function () {
+    form.reset();
+    $('date').min = todayStr();
+    $('doneView').hidden = true;
+    $('formView').hidden = false;
+  });
+</script>
+</body>
+</html>

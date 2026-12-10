@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif; background: #faf6ef; color: #2b2118; line-height: 1.5; }
+  main { max-width: 560px; margin: 0 auto; padding: 24px 16px 64px; }
+  h1 { font-size: 1.6rem; margin: 8px 0 4px; }
+  .lead { margin: 0 0 20px; color: #6b5a48; }
+  section.card { background: #fff; border: 1px solid #e6dccd; border-radius: 12px; padding: 16px; margin-bottom: 16px; }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .bread { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0e8dc; }
+  .bread:last-child { border-bottom: 0; }
+  .qty { display: flex; align-items: center; gap: 8px; }
+  .qty button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #c9b79f; background: #fff; font-size: 1.2rem; cursor: pointer; color: inherit; }
+  .qty button:disabled { opacity: .35; cursor: default; }
+  .qty output { min-width: 2ch; text-align: center; font-weight: 600; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips label { cursor: pointer; }
+  .chips input { position: absolute; opacity: 0; }
+  .chips span { display: inline-block; padding: 8px 12px; border: 1px solid #c9b79f; border-radius: 8px; background: #fff; }
+  .chips input:checked + span { background: #8a5a2b; border-color: #8a5a2b; color: #fff; }
+  .chips input:focus-visible + span { outline: 2px solid #2b2118; outline-offset: 2px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: .9rem; margin-bottom: 4px; }
+  .field input { width: 100%; padding: 10px 12px; font-size: 1rem; border: 1px solid #c9b79f; border-radius: 8px; }
+  #err { color: #b3261e; min-height: 1.5em; margin: 0 0 8px; }
+  .primary { width: 100%; padding: 14px; font-size: 1.05rem; border: 0; border-radius: 10px; background: #8a5a2b; color: #fff; cursor: pointer; }
+  .primary:disabled { opacity: .6; }
+  dl { margin: 0; }
+  dt { font-size: .85rem; color: #6b5a48; margin-top: 10px; }
+  dd { margin: 0; font-weight: 600; white-space: pre-line; }
+  .notice { padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+  .notice.ok { background: #e7f4e4; }
+  .notice.warn { background: #fdecc8; }
+</style>
+</head>
+<body>
+<main>
+  <h1>빵 예약 주문</h1>
+  <p class="lead">빵을 고르고, 받으러 오실 날짜와 시간대를 정해 미리 주문해 주세요.</p>
+
+  <form id="form" novalidate>
+    <section class="card">
+      <h2>1. 빵 고르기</h2>
+      <div id="breads"></div>
+    </section>
+
+    <section class="card">
+      <h2>2. 받으러 올 날짜</h2>
+      <div id="dates" class="chips" role="radiogroup" aria-label="받으러 올 날짜"></div>
+    </section>
+
+    <section class="card">
+      <h2>3. 받으러 올 시간대</h2>
+      <div id="slots" class="chips" role="radiogroup" aria-label="받으러 올 시간대"></div>
+    </section>
+
+    <section class="card">
+      <h2>4. 주문하시는 분</h2>
+      <div class="field">
+        <label for="name">이름</label>
+        <input id="name" type="text" autocomplete="name" maxlength="30">
+      </div>
+      <div class="field">
+        <label for="phone">전화번호</label>
+        <input id="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="010-0000-0000" maxlength="13">
+      </div>
+    </section>
+
+    <p id="err" role="alert"></p>
+    <button id="submit" class="primary" type="submit">예약 주문하기</button>
+  </form>
+
+  <section id="done" class="card" hidden>
+    <h2>예약 주문 내용</h2>
+    <div id="status" class="notice"></div>
+    <dl>
+      <dt>빵</dt><dd id="s-breads"></dd>
+      <dt>받으러 올 날짜</dt><dd id="s-date"></dd>
+      <dt>받으러 올 시간대</dt><dd id="s-slot"></dd>
+      <dt>이름</dt><dd id="s-name"></dd>
+      <dt>전화번호</dt><dd id="s-phone"></dd>
+    </dl>
+    <p><button id="again" class="primary" type="button">새로 주문하기</button></p>
+  </section>
+</main>
+
+<script>
+/* ===== 가게에서 바꿔야 하는 값 ===== */
+// 임시 메뉴: 실제 파는 빵으로 바꿀 것.
+var BREADS = ["소금빵", "식빵", "크루아상", "단팥빵", "바게트", "스콘"];
+// 받으러 올 시간대 (정리에 정해진 값)
+var SLOTS = ["오전 10시~12시", "오후 2시~5시"];
+// 임시 날짜 범위: 오늘로부터 며칠 뒤부터, 며칠 동안 고를 수 있는지.
+var DATE_START_OFFSET = 1;
+var DATE_COUNT = 14;
+// 종류당 최대 개수 (임시)
+var MAX_QTY = 20;
+// 주문을 받을 서버 주소. 비어 있으면 주문은 가게로 전달되지 않는다.
+var ORDER_ENDPOINT = "";
+/* ================================== */
+
+var qty = {};
+var $ = function (id) { return document.getElementById(id); };
+var DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+function renderBreads() {
+  var box = $("breads");
+  box.textContent = "";
+  BREADS.forEach(function (name) {
+    qty[name] = 0;
+    var row = document.createElement("div");
+    row.className = "bread";
+    var label = document.createElement("span");
+    label.textContent = name;
+    var q = document.createElement("div");
+    q.className = "qty";
+    var minus = document.createElement("button");
+    minus.type = "button"; minus.textContent = "−";
+    minus.setAttribute("aria-label", name + " 하나 빼기");
+    var out = document.createElement("output");
+    out.textContent = "0";
+    var plus = document.createElement("button");
+    plus.type = "button"; plus.textContent = "+";
+    plus.setAttribute("aria-label", name + " 하나 더하기");
+    function update() {
+      out.textContent = String(qty[name]);
+      minus.disabled = qty[name] <= 0;
+      plus.disabled = qty[name] >= MAX_QTY;
+    }
+    minus.addEventListener("click", function () { if (qty[name] > 0) { qty[name]--; update(); } });
+    plus.addEventListener("click", function () { if (qty[name] < MAX_QTY) { qty[name]++; update(); } });
+    update();
+    q.appendChild(minus); q.appendChild(out); q.appendChild(plus);
+    row.appendChild(label); row.appendChild(q);
+    box.appendChild(row);
+  });
+}
+
+function chip(group, value, text) {
+  var label = document.createElement("label");
+  var input = document.createElement("input");
+  input.type = "radio"; input.name = group; input.value = value;
+  var span = document.createElement("span");
+  span.textContent = text;
+  label.appendChild(input); label.appendChild(span);
+  return label;
+}
+
+function pad(n) { return (n < 10 ? "0" : "") + n; }
+
+function dateText(d) {
+  return (d.getMonth() + 1) + "월 " + d.getDate() + "일 (" + DAYS[d.getDay()] + ")";
+}
+
+function renderDates() {
+  var box = $("dates");
+  box.textContent = "";
+  var today = new Date();
+  for (var i = 0; i < DATE_COUNT; i++) {
+    var d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + DATE_START_OFFSET + i);
+    var iso = d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+    var c = chip("date", iso, dateText(d));
+    c.firstChild.dataset.text = d.getFullYear() + "년 " + dateText(d);
+    box.appendChild(c);
+  }
+}
+
+function renderSlots() {
+  var box = $("slots");
+  box.textContent = "";
+  SLOTS.forEach(function (s) { box.appendChild(chip("slot", s, s)); });
+}
+
+function checked(name) {
+  return document.querySelector('input[name="' + name + '"]:checked');
+}
+
+function collect() {
+  var items = BREADS.filter(function (b) { return qty[b] > 0; })
+                    .map(function (b) { return { bread: b, count: qty[b] }; });
+  if (!items.length) return { error: "빵을 하나 이상 골라 주세요." };
+  var date = checked("date");
+  if (!date) return { error: "받으러 올 날짜를 골라 주세요." };
+  var slot = checked("slot");
+  if (!slot) return { error: "받으러 올 시간대를 골라 주세요." };
+  var name = $("name").value.trim();
+  if (!name) return { error: "이름을 적어 주세요." };
+  var phone = $("phone").value.trim();
+  var digits = phone.replace(/[-\s]/g, "");
+  if (!/^0\d{8,10}$/.test(digits)) return { error: "전화번호를 정확히 적어 주세요." };
+  return {
+    order: {
+      items: items,
+      pickupDate: date.value,
+      pickupDateText: date.dataset.text,
+      pickupSlot: slot.value,
+      name: name,
+      phone: digits,
+      createdAt: new Date().toISOString()
+    }
+  };
+}
+
+// 주문을 가게로 보낸다. 보낼 곳이 없으면 false, 보냈으면 true, 실패하면 예외.
+function sendOrder(order) {
+  if (!ORDER_ENDPOINT) return Promise.resolve(false);
+  return fetch(ORDER_ENDPOINT, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(order)
+  }).then(function (res) {
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return true;
+  });
+}
+
+function showDone(order, sent) {
+  var st = $("status");
+  if (sent) {
+    st.className = "notice ok";
+    st.textContent = "예약 주문이 가게로 전달되었습니다. 정하신 날짜와 시간대에 받으러 와 주세요.";
+  } else {
+    st.className = "notice warn";
+    st.textContent = "이 페이지에는 아직 주문을 가게로 보내는 곳이 연결되어 있지 않습니다. 아래 내용은 가게에 전달되지 않았습니다.";
+  }
+  $("s-breads").textContent = order.items.map(function (i) { return i.bread + " " + i.count + "개"; }).join("\n");
+  $("s-date").textContent = order.pickupDateText;
+  $("s-slot").textContent = order.pickupSlot;
+  $("s-name").textContent = order.name;
+  $("s-phone").textContent = order.phone;
+  $("form").hidden = true;
+  $("done").hidden = false;
+  window.scrollTo(0, 0);
+}
+
+$("form").addEventListener("submit", function (e) {
+  e.preventDefault();
+  var r = collect();
+  if (r.error) { $("err").textContent = r.error; return; }
+  $("err").textContent = "";
+  var btn = $("submit");
+  btn.disabled = true;
+  sendOrder(r.order).then(function (sent) {
+    showDone(r.order, sent);
+  }).catch(function () {
+    $("err").textContent = "주문을 보내지 못했습니다. 잠시 뒤 다시 시도해 주세요.";
+  }).then(function () {
+    btn.disabled = false;
+  });
+});
+
+$("again").addEventListener("click", function () {
+  $("form").reset();
+  renderBreads(); renderDates(); renderSlots();
+  $("err").textContent = "";
+  $("done").hidden = true;
+  $("form").hidden = false;
+  window.scrollTo(0, 0);
+});
+
+renderBreads();
+renderDates();
+renderSlots();
+</script>
+</body>
+</html>

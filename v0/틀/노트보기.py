@@ -27,7 +27,7 @@ for x in items:
     if len(x["lines"]) > 7: 문제.append(f"줄이 일곱을 넘음: {n} ({len(x['lines'])})")
     if not x["d"].strip() or x["d"].startswith(("-", "#")): 문제.append(f"정의 없음: {n}")
     elif len(re.findall(r"다\.(\s|$)", x["d"])) != 1: 문제.append(f"정의가 한 문장이 아님: {n}")
-    if (x["lv"] == 1 if 온톨로지 else x["lv"] <= 2) and not re.search(r"(려고|도록|위해|기 때문|게 되어|이르려는|곳이다)", x["d"]): 문제.append(f"왜가 안 보임(맨 위와 그 아래): {n}")
+    if (x["lv"] == 1 if 온톨로지 else x["lv"] <= 2) and not re.search(r"(려고|도록|위해|기 때문|게 되어|이르려는|곳이다|므로)", x["d"]): 문제.append(f"왜가 안 보임(맨 위와 그 아래): {n}")
     for l in x["lines"]:
         if not l.startswith("- "): 문제.append(f"항목에 그 밖의 글: {n}: {l[:40]}")
         elif not l.startswith("- [") and x["par"] != "기준": 문제.append(f"원칙 없음: {n}: {l[:40]}")

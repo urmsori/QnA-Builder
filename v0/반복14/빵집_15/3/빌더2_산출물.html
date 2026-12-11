@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#faf6f0;color:#3a2e22;margin:0;padding:16px}
+  .wrap{max-width:560px;margin:0 auto}
+  h1{font-size:1.4rem;margin:.2em 0}
+  .tabs{display:flex;gap:6px;margin:12px 0}
+  .tabs button{flex:1;padding:10px;border:1px solid #c9a978;background:#fff;border-radius:8px;cursor:pointer;font-size:1rem}
+  .tabs button.on{background:#c9a978;color:#fff}
+  .card{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 4px rgba(0,0,0,.08);margin-bottom:12px}
+  label{display:block;margin:10px 0 4px;font-weight:600}
+  input,select{width:100%;box-sizing:border-box;padding:9px;font-size:1rem;border:1px solid #d8c8b0;border-radius:6px}
+  .row{display:flex;gap:10px}.row>div{flex:1}
+  .hint{font-size:.85rem;color:#8a7660}
+  .btn{margin-top:14px;width:100%;padding:12px;font-size:1.05rem;background:#a8743a;color:#fff;border:0;border-radius:8px;cursor:pointer}
+  .msg{margin-top:10px;padding:10px;border-radius:6px;display:none}
+  .msg.err{display:block;background:#fde8e6;color:#9b2b1d}
+  .msg.ok{display:block;background:#e7f5e6;color:#2b6b25}
+  table{width:100%;border-collapse:collapse;font-size:.92rem}
+  th,td{padding:6px 4px;border-bottom:1px solid #eee;text-align:left}
+  .tag{font-size:.75rem;padding:1px 6px;border-radius:4px;background:#eee}
+  .del{background:none;border:0;color:#b33;cursor:pointer}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🥐 빵 예약 주문</h1>
+  <p class="hint">결제는 빵을 찾아가실 때 가게에서 받습니다. 전화 예약도 그대로 받습니다. 월요일은 쉽니다.</p>
+  <div class="tabs">
+    <button id="tabC" class="on">예약하기</button>
+    <button id="tabO">빵집 목록</button>
+  </div>
+
+  <!-- 손님 화면 -->
+  <section id="viewC">
+    <div class="card">
+      <label for="cDate">찾아가는 날</label>
+      <select id="cDate"></select>
+      <label for="cTime">찾아가는 시간</label>
+      <select id="cTime"></select>
+      <div class="row">
+        <div><label for="cSalt">소금빵</label><input id="cSalt" type="number" min="0" value="0"><div class="hint" id="remSalt"></div></div>
+        <div><label for="cCro">크루아상</label><input id="cCro" type="number" min="0" value="0"><div class="hint" id="remCro"></div></div>
+      </div>
+      <label for="cName">이름</label><input id="cName" autocomplete="name">
+      <label for="cPhone">전화번호</label><input id="cPhone" type="tel" placeholder="010-1234-5678" autocomplete="tel">
+      <button class="btn" id="cSubmit">예약하기</button>
+      <div class="msg" id="cMsg"></div>
+    </div>
+  </section>
+
+  <!-- 빵집 화면 -->
+  <section id="viewO" class="hidden">
+    <div class="card">
+      <label for="oDate">날짜</label>
+      <select id="oDate"></select>
+      <p id="oSum"></p>
+      <table><thead><tr><th>시간</th><th>이름</th><th>전화</th><th>소금</th><th>크루</th><th></th></tr></thead><tbody id="oList"></tbody></table>
+    </div>
+    <div class="card">
+      <strong>전화 예약 넣기</strong>
+      <div class="row">
+        <div><label for="pTime">시간</label><select id="pTime"></select></div>
+        <div><label for="pSalt">소금빵</label><input id="pSalt" type="number" min="0" value="0"></div>
+        <div><label for="pCro">크루아상</label><input id="pCro" type="number" min="0" value="0"></div>
+      </div>
+      <div class="row">
+        <div><label for="pName">이름</label><input id="pName"></div>
+        <div><label for="pPhone">전화번호</label><input id="pPhone" type="tel"></div>
+      </div>
+      <button class="btn" id="pSubmit">전화 예약 저장</button>
+      <div class="msg" id="pMsg"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+const KEY='bakery-orders-v1';
+const CAP={salt:30,cro:15};
+const DAYS_AHEAD=7;
+const SLOTS=['10:00','10:30','11:00','11:30','12:00','14:00','14:30','15:00','15:30','16:00','16:30','17:00'];
+const WD=['일','월','화','수','목','금','토'];
+
+const $=id=>document.getElementById(id);
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}};
+const save=a=>localStorage.setItem(KEY,JSON.stringify(a));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const label=s=>{const d=new Date(s+'T00:00');return `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`};
+
+// 주문 받을 수 있는 날: 월요일 제외, 그날 06:00 마감, 오늘부터 7일 뒤까지
+function openDates(){
+  const now=new Date(),out=[];
+  for(let i=0;i<=DAYS_AHEAD;i++){
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);
+    if(d.getDay()===1)continue;
+    const cutoff=new Date(d.getFullYear(),d.getMonth(),d.getDate(),6,0);
+    if(now>=cutoff)continue;
+    out.push(ymd(d));
+  }
+  return out;
+}
+// 빵집 목록용: 오늘부터 7일 뒤까지 여는 날
+function shopDates(){
+  const now=new Date(),out=[];
+  for(let i=0;i<=DAYS_AHEAD;i++){
+    const d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+i);
+    if(d.getDay()!==1)out.push(ymd(d));
+  }
+  return out;
+}
+function used(date){
+  return load().filter(o=>o.date===date).reduce((a,o)=>({salt:a.salt+o.salt,cro:a.cro+o.cro}),{salt:0,cro:0});
+}
+const remain=date=>{const u=used(date);return{salt:CAP.salt-u.salt,cro:CAP.cro-u.cro}};
+
+function fillSel(sel,vals,fmt){
+  const cur=sel.value;
+  sel.innerHTML=vals.map(v=>`<option value="${v}">${fmt?fmt(v):v}</option>`).join('');
+  if(vals.includes(cur))sel.value=cur;
+}
+
+function validate(date,salt,cro,name,phone,allowClosed){
+  if(!date)return '주문 가능한 날이 없습니다.';
+  if(!allowClosed&&!openDates().includes(date))return '그날 예약은 마감되었습니다.';
+  if(!Number.isInteger(salt)||!Number.isInteger(cro)||salt<0||cro<0)return '수량을 0 이상의 정수로 적어 주세요.';
+  if(salt+cro<1)return '빵을 1개 이상 골라 주세요.';
+  const r=remain(date);
+  if(salt>r.salt)return `소금빵은 ${r.salt}개까지 예약할 수 있습니다.`;
+  if(cro>r.cro)return `크루아상은 ${r.cro}개까지 예약할 수 있습니다.`;
+  if(!name.trim())return '이름을 적어 주세요.';
+  if(!/^0\d{1,2}-?\d{3,4}-?\d{4}$/.test(phone.trim()))return '전화번호를 확인해 주세요.';
+  return null;
+}
+function show(el,ok,t){el.className='msg '+(ok?'ok':'err');el.textContent=t}
+
+// 손님
+function renderC(){
+  fillSel($('cDate'),openDates(),label);
+  fillSel($('cTime'),SLOTS);
+  const d=$('cDate').value;
+  if(!d){$('remSalt').textContent=$('remCro').textContent='';return}
+  const r=remain(d);
+  $('remSalt').textContent=`남은 예약 ${r.salt}개`;
+  $('remCro').textContent=`남은 예약 ${r.cro}개`;
+}
+$('cDate').onchange=renderC;
+$('cSubmit').onclick=()=>{
+  const o={date:$('cDate').value,time:$('cTime').value,salt:+$('cSalt').value,cro:+$('cCro').value,name:$('cName').value.trim(),phone:$('cPhone').value.trim()};
+  const e=validate(o.date,o.salt,o.cro,o.name,o.phone,false);
+  if(e)return show($('cMsg'),false,e);
+  const a=load();a.push({...o,id:Date.now()+'',src:'web',at:new Date().toISOString()});save(a);
+  show($('cMsg'),true,`예약되었습니다. ${label(o.date)} ${o.time}에 찾아가세요. (소금빵 ${o.salt}, 크루아상 ${o.cro}) 결제는 가게에서 합니다.`);
+  $('cSalt').value=$('cCro').value=0;renderC();
+};
+
+// 빵집
+function renderO(){
+  fillSel($('oDate'),shopDates(),label);
+  fillSel($('pTime'),SLOTS);
+  const d=$('oDate').value;
+  const list=load().filter(o=>o.date===d).sort((a,b)=>a.time.localeCompare(b.time));
+  const u=used(d);
+  $('oSum').innerHTML=`예약 합계 — 소금빵 <b>${u.salt}</b>/${CAP.salt}, 크루아상 <b>${u.cro}</b>/${CAP.cro} · ${list.length}건`;
+  $('oList').innerHTML=list.length?list.map(o=>`<tr><td>${o.time}</td><td>${esc(o.name)} ${o.src==='phone'?'<span class="tag">전화</span>':''}</td><td>${esc(o.phone)}</td><td>${o.salt}</td><td>${o.cro}</td><td><button class="del" data-id="${o.id}">지우기</button></td></tr>`).join(''):'<tr><td colspan="6" class="hint">예약이 없습니다.</td></tr>';
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+$('oDate').onchange=renderO;
+$('oList').onclick=e=>{
+  const id=e.target.dataset.id;if(!id)return;
+  if(!confirm('이 예약을 지울까요?'))return;
+  save(load().filter(o=>o.id!==id));renderO();
+};
+$('pSubmit').onclick=()=>{
+  const o={date:$('oDate').value,time:$('pTime').value,salt:+$('pSalt').value,cro:+$('pCro').value,name:$('pName').value.trim(),phone:$('pPhone').value.trim()};
+  const e=validate(o.date,o.salt,o.cro,o.name,o.phone,true);
+  if(e)return show($('pMsg'),false,e);
+  const a=load();a.push({...o,id:Date.now()+'',src:'phone',at:new Date().toISOString()});save(a);
+  show($('pMsg'),true,'전화 예약을 저장했습니다.');
+  $('pSalt').value=$('pCro').value=0;$('pName').value=$('pPhone').value='';renderO();
+};
+
+// 탭
+function tab(c){
+  $('tabC').classList.toggle('on',c);$('tabO').classList.toggle('on',!c);
+  $('viewC').classList.toggle('hidden',!c);$('viewO').classList.toggle('hidden',c);
+  c?renderC():renderO();
+}
+$('tabC').onclick=()=>tab(true);$('tabO').onclick=()=>tab(false);
+window.addEventListener('storage',()=>{renderC();renderO()});
+renderC();
+</script>
+</body>
+</html>

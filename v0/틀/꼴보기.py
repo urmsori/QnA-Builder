@@ -23,7 +23,8 @@ def 글(정리):
 {정리}"""
 
 def 하나(d):
-    r = 가르기(부르기(글(읽기(os.path.join(d, "정리.md")))), ["맨 위", "맨 위가 맞음", "섞인 수", "섞인 것"])
+    p = os.path.join(d, "정의트리.md")
+    r = 가르기(부르기(글(읽기(p if os.path.exists(p) else os.path.join(d, "정리.md")))), ["맨 위", "맨 위가 맞음", "섞인 수", "섞인 것"])
     쓰기(os.path.join(d, "꼴.md"), "\n".join(f"- {k}: {v}" for k, v in r.items()) + "\n")
     return d, r
 

@@ -14,7 +14,7 @@ import argparse, os, re, subprocess, sys, tempfile, time, concurrent.futures as 
 빈곳 = tempfile.mkdtemp(prefix="틀_")  # CLAUDE.md 같은 것이 없는 빈 폴더에서 부른다
 
 
-기본모델 = os.environ.get("틀_기본모델")  # 답변자, 재는 빌더, 채점을 맡길 모델. 비우면 claude의 기본 모델
+기본모델 = os.environ.get("TEUL_MODEL")  # 답변자, 재는 빌더, 채점을 맡길 모델. 비우면 claude의 기본 모델
 
 
 def 부르기(글, 시간=900, 다시=8, 모델=None):

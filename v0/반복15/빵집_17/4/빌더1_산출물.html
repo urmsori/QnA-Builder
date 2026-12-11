@@ -1,0 +1,190 @@
+파일: `/tmp/틀_5p_t3gcg/index.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;background:#fdf8f2;color:#333}
+  h1{font-size:1.5em;margin:.2em 0}
+  .card{background:#fff;border-radius:10px;padding:16px;margin:12px 0;box-shadow:0 1px 4px #0001}
+  label{display:block;margin:8px 0 4px;font-weight:600}
+  input,select{font-size:1em;padding:6px;width:100%;box-sizing:border-box}
+  .bread{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:6px 0}
+  .bread input{width:80px}
+  .muted{color:#888;font-size:.9em}
+  button{font-size:1em;padding:10px 16px;border:0;border-radius:8px;background:#b5651d;color:#fff;cursor:pointer}
+  button.sub{background:#999}
+  .err{color:#c00}.ok{color:#080}
+  table{width:100%;border-collapse:collapse}td,th{border-bottom:1px solid #eee;padding:6px;text-align:left}
+  nav{text-align:right}nav a{color:#888;font-size:.85em}
+</style>
+</head>
+<body>
+<nav><a href="#admin" id="toAdmin">주인 화면</a></nav>
+
+<!-- 손님 화면 -->
+<div id="customer">
+  <h1>빵 예약 주문</h1>
+  <p class="muted">결제는 가게에서 빵을 받아 가실 때 해 주세요. 월요일은 쉽니다. 예약은 픽업 전날까지 받습니다.</p>
+  <div class="card">
+    <label for="date">픽업 날짜</label>
+    <select id="date"></select>
+    <label for="slot">픽업 시간대</label>
+    <select id="slot">
+      <option value="AM">오전 10:00 ~ 12:00</option>
+      <option value="PM">오후 2:00 ~ 5:00</option>
+    </select>
+  </div>
+  <div class="card" id="breads"></div>
+  <div class="card">
+    <label for="name">이름</label><input id="name" autocomplete="name">
+    <label for="phone">연락처</label><input id="phone" type="tel" autocomplete="tel" placeholder="010-0000-0000">
+  </div>
+  <button id="submit">예약하기</button>
+  <p id="msg"></p>
+</div>
+
+<!-- 주인 화면 -->
+<div id="admin" hidden>
+  <h1>주문 확인</h1>
+  <div id="login" class="card">
+    <label for="pw">비밀번호</label><input id="pw" type="password">
+    <p><button id="loginBtn">열기</button> <button class="sub" id="backBtn">손님 화면으로</button></p>
+    <p id="pwMsg" class="err"></p>
+  </div>
+  <div id="adminBody" hidden>
+    <div class="card">
+      <label for="adate">날짜</label><input id="adate" type="date">
+      <p><button class="sub" id="logout">닫기</button></p>
+    </div>
+    <div class="card" id="summary"></div>
+    <div class="card" id="list"></div>
+  </div>
+</div>
+
+<script>
+const BREADS = [
+  {id:'salt',name:'소금빵',made:60},
+  {id:'bread',name:'식빵',made:20},
+  {id:'croissant',name:'크루아상',made:30},
+  {id:'baguette',name:'바게트',made:15},
+];
+BREADS.forEach(b => b.limit = Math.floor(b.made/2)); // 30,10,15,7
+const SLOTS = {AM:'오전 10:00 ~ 12:00', PM:'오후 2:00 ~ 5:00'};
+const DAYS_AHEAD = 14;
+const ADMIN_PW = '1234';
+const KEY = 'bakeryOrders';
+const WD = ['일','월','화','수','목','금','토'];
+
+const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const save = o => localStorage.setItem(KEY, JSON.stringify(o));
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function reservedOn(date){
+  const t = {}; BREADS.forEach(b => t[b.id] = 0);
+  load().filter(o => o.date === date).forEach(o => BREADS.forEach(b => t[b.id] += o.items[b.id] || 0));
+  return t;
+}
+
+// 고를 수 있는 날짜: 내일 ~ 14일 뒤, 월요일 제외
+function fillDates(){
+  const sel = $('date'); sel.innerHTML = '';
+  const today = new Date(); today.setHours(0,0,0,0);
+  for(let i=1;i<=DAYS_AHEAD;i++){
+    const d = new Date(today); d.setDate(d.getDate()+i);
+    if(d.getDay()===1) continue;
+    const o = document.createElement('option');
+    o.value = ymd(d); o.textContent = `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+    sel.appendChild(o);
+  }
+}
+
+function renderBreads(){
+  const r = reservedOn($('date').value);
+  $('breads').innerHTML = '<label>빵 고르기</label>' + BREADS.map(b => {
+    const left = Math.max(0, b.limit - r[b.id]);
+    return `<div class="bread"><span>${b.name} <span class="muted">(예약 가능 ${left}개)</span></span>
+      <input type="number" min="0" max="${left}" value="0" data-id="${b.id}" ${left===0?'disabled':''}></div>`;
+  }).join('');
+}
+
+function submit(){
+  const msg = $('msg'); msg.className = 'err';
+  const date = $('date').value, slot = $('slot').value;
+  const name = $('name').value.trim(), phone = $('phone').value.trim();
+  // 마감 재확인: 픽업 전날까지
+  const today = ymd(new Date());
+  if(!date || date <= today){ msg.textContent = '예약은 픽업 전날까지만 받습니다.'; fillDates(); renderBreads(); return; }
+  if(new Date(date+'T00:00').getDay()===1){ msg.textContent = '월요일은 쉽니다.'; return; }
+  const r = reservedOn(date), items = {}; let total = 0;
+  for(const inp of document.querySelectorAll('#breads input')){
+    const n = parseInt(inp.value,10) || 0;
+    if(n<0){ msg.textContent='수량을 확인해 주세요.'; return; }
+    const b = BREADS.find(x => x.id === inp.dataset.id);
+    if(n > b.limit - r[b.id]){ msg.textContent = `${b.name}은(는) ${Math.max(0,b.limit-r[b.id])}개까지 예약할 수 있습니다.`; return; }
+    if(n>0){ items[b.id]=n; total+=n; }
+  }
+  if(!total){ msg.textContent='빵을 하나 이상 골라 주세요.'; return; }
+  if(!name || !phone){ msg.textContent='이름과 연락처를 적어 주세요.'; return; }
+  const orders = load();
+  orders.push({id:Date.now().toString(36), date, slot, items, name, phone, at:new Date().toISOString()});
+  save(orders);
+  msg.className='ok';
+  msg.textContent = `예약되었습니다. ${$('date').selectedOptions[0].textContent} ${SLOTS[slot]}에 가게에서 받아 가세요. 결제는 그때 해 주세요.`;
+  $('name').value=''; $('phone').value='';
+  renderBreads();
+}
+
+// 주인 화면
+function renderAdmin(){
+  const date = $('adate').value;
+  const orders = load().filter(o => o.date === date);
+  const r = reservedOn(date);
+  const closed = date && new Date(date+'T00:00').getDay()===1;
+  $('summary').innerHTML = closed ? '<p>월요일은 휴무입니다.</p>' :
+    `<b>준비할 양</b><table><tr><th>빵</th><th>예약</th><th>현장 판매분</th><th>하루 생산</th></tr>` +
+    BREADS.map(b => `<tr><td>${b.name}</td><td>${r[b.id]}</td><td>${b.made-r[b.id]}</td><td>${b.made}</td></tr>`).join('') + '</table>';
+  if(!orders.length){ $('list').innerHTML = '<p class="muted">주문이 없습니다.</p>'; return; }
+  $('list').innerHTML = Object.keys(SLOTS).map(s => {
+    const os = orders.filter(o => o.slot === s);
+    return `<b>${SLOTS[s]} (${os.length}건)</b><table>` + (os.length ? os.map(o =>
+      `<tr><td>${esc(o.name)}<br><span class="muted">${esc(o.phone)}</span></td>
+       <td>${BREADS.filter(b=>o.items[b.id]).map(b=>`${b.name} ${o.items[b.id]}`).join(', ')}</td>
+       <td><button class="sub" data-del="${o.id}">삭제</button></td></tr>`).join('') : '<tr><td class="muted">없음</td></tr>') + '</table><br>';
+  }).join('');
+}
+
+function route(){
+  const admin = location.hash === '#admin';
+  $('customer').hidden = admin; $('admin').hidden = !admin; $('toAdmin').hidden = admin;
+  if(admin){
+    const ok = sessionStorage.getItem('adminOk') === '1';
+    $('login').hidden = ok; $('adminBody').hidden = !ok;
+    if(ok){ if(!$('adate').value) $('adate').value = ymd(new Date()); renderAdmin(); }
+  } else { fillDates(); renderBreads(); }
+}
+
+$('date').addEventListener('change', renderBreads);
+$('submit').addEventListener('click', submit);
+$('loginBtn').addEventListener('click', () => {
+  if($('pw').value === ADMIN_PW){ sessionStorage.setItem('adminOk','1'); $('pw').value=''; $('pwMsg').textContent=''; route(); }
+  else $('pwMsg').textContent = '비밀번호가 틀렸습니다.';
+});
+$('backBtn').addEventListener('click', () => { location.hash = ''; });
+$('logout').addEventListener('click', () => { sessionStorage.removeItem('adminOk'); location.hash=''; });
+$('adate').addEventListener('change', renderAdmin);
+$('list').addEventListener('click', e => {
+  const id = e.target.dataset.del; if(!id) return;
+  if(confirm('이 주문을 지울까요?')){ save(load().filter(o => o.id !== id)); renderAdmin(); }
+});
+window.addEventListener('hashchange', route);
+route();
+</script>
+</body>
+</html>

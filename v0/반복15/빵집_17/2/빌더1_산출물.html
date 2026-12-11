@@ -1,0 +1,153 @@
+파일: `/tmp/틀_t2hu83bg/예약주문_설정표.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>예약 주문 페이지 — 서비스 설정표와 미리보기</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:16px;color:#222;background:#fffaf3}
+h1{font-size:1.4em}h2{font-size:1.15em;border-bottom:2px solid #e8d5b5;padding-bottom:4px}
+nav button{padding:8px 14px;margin-right:6px;border:1px solid #c9a36a;background:#fff;border-radius:6px;cursor:pointer}
+nav button.on{background:#c9a36a;color:#fff}
+section{display:none}section.on{display:block}
+table{border-collapse:collapse;width:100%;margin:8px 0}td,th{border:1px solid #e0cfae;padding:6px 8px;text-align:left}
+th{background:#f6ead6}.note{background:#fff3cd;border-left:4px solid #e0b400;padding:8px 10px;margin:10px 0}
+label{display:block;margin:8px 0 4px}input,select{padding:6px;font-size:1em}
+.slots button,.days button{margin:3px;padding:6px 10px;border:1px solid #c9a36a;background:#fff;border-radius:5px;cursor:pointer}
+.slots button.on,.days button.on{background:#c9a36a;color:#fff}
+button:disabled{opacity:.4;cursor:not-allowed}
+.ok{color:#2a7a2a}.err{color:#b00020}.sold{color:#b00020;font-weight:bold}
+.submit{margin-top:12px;padding:10px 18px;background:#7a4e1d;color:#fff;border:none;border-radius:6px;font-size:1em;cursor:pointer}
+</style>
+</head>
+<body>
+<h1>예약 주문 페이지</h1>
+<p>배달 없이 가게에서 찾아가는 예약 주문입니다. 이 파일은 <b>기존 예약 주문 서비스에 한 번 넣어 둘 설정값</b>을 정리한 것이고, 그 설정이 어떻게 동작해야 하는지 보여 주는 <b>미리보기</b>가 함께 들어 있습니다. 미리보기 주문은 이 브라우저에만 저장되며 실제 주문이 아닙니다.</p>
+<nav><button data-t="set" class="on">① 서비스 설정값</button><button data-t="cus">② 손님 화면 미리보기</button><button data-t="staff">③ 직원 화면 미리보기</button></nav>
+
+<section id="set" class="on">
+<h2>서비스 고르는 기준</h2>
+<ul>
+<li>메뉴별 <b>하루 예약 개수 한도</b>를 설정할 수 있을 것</li>
+<li>손님이 <b>찾아갈 시간대</b>를 고르게 할 수 있을 것</li>
+<li>날짜별 주문 목록을 볼 수 있을 것 (직원은 아침 6시에 그날 목록을 한 번에 봄)</li>
+<li>주문마다 오는 알림이나 확인 요청은 <b>끈다</b></li>
+<li>배달 없이 매장 픽업만 받는다</li>
+</ul>
+<h2>넣어 둘 설정값</h2>
+<table>
+<tr><th>항목</th><th>값</th></tr>
+<tr><td>수령 방식</td><td>매장 방문 픽업만 (배달 끔)</td></tr>
+<tr><td>예약 가능 요일</td><td>화·수·목·금·토·일 (월요일 휴무)</td></tr>
+<tr><td>예약 가능 기간</td><td>내일부터 14일 뒤까지 (당일 예약 받지 않음)</td></tr>
+<tr><td>찾아가는 시간대</td><td>10–11시, 11–12시, 14–15시, 15–16시, 16–17시</td></tr>
+<tr><td>손님 입력</td><td>이름, 전화번호</td></tr>
+<tr><td>새 주문 알림·확인</td><td>끔</td></tr>
+<tr><td>한도가 찬 메뉴</td><td>그날은 더 받지 않음 (품절 표시)</td></tr>
+</table>
+<h2>메뉴별 하루 예약 한도 (메뉴판 하루 개수의 절반)</h2>
+<table id="limitTable"><tr><th>메뉴</th><th>메뉴판 하루 개수</th><th>예약 한도</th></tr></table>
+<div class="note">한도는 찾아가는 날 기준으로 하루마다 셉니다. 홀수는 소수점을 버렸습니다(바게트 15개 → 7개).</div>
+</section>
+
+<section id="cus">
+<h2>예약 주문하기</h2>
+<label>찾아갈 날</label><div class="days" id="days"></div>
+<label>찾아갈 시간</label><div class="slots" id="slots"></div>
+<label>메뉴와 개수</label>
+<table id="menuTable"><tr><th>메뉴</th><th>남은 예약</th><th>개수</th></tr></table>
+<label for="nm">이름</label><input id="nm" autocomplete="name">
+<label for="ph">전화번호</label><input id="ph" inputmode="tel" placeholder="010-0000-0000">
+<div><button class="submit" id="go">예약하기</button></div>
+<p id="msg"></p>
+</section>
+
+<section id="staff">
+<h2>그날 주문 목록</h2>
+<label>날짜 <input type="date" id="sd"></label>
+<div id="sum"></div>
+<div id="list"></div>
+<p><button id="clear">미리보기 주문 모두 지우기</button></p>
+</section>
+
+<script>
+const MENU=[{n:'소금빵',d:60},{n:'식빵',d:20},{n:'크루아상',d:30},{n:'바게트',d:15}].map(m=>({...m,lim:Math.floor(m.d/2)}));
+const SLOTS=['10:00–11:00','11:00–12:00','14:00–15:00','15:00–16:00','16:00–17:00'];
+const DAYS_AHEAD=14,KO='일월화수목금토';
+const KEY='bakery_preorders_v1';
+const load=()=>JSON.parse(localStorage.getItem(KEY)||'[]');
+const save=o=>localStorage.setItem(KEY,JSON.stringify(o));
+function kstToday(){const s=new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});return new Date(s+'T00:00:00')}
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const label=s=>{const d=new Date(s+'T00:00:00');return `${d.getMonth()+1}/${d.getDate()}(${KO[d.getDay()]})`};
+function used(date,menu){return load().filter(o=>o.date===date).reduce((a,o)=>a+(o.items[menu]||0),0)}
+
+// 탭
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button,section').forEach(e=>e.classList.remove('on'));
+  b.classList.add('on');document.getElementById(b.dataset.t).classList.add('on');
+  if(b.dataset.t==='staff')renderStaff(); if(b.dataset.t==='cus')renderMenu();
+});
+
+// 설정표
+const lt=document.getElementById('limitTable');
+MENU.forEach(m=>lt.insertAdjacentHTML('beforeend',`<tr><td>${m.n}</td><td>${m.d}개</td><td><b>${m.lim}개</b></td></tr>`));
+
+// 손님 화면
+let selDate=null,selSlot=null;
+const daysEl=document.getElementById('days');
+for(let i=1;i<=DAYS_AHEAD;i++){const d=kstToday();d.setDate(d.getDate()+i);
+  if(d.getDay()===1)continue; const s=ymd(d);
+  const b=document.createElement('button');b.textContent=label(s);
+  b.onclick=()=>{selDate=s;daysEl.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on');renderMenu()};
+  daysEl.appendChild(b);}
+const slotsEl=document.getElementById('slots');
+SLOTS.forEach(t=>{const b=document.createElement('button');b.textContent=t;
+  b.onclick=()=>{selSlot=t;slotsEl.querySelectorAll('button').forEach(x=>x.classList.remove('on'));b.classList.add('on')};
+  slotsEl.appendChild(b)});
+function renderMenu(){
+  const t=document.getElementById('menuTable');
+  t.innerHTML='<tr><th>메뉴</th><th>남은 예약</th><th>개수</th></tr>';
+  MENU.forEach((m,i)=>{
+    const left=selDate?m.lim-used(selDate,m.n):null;
+    const cell=left===null?'날짜를 고르세요':left<=0?'<span class="sold">예약 마감</span>':left+'개';
+    t.insertAdjacentHTML('beforeend',`<tr><td>${m.n}</td><td>${cell}</td><td><input type="number" min="0" max="${left??0}" value="0" id="q${i}" ${!selDate||left<=0?'disabled':''} style="width:70px"></td></tr>`);
+  });
+}
+renderMenu();
+const msg=(t,c)=>{const e=document.getElementById('msg');e.textContent=t;e.className=c};
+document.getElementById('go').onclick=()=>{
+  if(!selDate)return msg('찾아갈 날을 고르세요.','err');
+  if(!selSlot)return msg('찾아갈 시간을 고르세요.','err');
+  const nm=document.getElementById('nm').value.trim(),ph=document.getElementById('ph').value.trim();
+  if(!nm||!/^[0-9-]{9,13}$/.test(ph))return msg('이름과 전화번호를 바르게 적어 주세요.','err');
+  const items={};let total=0;
+  for(let i=0;i<MENU.length;i++){const m=MENU[i];const q=parseInt(document.getElementById('q'+i).value||'0',10);
+    if(q<0||isNaN(q))return msg('개수를 바르게 적어 주세요.','err');
+    if(q>0){const left=m.lim-used(selDate,m.n);
+      if(q>left)return msg(`${m.n}은(는) 이날 ${Math.max(left,0)}개까지만 예약할 수 있습니다.`,'err');
+      items[m.n]=q;total+=q;}}
+  if(!total)return msg('메뉴를 하나 이상 고르세요.','err');
+  const o=load();o.push({date:selDate,slot:selSlot,name:nm,phone:ph,items,at:new Date().toISOString()});save(o);
+  msg(`${label(selDate)} ${selSlot}에 가게에서 찾아가세요. 예약되었습니다.`,'ok');
+  renderMenu();
+};
+
+// 직원 화면 — 알림 없이 열었을 때 그날 목록을 한 번에
+const sd=document.getElementById('sd');sd.value=ymd(kstToday());sd.onchange=renderStaff;
+function renderStaff(){
+  const day=sd.value,os=load().filter(o=>o.date===day).sort((a,b)=>SLOTS.indexOf(a.slot)-SLOTS.indexOf(b.slot));
+  document.getElementById('sum').innerHTML='<table><tr><th>메뉴</th><th>예약 합계</th><th>한도</th></tr>'+
+    MENU.map(m=>`<tr><td>${m.n}</td><td>${used(day,m.n)}개</td><td>${m.lim}개</td></tr>`).join('')+'</table>';
+  document.getElementById('list').innerHTML=os.length?'<table><tr><th>시간</th><th>이름</th><th>전화</th><th>주문</th></tr>'+
+    os.map(o=>`<tr><td>${o.slot}</td><td>${esc(o.name)}</td><td>${esc(o.phone)}</td><td>${Object.entries(o.items).map(([k,v])=>k+' '+v).join(', ')}</td></tr>`).join('')+'</table>'
+    :'<p>이날 예약이 없습니다.</p>';
+}
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+document.getElementById('clear').onclick=()=>{if(confirm('미리보기 주문을 모두 지울까요?')){save([]);renderStaff();renderMenu()}};
+</script>
+</body>
+</html>

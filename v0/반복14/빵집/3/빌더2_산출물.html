@@ -1,0 +1,188 @@
+파일: `/tmp/틀_ge8ylj97/예약주문.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#faf6ef;color:#3b2f22;margin:0;padding:24px 16px}
+  main{max-width:640px;margin:0 auto}
+  h1{margin:0 0 4px}
+  .sub{color:#7a6a55;margin:0 0 20px;font-size:14px}
+  section{background:#fff;border:1px solid #e6dccb;border-radius:12px;padding:16px 18px;margin-bottom:16px}
+  h2{font-size:17px;margin:0 0 12px}
+  label{display:block;font-size:14px;margin:10px 0 4px}
+  select,input{font:inherit;padding:8px;border:1px solid #cdbfa8;border-radius:8px;width:100%;box-sizing:border-box}
+  .bread{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #f0e8da}
+  .bread:first-child{border-top:none}
+  .bread .name{font-weight:600}
+  .bread .left{font-size:13px;color:#7a6a55}
+  .bread.soldout .name,.bread.soldout .left{color:#b4a892}
+  .qty{display:flex;align-items:center;gap:6px}
+  .qty button{width:32px;height:32px;border-radius:8px;border:1px solid #cdbfa8;background:#fff;font-size:18px;cursor:pointer}
+  .qty button:disabled{opacity:.35;cursor:default}
+  .qty span{min-width:24px;text-align:center}
+  .note{font-size:13px;color:#7a6a55;margin:8px 0 0}
+  .submit{width:100%;padding:14px;font-size:16px;border:none;border-radius:10px;background:#8a5a2b;color:#fff;cursor:pointer}
+  .submit:disabled{background:#c9b49c;cursor:default}
+  .msg{margin-top:12px;font-size:14px}
+  .err{color:#b3261e}
+  .ok{background:#eef7ea;border:1px solid #bcdcb0;border-radius:10px;padding:14px}
+</style>
+</head>
+<body>
+<main>
+  <h1>빵 예약 주문</h1>
+  <p class="sub">찾으러 오는 날 전날 저녁 8시까지 주문할 수 있습니다. 당일 예약은 받지 않으며, 월요일은 쉽니다.<br>결제는 찾으러 오실 때 가게에서 합니다.</p>
+
+  <section>
+    <h2>1. 찾으러 오는 날과 시간</h2>
+    <label for="date">찾으러 오는 날</label>
+    <select id="date"></select>
+    <label for="time">찾으러 오는 시간</label>
+    <select id="time"></select>
+    <p class="note">시간은 오전 10:00~12:00, 오후 2:00~5:00 사이에서 30분 간격으로 고를 수 있습니다.</p>
+  </section>
+
+  <section>
+    <h2>2. 빵 고르기</h2>
+    <div id="breads"></div>
+    <p class="note">빵마다 찾으러 오는 날 기준 하루 예약 한도가 있으며, 한도가 차면 주문할 수 없습니다.</p>
+  </section>
+
+  <section>
+    <h2>3. 주문하는 분</h2>
+    <label for="name">이름</label>
+    <input id="name" autocomplete="name">
+    <label for="phone">연락처</label>
+    <input id="phone" type="tel" autocomplete="tel" placeholder="010-0000-0000">
+  </section>
+
+  <button id="submit" class="submit">예약 주문하기</button>
+  <div id="msg" class="msg"></div>
+</main>
+
+<script>
+// ===== 메뉴판 (하루 개수) =====
+const MENU = [
+  {id:"baguette",  name:"바게트",   daily:15},
+  {id:"croissant", name:"크루아상", daily:20},
+  {id:"bread",     name:"우유식빵", daily:10},
+  {id:"redbean",   name:"단팥빵",   daily:12},
+  {id:"saltbread", name:"소금빵",   daily:25},
+  {id:"campagne",  name:"깜파뉴",   daily:7},
+];
+const limitOf = b => Math.floor(b.daily / 2);   // 하루 개수의 절반, 내림
+
+const CLOSED_DAY = 1;          // 월요일 (0=일)
+const DEADLINE_HOUR = 20;      // 전날 저녁 8시
+const BOOKING_DAYS = 14;       // 내일부터 며칠 앞까지 고를 수 있는지
+const SLOTS = [];
+for (const [s,e] of [[10*60,12*60],[14*60,17*60]])
+  for (let m=s; m<=e; m+=30) SLOTS.push(String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"));
+
+// ===== 시간: 가게 기준(한국 시간) =====
+const KST = 9*3600*1000;
+const nowKst = () => new Date(Date.now() + KST);            // UTC 게터로 읽으면 한국 시각
+const ymd = d => d.toISOString().slice(0,10);
+function parseYmd(s){ const [y,m,d]=s.split("-").map(Number); return new Date(Date.UTC(y,m-1,d)); }
+// 수령일 s의 주문 마감 = 전날 20:00 (한국 시간)
+function deadlineOf(s){ const d=parseYmd(s); d.setUTCDate(d.getUTCDate()-1); d.setUTCHours(DEADLINE_HOUR,0,0,0); return d; }
+function isBookable(s){
+  const d=parseYmd(s), n=nowKst();
+  if (d.getUTCDay()===CLOSED_DAY) return false;
+  if (s <= ymd(n)) return false;                 // 당일·지난 날 불가
+  return n < deadlineOf(s);                      // 전날 20시 전까지만
+}
+
+// ===== 저장소 (가게 서버 대신 이 브라우저에 저장) =====
+const KEY = "bakery_reservations";
+const loadOrders = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
+const saveOrders = o => localStorage.setItem(KEY, JSON.stringify(o));
+function reservedOn(date){
+  const c={};
+  for (const o of loadOrders()) if (o.pickupDate===date)
+    for (const [id,q] of Object.entries(o.items)) c[id]=(c[id]||0)+q;
+  return c;
+}
+
+// ===== 화면 =====
+const $ = id => document.getElementById(id);
+const WD = ["일","월","화","수","목","금","토"];
+let cart = {};
+
+function fillDates(){
+  const sel=$("date"), prev=sel.value; sel.innerHTML="";
+  const n=nowKst(); const base=parseYmd(ymd(n));
+  for (let i=1;i<=BOOKING_DAYS+1;i++){
+    const d=new Date(base); d.setUTCDate(d.getUTCDate()+i);
+    const s=ymd(d);
+    if (!isBookable(s)) continue;
+    const o=document.createElement("option");
+    o.value=s; o.textContent=`${d.getUTCMonth()+1}월 ${d.getUTCDate()}일 (${WD[d.getUTCDay()]})`;
+    sel.appendChild(o);
+  }
+  if ([...sel.options].some(o=>o.value===prev)) sel.value=prev;
+}
+function fillTimes(){
+  $("time").innerHTML = SLOTS.map(t=>{
+    const h=+t.slice(0,2), label=(h<12?"오전 ":"오후 ")+((h>12?h-12:h))+":"+t.slice(3);
+    return `<option value="${t}">${label}</option>`;
+  }).join("");
+}
+function renderBreads(){
+  const date=$("date").value, used=date?reservedOn(date):{};
+  const box=$("breads"); box.innerHTML="";
+  for (const b of MENU){
+    const left=Math.max(0, limitOf(b)-(used[b.id]||0));
+    if ((cart[b.id]||0)>left) cart[b.id]=left;
+    const q=cart[b.id]||0;
+    const row=document.createElement("div");
+    row.className="bread"+(left===0?" soldout":"");
+    row.innerHTML=`<div><div class="name">${b.name}</div>
+      <div class="left">${!date?"날짜를 먼저 고르세요":left===0?"예약 마감":`예약 가능 ${left}개 남음`}</div></div>
+      <div class="qty"><button data-d="-1" ${q<=0?"disabled":""}>−</button><span>${q}</span>
+      <button data-d="1" ${!date||q>=left?"disabled":""}>+</button></div>`;
+    row.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{
+      cart[b.id]=Math.min(left,Math.max(0,q+ +btn.dataset.d)); renderBreads();
+    });
+    box.appendChild(row);
+  }
+  const total=Object.values(cart).reduce((a,b)=>a+b,0);
+  $("submit").disabled = !date || total===0;
+}
+function showErr(t){ $("msg").innerHTML=`<p class="err">${t}</p>`; }
+
+$("date").onchange=()=>{ $("msg").innerHTML=""; renderBreads(); };
+$("submit").onclick=()=>{
+  const date=$("date").value, time=$("time").value;
+  const name=$("name").value.trim(), phone=$("phone").value.trim();
+  if (!date || !isBookable(date)){ fillDates(); renderBreads(); return showErr("이 날짜는 주문 마감되었습니다. 다른 날을 골라 주세요."); }
+  if (!SLOTS.includes(time)) return showErr("찾으러 오는 시간을 골라 주세요.");
+  if (!name) return showErr("이름을 적어 주세요.");
+  if (!/^[0-9\-\s+]{9,}$/.test(phone)) return showErr("연락처를 정확히 적어 주세요.");
+  const items={}; for (const [id,q] of Object.entries(cart)) if (q>0) items[id]=q;
+  if (!Object.keys(items).length) return showErr("빵을 하나 이상 골라 주세요.");
+  // 제출 직전 한도 다시 확인
+  const used=reservedOn(date);
+  for (const b of MENU) if (items[b.id] && (used[b.id]||0)+items[b.id] > limitOf(b)){
+    renderBreads(); return showErr(`${b.name} 예약 한도가 찼습니다. 수량을 다시 확인해 주세요.`);
+  }
+  const orders=loadOrders();
+  const order={id:"R"+Date.now().toString(36).toUpperCase(), pickupDate:date, pickupTime:time, name, phone, items, createdAt:new Date().toISOString()};
+  orders.push(order); saveOrders(orders);
+  const list=MENU.filter(b=>items[b.id]).map(b=>`${b.name} ${items[b.id]}개`).join(", ");
+  $("msg").innerHTML=`<div class="ok"><b>예약이 접수되었습니다.</b> (예약번호 ${order.id})<br>
+    ${$("date").selectedOptions[0].textContent} ${$("time").selectedOptions[0].textContent}에 찾으러 와 주세요.<br>
+    ${list}<br>결제는 찾으러 오실 때 가게에서 합니다.</div>`;
+  cart={}; renderBreads();
+};
+
+fillDates(); fillTimes(); renderBreads();
+setInterval(()=>{ fillDates(); renderBreads(); }, 60000);   // 마감 시각이 지나면 날짜 목록 갱신
+</script>
+</body>
+</html>

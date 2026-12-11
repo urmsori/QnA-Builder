@@ -1,0 +1,212 @@
+파일: `/tmp/틀_mw37rv79/bakery-reservation.html`
+
+
+
+
+<invoke name="Write">
+<parameter name="file_path">/tmp/틀_mw37rv79/bakery-reservation.html</parameter>
+<parameter name="content"><!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 16px; background: #fbf7f0; color: #333; }
+  h1 { font-size: 1.4em; } h2 { font-size: 1.15em; }
+  nav button { margin-right: 6px; }
+  section { background: #fff; border: 1px solid #e5dccd; border-radius: 8px; padding: 16px; margin-top: 12px; }
+  label { display: block; margin: 10px 0 4px; }
+  input { padding: 6px; font-size: 1em; }
+  .bread { display: flex; justify-content: space-between; align-items: center; margin: 6px 0; }
+  .bread input { width: 70px; }
+  button { padding: 8px 14px; font-size: 1em; cursor: pointer; }
+  .msg { margin-top: 12px; font-weight: bold; }
+  .err { color: #b00020; } .ok { color: #1b7a2f; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  th, td { border-bottom: 1px solid #eee; padding: 6px; text-align: left; font-size: .95em; }
+  .hidden { display: none; }
+  .note { font-size: .85em; color: #777; }
+</style>
+</head>
+<body>
+<h1>🥐 빵집 예약 주문</h1>
+<nav>
+  <button onclick="show('order')">예약 주문</button>
+  <button onclick="show('admin')">주인 관리</button>
+</nav>
+
+<!-- 주문 받기 -->
+<section id="order">
+  <h2>예약 주문하기</h2>
+  <form id="orderForm">
+    <label>이름</label><input id="name" required>
+    <label>전화번호</label><input id="phone" type="tel" required placeholder="010-0000-0000">
+    <label>받으러 올 날 <span class="note">(월요일 휴무)</span></label>
+    <input id="date" type="date" required>
+    <label>빵 고르기</label>
+    <div id="breadInputs"></div>
+    <button type="submit" style="margin-top:12px">주문 보내기</button>
+  </form>
+  <div id="orderMsg" class="msg"></div>
+</section>
+
+<!-- 관리 화면 -->
+<section id="admin" class="hidden">
+  <div id="loginBox">
+    <h2>주인 로그인</h2>
+    <form id="loginForm">
+      <label>아이디</label><input id="uid" autocomplete="username" required>
+      <label>비밀번호</label><input id="pw" type="password" autocomplete="current-password" required>
+      <div><button type="submit" style="margin-top:12px">로그인</button></div>
+    </form>
+    <div id="loginMsg" class="msg err"></div>
+  </div>
+  <div id="adminBox" class="hidden">
+    <h2>받으러 올 주문 목록</h2>
+    <label>날짜</label><input id="adminDate" type="date">
+    <button onclick="logout()" style="float:right">로그아웃</button>
+    <div id="summary"></div>
+    <table><thead><tr><th>이름</th><th>전화번호</th><th>주문</th><th>접수 시각</th></tr></thead>
+      <tbody id="list"></tbody></table>
+  </div>
+</section>
+
+<script>
+// ===== 설정 (정리에 없던 값: 실제 값으로 바꿀 것) =====
+const BREADS = [
+  { id: 'salt',      name: '소금빵',   dailyMade: 40 },
+  { id: 'bread',     name: '식빵',     dailyMade: 20 },
+  { id: 'croissant', name: '크루아상', dailyMade: 30 },
+  { id: 'baguette',  name: '바게트',   dailyMade: 16 },
+];
+const CLOSED_WEEKDAYS = [1];       // 0=일 ... 1=월
+const MAX_DAYS_AHEAD = 14;         // 내일부터 며칠 뒤까지
+const OWNER_ID = 'owner';
+const OWNER_PW = 'change-me';
+const STORE_KEY = 'bakery_reservations';
+// ==================================================
+
+const limitOf = b => Math.floor(b.dailyMade / 2);
+const pad = n => String(n).padStart(2, '0');
+const fmt = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const load = () => JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
+const save = list => localStorage.setItem(STORE_KEY, JSON.stringify(list));
+
+function show(id) {
+  document.getElementById('order').classList.toggle('hidden', id !== 'order');
+  document.getElementById('admin').classList.toggle('hidden', id !== 'admin');
+}
+
+// ----- 주문 받기 -----
+const breadInputs = document.getElementById('breadInputs');
+BREADS.forEach(b => {
+  breadInputs.insertAdjacentHTML('beforeend',
+    `<div class="bread"><span>${b.name}</span><input type="number" min="0" value="0" id="q_${b.id}"></div>`);
+});
+
+const dateInput = document.getElementById('date');
+const today = new Date(); today.setHours(0,0,0,0);
+const minD = new Date(today); minD.setDate(minD.getDate() + 1);
+const maxD = new Date(today); maxD.setDate(maxD.getDate() + MAX_DAYS_AHEAD);
+dateInput.min = fmt(minD); dateInput.max = fmt(maxD);
+
+function reservedOn(date, breadId) {
+  return load().filter(o => o.date === date)
+               .reduce((s, o) => s + (o.items[breadId] || 0), 0);
+}
+
+const orderMsg = document.getElementById('orderMsg');
+function setMsg(el, text, cls) { el.textContent = text; el.className = 'msg ' + cls; }
+
+dateInput.addEventListener('change', () => {
+  if (dateInput.value && CLOSED_WEEKDAYS.includes(parse(dateInput.value).getDay())) {
+    setMsg(orderMsg, '월요일은 쉬는 날이라 고를 수 없습니다.', 'err');
+    dateInput.value = '';
+  } else setMsg(orderMsg, '', '');
+});
+
+document.getElementById('orderForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const date = dateInput.value;
+  const name = document.getElementById('name').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+  if (!date) return setMsg(orderMsg, '받으러 올 날을 골라 주세요.', 'err');
+  const d = parse(date);
+  if (d < minD || d > maxD) return setMsg(orderMsg, '고를 수 없는 날짜입니다.', 'err');
+  if (CLOSED_WEEKDAYS.includes(d.getDay())) return setMsg(orderMsg, '쉬는 날은 고를 수 없습니다.', 'err');
+
+  const items = {}; let total = 0;
+  for (const b of BREADS) {
+    const q = parseInt(document.getElementById('q_' + b.id).value, 10) || 0;
+    if (q < 0) return setMsg(orderMsg, '개수를 확인해 주세요.', 'err');
+    if (q > 0) { items[b.id] = q; total += q; }
+  }
+  if (total === 0) return setMsg(orderMsg, '빵을 하나 이상 골라 주세요.', 'err');
+
+  for (const b of BREADS) {
+    const q = items[b.id] || 0;
+    const left = limitOf(b) - reservedOn(date, b.id);
+    if (q > left) {
+      return setMsg(orderMsg, `${b.name}은(는) 그날 예약이 ${Math.max(left,0)}개까지만 가능합니다.`, 'err');
+    }
+  }
+
+  const list = load();
+  list.push({ date, name, phone, items, createdAt: new Date().toISOString() });
+  save(list);
+  e.target.reset();
+  setMsg(orderMsg, '주문이 접수되었습니다', 'ok');
+});
+
+// ----- 관리 화면 -----
+const adminDate = document.getElementById('adminDate');
+function loggedIn() { return sessionStorage.getItem('bakery_owner') === '1'; }
+
+function renderAdmin() {
+  const ok = loggedIn();
+  document.getElementById('loginBox').classList.toggle('hidden', ok);
+  document.getElementById('adminBox').classList.toggle('hidden', !ok);
+  if (!ok) return;
+  if (!adminDate.value) adminDate.value = fmt(today);
+  const date = adminDate.value;
+  const orders = load().filter(o => o.date === date)
+                       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  const tbody = document.getElementById('list');
+  tbody.innerHTML = '';
+  orders.forEach(o => {
+    const tr = document.createElement('tr');
+    const items = BREADS.filter(b => o.items[b.id]).map(b => `${b.name} ${o.items[b.id]}`).join(', ');
+    [o.name, o.phone, items, new Date(o.createdAt).toLocaleString('ko-KR')].forEach(t => {
+      const td = document.createElement('td'); td.textContent = t; tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  if (!orders.length) tbody.innerHTML = '<tr><td colspan="4">이 날 받으러 올 주문이 없습니다.</td></tr>';
+  const sums = BREADS.map(b => `${b.name} ${reservedOn(date, b.id)}/${limitOf(b)}`).join(' · ');
+  document.getElementById('summary').innerHTML =
+    `<p><b>주문 ${orders.length}건</b><br><span class="note">예약/한도: ${sums}</span></p>`;
+}
+
+document.getElementById('loginForm').addEventListener('submit', e => {
+  e.preventDefault();
+  if (document.getElementById('uid').value === OWNER_ID &&
+      document.getElementById('pw').value === OWNER_PW) {
+    sessionStorage.setItem('bakery_owner', '1');
+    document.getElementById('loginMsg').textContent = '';
+    e.target.reset();
+    renderAdmin();
+  } else {
+    document.getElementById('loginMsg').textContent = '아이디 또는 비밀번호가 맞지 않습니다.';
+  }
+});
+function logout() { sessionStorage.removeItem('bakery_owner'); renderAdmin(); }
+adminDate.addEventListener('change', renderAdmin);
+renderAdmin();
+</script>
+</body>
+</html>
+</parameter>
+</invoke>
+​

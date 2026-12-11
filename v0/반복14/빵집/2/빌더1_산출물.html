@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 640px; margin: 0 auto; padding: 16px; background: #fdf8f1; color: #3b2a1a; }
+  h1 { font-size: 1.6em; margin-bottom: 4px; }
+  .note { color: #7a6450; font-size: .9em; }
+  section { background: #fff; border-radius: 10px; padding: 14px 16px; margin: 14px 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+  h2 { font-size: 1.1em; margin: 0 0 10px; }
+  .choices { display: flex; flex-wrap: wrap; gap: 8px; }
+  .choices button { padding: 8px 12px; border: 1px solid #c9a77c; background: #fff; border-radius: 8px; cursor: pointer; font-size: .95em; }
+  .choices button.on { background: #b5793b; color: #fff; border-color: #b5793b; }
+  .bread { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f0e6d8; }
+  .bread:last-child { border-bottom: none; }
+  .bread .left small { color: #7a6450; margin-left: 6px; }
+  .soldout { color: #c0392b; font-weight: bold; margin-left: 6px; }
+  .bread input { width: 64px; padding: 4px; font-size: 1em; }
+  label.field { display: block; margin: 6px 0; }
+  label.field input { width: 100%; padding: 6px; font-size: 1em; box-sizing: border-box; }
+  #submit { width: 100%; padding: 12px; font-size: 1.1em; background: #b5793b; color: #fff; border: none; border-radius: 10px; cursor: pointer; }
+  #submit:disabled { background: #ccc; cursor: default; }
+  #msg { margin-top: 10px; white-space: pre-line; }
+  #msg.err { color: #c0392b; }
+  #msg.ok { color: #2e7d32; }
+  .order { font-size: .9em; padding: 6px 0; border-bottom: 1px dashed #e0d2bf; }
+  .empty { color: #999; }
+</style>
+</head>
+<body>
+<h1>예약 주문</h1>
+<p class="note">결제는 빵을 받으실 때 가게에서 합니다. 이 페이지에서는 주문만 받습니다.<br>
+받으실 날 전날 저녁 8시까지 주문할 수 있습니다. 월요일은 쉽니다.</p>
+
+<section>
+  <h2>1. 받으러 오실 날짜</h2>
+  <div id="dates" class="choices"></div>
+</section>
+
+<section>
+  <h2>2. 받으러 오실 시간대</h2>
+  <div id="slots" class="choices"></div>
+</section>
+
+<section>
+  <h2>3. 빵 고르기</h2>
+  <div id="breads"><p class="empty">날짜를 먼저 골라 주세요.</p></div>
+</section>
+
+<section>
+  <h2>4. 주문하시는 분</h2>
+  <label class="field">이름 <input id="name" autocomplete="name"></label>
+  <label class="field">연락처 <input id="phone" type="tel" autocomplete="tel" placeholder="010-0000-0000"></label>
+</section>
+
+<button id="submit">주문하기</button>
+<div id="msg"></div>
+
+<section>
+  <h2>받은 주문 (이 브라우저)</h2>
+  <div id="orders"></div>
+</section>
+
+<script>
+const BREADS = [
+  { name: "소금빵", limit: 30 },
+  { name: "식빵", limit: 10 },
+  { name: "크루아상", limit: 15 },
+  { name: "바게트", limit: 7 },
+];
+const SLOTS = [
+  { id: "am", label: "오전 10시 ~ 12시" },
+  { id: "pm", label: "오후 2시 ~ 5시" },
+];
+const KEY = "bakery-preorders";
+const DAYS = ["일", "월", "화", "수", "목", "금", "토"];
+
+let selDate = null, selSlot = null;
+
+function loadOrders() {
+  try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; }
+}
+function saveOrders(o) { localStorage.setItem(KEY, JSON.stringify(o)); }
+
+function ymd(d) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+function parseYmd(s) { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); }
+function labelOf(s) { const d = parseYmd(s); return (d.getMonth() + 1) + "/" + d.getDate() + " (" + DAYS[d.getDay()] + ")"; }
+
+// 받으러 올 날의 전날 20:00
+function deadlineOf(s) { const d = parseYmd(s); d.setDate(d.getDate() - 1); d.setHours(20, 0, 0, 0); return d; }
+
+function isOrderable(s, now = new Date()) {
+  const d = parseYmd(s);
+  if (d.getDay() === 1) return false;
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const diff = Math.round((d - today) / 86400000);
+  if (diff < 1 || diff > 7) return false;
+  return now.getTime() <= deadlineOf(s).getTime();
+}
+
+function availableDates() {
+  const now = new Date(), out = [];
+  for (let i = 1; i <= 7; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const s = ymd(d);
+    if (isOrderable(s, now)) out.push(s);
+  }
+  return out;
+}
+
+function usedOn(date) {
+  const used = {};
+  BREADS.forEach(b => used[b.name] = 0);
+  loadOrders().filter(o => o.date === date).forEach(o => {
+    for (const [n, q] of Object.entries(o.items)) used[n] = (used[n] || 0) + q;
+  });
+  return used;
+}
+
+function renderDates() {
+  const box = document.getElementById("dates");
+  const list = availableDates();
+  if (selDate && !list.includes(selDate)) selDate = null;
+  box.innerHTML = "";
+  if (!list.length) { box.innerHTML = '<p class="empty">지금 고를 수 있는 날짜가 없습니다.</p>'; return; }
+  list.forEach(s => {
+    const b = document.createElement("button");
+    b.textContent = labelOf(s);
+    if (s === selDate) b.className = "on";
+    b.onclick = () => { selDate = s; renderAll(); };
+    box.appendChild(b);
+  });
+}
+
+function renderSlots() {
+  const box = document.getElementById("slots");
+  box.innerHTML = "";
+  SLOTS.forEach(sl => {
+    const b = document.createElement("button");
+    b.textContent = sl.label;
+    if (sl.id === selSlot) b.className = "on";
+    b.onclick = () => { selSlot = sl.id; renderSlots(); };
+    box.appendChild(b);
+  });
+}
+
+function renderBreads() {
+  const box = document.getElementById("breads");
+  const prev = {};
+  box.querySelectorAll("input").forEach(i => prev[i.dataset.name] = i.value);
+  if (!selDate) { box.innerHTML = '<p class="empty">날짜를 먼저 골라 주세요.</p>'; return; }
+  const used = usedOn(selDate);
+  box.innerHTML = "";
+  BREADS.forEach(b => {
+    const left = Math.max(0, b.limit - (used[b.name] || 0));
+    const row = document.createElement("div");
+    row.className = "bread";
+    const l = document.createElement("div");
+    l.className = "left";
+    l.innerHTML = "<span>" + b.name + "</span>" +
+      (left === 0 ? '<span class="soldout">품절</span>' : "<small>남은 " + left + "개</small>");
+    const inp = document.createElement("input");
+    inp.type = "number"; inp.min = 0; inp.max = left; inp.step = 1;
+    inp.dataset.name = b.name;
+    inp.value = left === 0 ? 0 : Math.min(left, Number(prev[b.name] || 0));
+    inp.disabled = left === 0;
+    row.append(l, inp);
+    box.appendChild(row);
+  });
+}
+
+function renderOrders() {
+  const box = document.getElementById("orders");
+  const list = loadOrders().slice().sort((a, b) => a.date.localeCompare(b.date) || a.slot.localeCompare(b.slot));
+  if (!list.length) { box.innerHTML = '<p class="empty">아직 받은 주문이 없습니다.</p>'; return; }
+  box.innerHTML = "";
+  list.forEach(o => {
+    const d = document.createElement("div");
+    d.className = "order";
+    const items = Object.entries(o.items).map(([n, q]) => n + " " + q + "개").join(", ");
+    const slot = SLOTS.find(s => s.id === o.slot).label;
+    d.textContent = labelOf(o.date) + " " + slot + " · " + o.name + " (" + o.phone + ") · " + items;
+    box.appendChild(d);
+  });
+}
+
+function renderAll() { renderDates(); renderSlots(); renderBreads(); renderOrders(); }
+
+function showMsg(text, ok) {
+  const m = document.getElementById("msg");
+  m.textContent = text; m.className = ok ? "ok" : "err";
+}
+
+document.getElementById("submit").onclick = () => {
+  if (!selDate) return showMsg("받으러 오실 날짜를 골라 주세요.");
+  if (!isOrderable(selDate)) { selDate = null; renderAll(); return showMsg("그 날짜는 주문 마감(전날 저녁 8시)이 지났습니다. 다른 날짜를 골라 주세요."); }
+  if (!selSlot) return showMsg("시간대를 골라 주세요.");
+
+  const items = {};
+  let bad = false;
+  document.querySelectorAll("#breads input").forEach(i => {
+    const v = i.value.trim() === "" ? 0 : Number(i.value);
+    if (!Number.isInteger(v) || v < 0) bad = true;
+    else if (v > 0) items[i.dataset.name] = v;
+  });
+  if (bad) return showMsg("개수는 0 이상의 정수로 적어 주세요.");
+  if (!Object.keys(items).length) return showMsg("빵을 하나 이상 골라 주세요.");
+
+  const name = document.getElementById("name").value.trim();
+  const phone = document.getElementById("phone").value.trim();
+  if (!name) return showMsg("이름을 적어 주세요.");
+  if (!phone) return showMsg("연락처를 적어 주세요.");
+
+  // 저장 직전에 다시 수량 확인
+  const used = usedOn(selDate);
+  const over = [];
+  for (const [n, q] of Object.entries(items)) {
+    const lim = BREADS.find(b => b.name === n).limit;
+    const left = lim - (used[n] || 0);
+    if (q > left) over.push(left <= 0 ? n + "은(는) 품절입니다." : n + "은(는) " + left + "개까지만 주문할 수 있습니다.");
+  }
+  if (over.length) { renderBreads(); return showMsg(over.join("\n")); }
+
+  const orders = loadOrders();
+  orders.push({ id: Date.now(), date: selDate, slot: selSlot, items, name, phone, createdAt: new Date().toISOString() });
+  saveOrders(orders);
+
+  const slot = SLOTS.find(s => s.id === selSlot).label;
+  const summary = Object.entries(items).map(([n, q]) => n + " " + q + "개").join(", ");
+  document.querySelectorAll("#breads input").forEach(i => i.value = 0);
+  renderAll();
+  showMsg("주문을 받았습니다.\n" + labelOf(selDate) + " " + slot + "\n" + summary + "\n결제는 받으실 때 가게에서 해 주세요.", true);
+};
+
+window.addEventListener("storage", e => { if (e.key === KEY) renderAll(); });
+setInterval(renderDates, 60000); // 마감 시각이 지나면 날짜 목록 갱신
+renderAll();
+</script>
+</body>
+</html>

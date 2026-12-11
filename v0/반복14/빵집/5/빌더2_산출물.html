@@ -1,0 +1,212 @@
+파일: `/tmp/틀_mw37rv79/bakery-reservation.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:640px;margin:0 auto;padding:16px;color:#3b2a1a;background:#fdf8f1}
+  h1{font-size:1.4em} h2{font-size:1.15em;margin-top:0}
+  nav button{margin-right:6px}
+  section{background:#fff;border:1px solid #e6d8c3;border-radius:8px;padding:16px;margin-top:12px}
+  label{display:block;margin:8px 0 4px}
+  input,select,button{font:inherit;padding:6px 8px}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px dashed #eee}
+  .row input{width:70px}
+  .muted{color:#8a7a66;font-size:.9em}
+  .ok{color:#1f7a1f;font-weight:bold}
+  .err{color:#b3261e}
+  table{width:100%;border-collapse:collapse;margin-top:8px}
+  th,td{border-bottom:1px solid #eee;padding:6px;text-align:left;vertical-align:top}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<h1>빵집 예약 주문</h1>
+<nav>
+  <button id="tabOrder">주문하기</button>
+  <button id="tabAdmin">관리 화면</button>
+</nav>
+
+<!-- 주문 받기 -->
+<section id="orderView">
+  <h2>예약 주문</h2>
+  <form id="orderForm">
+    <label for="date">받으러 올 날 <span class="muted">(월요일 휴무)</span></label>
+    <select id="date" required></select>
+
+    <label>빵 고르기</label>
+    <div id="breadList"></div>
+
+    <label for="name">이름</label>
+    <input id="name" required autocomplete="name">
+    <label for="phone">연락처</label>
+    <input id="phone" required inputmode="tel" autocomplete="tel">
+
+    <p id="orderMsg"></p>
+    <button type="submit">주문 보내기</button>
+  </form>
+</section>
+
+<!-- 관리 화면 -->
+<section id="adminView" class="hidden">
+  <div id="loginBox">
+    <h2>주인 로그인</h2>
+    <form id="loginForm">
+      <label for="uid">아이디</label><input id="uid" required autocomplete="username">
+      <label for="pw">비밀번호</label><input id="pw" type="password" required autocomplete="current-password">
+      <p id="loginMsg" class="err"></p>
+      <button type="submit">로그인</button>
+    </form>
+  </div>
+  <div id="adminBox" class="hidden">
+    <h2>받으러 올 주문 목록</h2>
+    <label for="adminDate">날짜</label>
+    <input type="date" id="adminDate">
+    <button id="logout" type="button">로그아웃</button>
+    <div id="summary"></div>
+    <div id="orderTable"></div>
+  </div>
+</section>
+
+<script>
+// ===== 설정 (정리에 없어 임시로 넣은 값) =====
+const BREADS = ["소금빵", "식빵", "크루아상", "바게트"];
+const PRODUCTION = { "소금빵": 40, "식빵": 20, "크루아상": 30, "바게트": 20 }; // 하루 만드는 양(임시)
+const CLOSED_WEEKDAYS = [1];   // 0=일 … 1=월
+const DAYS_AHEAD = 14;          // 내일부터 며칠 앞까지 예약 가능
+const OWNER = { id: "owner", pw: "bakery1234" }; // 임시 계정
+const STORE_KEY = "bakery_reservations";
+const SESSION_KEY = "bakery_owner_session";
+
+const limitOf = b => Math.floor(PRODUCTION[b] / 2);
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const WD = ["일","월","화","수","목","금","토"];
+
+function loadOrders(){ try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; } }
+function saveOrders(list){ localStorage.setItem(STORE_KEY, JSON.stringify(list)); }
+function reservedOn(date){
+  const sum = Object.fromEntries(BREADS.map(b => [b, 0]));
+  loadOrders().filter(o => o.date === date).forEach(o => {
+    for (const b of BREADS) sum[b] += o.items[b] || 0;
+  });
+  return sum;
+}
+function isOpenDay(dateStr){
+  const [y,m,d] = dateStr.split("-").map(Number);
+  return !CLOSED_WEEKDAYS.includes(new Date(y, m-1, d).getDay());
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+// ===== 탭 =====
+const $ = id => document.getElementById(id);
+$("tabOrder").onclick = () => { $("orderView").classList.remove("hidden"); $("adminView").classList.add("hidden"); renderBreads(); };
+$("tabAdmin").onclick = () => { $("adminView").classList.remove("hidden"); $("orderView").classList.add("hidden"); renderAdmin(); };
+
+// ===== 주문 받기 =====
+function fillDates(){
+  const sel = $("date"); sel.innerHTML = "";
+  const today = new Date(); today.setHours(0,0,0,0);
+  for (let i = 1; i <= DAYS_AHEAD; i++){
+    const d = new Date(today); d.setDate(today.getDate() + i);
+    if (CLOSED_WEEKDAYS.includes(d.getDay())) continue;
+    const opt = document.createElement("option");
+    opt.value = ymd(d);
+    opt.textContent = `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+    sel.appendChild(opt);
+  }
+}
+function renderBreads(){
+  const date = $("date").value;
+  const used = reservedOn(date);
+  const box = $("breadList");
+  const prev = Object.fromEntries(BREADS.map(b => [b, box.querySelector(`[data-bread="${b}"]`)?.value || 0]));
+  box.innerHTML = "";
+  BREADS.forEach(b => {
+    const left = Math.max(0, limitOf(b) - used[b]);
+    const row = document.createElement("div"); row.className = "row";
+    row.innerHTML = `<span>${b} <span class="muted">(남은 예약 ${left}개)</span></span>
+      <input type="number" min="0" max="${left}" step="1" value="${Math.min(prev[b], left)}" data-bread="${b}" ${left===0?"disabled":""}>`;
+    box.appendChild(row);
+  });
+}
+$("date").addEventListener("change", renderBreads);
+
+$("orderForm").addEventListener("submit", e => {
+  e.preventDefault();
+  const msg = $("orderMsg"); msg.className = "err"; msg.textContent = "";
+  const date = $("date").value;
+  if (!date || !isOpenDay(date)) { msg.textContent = "가게가 여는 날을 골라 주세요."; return; }
+
+  const items = {}; let total = 0;
+  for (const b of BREADS){
+    const v = $("breadList").querySelector(`[data-bread="${b}"]`).value;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0){ msg.textContent = `${b} 개수를 0 이상의 정수로 넣어 주세요.`; return; }
+    if (n > 0) items[b] = n;
+    total += n;
+  }
+  if (total === 0){ msg.textContent = "빵을 한 개 이상 골라 주세요."; return; }
+
+  const name = $("name").value.trim(), phone = $("phone").value.trim();
+  if (!name || !phone){ msg.textContent = "이름과 연락처를 넣어 주세요."; return; }
+
+  // 보내는 순간 다시 한도 확인
+  const used = reservedOn(date);
+  const over = Object.keys(items).filter(b => used[b] + items[b] > limitOf(b));
+  if (over.length){
+    msg.textContent = "예약 한도를 넘었습니다: " +
+      over.map(b => `${b}(남은 ${Math.max(0, limitOf(b) - used[b])}개)`).join(", ");
+    renderBreads(); return;
+  }
+
+  const orders = loadOrders();
+  orders.push({ date, items, name, phone, createdAt: new Date().toISOString() });
+  saveOrders(orders);
+
+  $("orderForm").reset(); fillDates(); $("date").value = date;
+  renderBreads();
+  msg.className = "ok"; msg.textContent = "주문이 접수되었습니다";
+});
+
+// ===== 관리 화면 =====
+function loggedIn(){ return sessionStorage.getItem(SESSION_KEY) === "1"; }
+function renderAdmin(){
+  $("loginBox").classList.toggle("hidden", loggedIn());
+  $("adminBox").classList.toggle("hidden", !loggedIn());
+  if (!loggedIn()) return;
+  if (!$("adminDate").value) $("adminDate").value = ymd(new Date());
+  const date = $("adminDate").value;
+  const list = loadOrders().filter(o => o.date === date)
+    .sort((a,b) => a.createdAt.localeCompare(b.createdAt));
+  const sum = reservedOn(date);
+  $("summary").innerHTML = `<p><b>${date}</b> 주문 ${list.length}건<br>` +
+    BREADS.map(b => `${b} ${sum[b]} / ${limitOf(b)}`).join(" · ") + `</p>`;
+  if (!list.length){ $("orderTable").innerHTML = `<p class="muted">이 날 받으러 올 주문이 없습니다.</p>`; return; }
+  $("orderTable").innerHTML = `<table><thead><tr><th>이름</th><th>연락처</th><th>빵</th></tr></thead><tbody>` +
+    list.map(o => `<tr><td>${esc(o.name)}</td><td>${esc(o.phone)}</td><td>${
+      Object.entries(o.items).map(([b,n]) => `${esc(b)} ${n}개`).join("<br>")}</td></tr>`).join("") +
+    `</tbody></table>`;
+}
+$("loginForm").addEventListener("submit", e => {
+  e.preventDefault();
+  if ($("uid").value === OWNER.id && $("pw").value === OWNER.pw){
+    sessionStorage.setItem(SESSION_KEY, "1");
+    $("loginForm").reset(); $("loginMsg").textContent = "";
+    renderAdmin();
+  } else {
+    $("loginMsg").textContent = "아이디 또는 비밀번호가 맞지 않습니다.";
+  }
+});
+$("logout").onclick = () => { sessionStorage.removeItem(SESSION_KEY); renderAdmin(); };
+$("adminDate").addEventListener("change", renderAdmin);
+window.addEventListener("storage", e => { if (e.key === STORE_KEY){ renderBreads(); if (loggedIn()) renderAdmin(); } });
+
+fillDates(); renderBreads();
+</script>
+</body>
+</html>

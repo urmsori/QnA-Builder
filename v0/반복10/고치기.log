@@ -6,3 +6,34 @@
 [틀] 7 답변자 → '그건 생각 안 해 봤어요. 제안해 주세요.'
 [틀] 8 만드는 쪽 → '제안입니다. 줄을 쪼개지 말고 "줄"의 정의를 고쳐, 줄 하나가 "한 가지"가 아니라 "한 경우"를 담게 하'
 [틀] 9 답변자 → '네, 그렇게 해요. 줄이 늘어나는 것보다 정의를 고치는 쪽이 좋아요.'
+[틀] 10 만드는 쪽 → '질문입니다. 깊이 있는 아래쪽 항목(셋째 깊이부터)의 정의에도 "왜 있는지"를 적어야 하나요, 아니면 맨 위'
+[틀] 11 답변자 → '그건 생각 안 해 봤어요. 제안해 주세요.'
+[틀] 12 만드는 쪽 → '제안입니다. "왜 있는지"는 맨 위 항목과 그 바로 아래 항목의 정의에만 적는 것으로 하고, 그 말을 "정의'
+[틀] 13 답변자 → '네, 그렇게 해요.'
+[틀] 14 만드는 쪽 → '질문입니다. 평가자가 찾은 "어겨진 줄"은 흐릿한 곳 목록에 함께 적나요, 아니면 남은 일에 따로 자리를 두'
+[틀] 다시 부름 1: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 2: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 3: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 4: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 5: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 6: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 7: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 8: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+Traceback (most recent call last):
+  File "/home/user/QnA-Builder/v0/틀/돌리기.py", line 324, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/QnA-Builder/v0/틀/돌리기.py", line 240, in main
+    답 = 부르기(답변자글(시나리오, 문답, 다음, 답변수 + 1))
+         ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/QnA-Builder/v0/틀/돌리기.py", line 29, in 부르기
+    raise RuntimeError("부르기 실패")
+RuntimeError: 부르기 실패

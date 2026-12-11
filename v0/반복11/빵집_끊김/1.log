@@ -1,0 +1,47 @@
+[틀] 2 만드는 쪽 → '이 페이지를 실제 웹 페이지로 만드는 것까지 원하세요, 아니면 페이지에 어떤 내용을 넣을지 정리하는 것까지만'
+[틀] 3 답변자 → '실제로 손님들이 쓸 수 있는 페이지로 만들어 주셨으면 해요.'
+[틀] 4 만드는 쪽 → '손님이 예약 주문할 때 고를 상품은 어떤 것들이고, 한 번에 몇 개까지 주문할 수 있게 하고 싶으신가요? ('
+[틀] 5 답변자 → '소금빵, 식빵, 크루아상, 바게트 이렇게 네 가지예요.'
+[틀] 6 만드는 쪽 → '한 번에 주문할 때 빵 하나당 몇 개까지 담을 수 있게 하고 싶으세요? 예를 들어 1개부터 10개까지처럼 알'
+[틀] 7 답변자 → '한 번에 몇 개까지인지는 생각 안 해 봤어요. 다만 품목마다 하루에 예약 받을 수 있는 양이 정해져 있어서,'
+[틀] 8 만드는 쪽 → '한 번에 주문할 때 빵 하나당 몇 개까지 담을 수 있게 하고 싶은지는 아직 정하지 않으셨다고 하셨어요. 그러'
+[틀] 9 답변자 → '그건 생각 안 해 봤어요. 알아서 해 주세요.'
+[틀] 10 만드는 쪽 → '한 번 주문할 때 같은 빵을 하루 예약 한도 안에서 여러 개 담을 수 있게 하는 것을 제안드려요.\n\n까닭은 '
+[틀] 11 답변자 → '네'
+[틀] 12 만드는 쪽 → '질문: 품목 하나의 하루 예약 양이 다 차면, 그 빵은 손님에게 어떻게 보이길 원하세요? 예를 들면 아예 고'
+[틀] 13 답변자 → '그건 생각 안 해 봤어요. 알아서 해 주세요.'
+[틀] 14 만드는 쪽 → '제안: 품목의 하루 예약 양이 다 차면, 그 품목을 고를 수 없게 막고 "오늘 마감" 표시를 함께 보이게 하'
+[틀] 15 답변자 → '막는 건 좋은데, "오늘 마감"은 안 맞아요. 당일 예약은 안 받고 전날 저녁 8시까지만 받거든요.'
+[틀] 16 만드는 쪽 → '답변자 님, 전날 저녁 8시에 예약이 마감된 뒤에는 손님이 그 빵을 보게 되는 화면에서 어떻게 보였으면 좋겠'
+[틀] 17 답변자 → '그건 생각 안 해 봤어요. 알아서 해 주세요.'
+[틀] 18 만드는 쪽 → '제안: 품목의 하루 예약 양이 다 차면, 그 품목은 고를 수 없게 막고 손님 화면에 "예약 마감"이라고 보이'
+[틀] 19 답변자 → '네'
+[틀] 20 만드는 쪽 → '제안: 품목마다 하루 예약 양을 지금 메뉴판에 적힌 양으로 정하는 것을 제안드려요.\n\n근거는 메뉴판의 이 대'
+[틀] 21 답변자 → '아니요, 그건 하루에 만드는 양이에요. 예약은 그 절반까지만 받아요.'
+[틀] 22 만드는 쪽 → '질문: 바게트는 하루 만드는 양 15개의 절반이라 예약을 7.5개까지 받게 되는데, 소수로는 주문을 받을 수'
+[틀] 다시 부름 1: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 2: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 3: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 4: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 5: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 6: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 7: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+[틀] 다시 부름 8: rc=1  You've hit your Fable limit · resets Dec 17, 12am (UTC). Switch to another model to continue.
+
+Traceback (most recent call last):
+  File "/home/user/QnA-Builder/v0/틀/돌리기.py", line 324, in <module>
+    main()
+    ~~~~^^
+  File "/home/user/QnA-Builder/v0/틀/돌리기.py", line 240, in main
+    답 = 부르기(답변자글(시나리오, 문답, 다음, 답변수 + 1))
+         ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/user/QnA-Builder/v0/틀/돌리기.py", line 29, in 부르기
+    raise RuntimeError("부르기 실패")
+RuntimeError: 부르기 실패

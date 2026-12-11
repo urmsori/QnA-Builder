@@ -14,7 +14,11 @@ import argparse, os, re, subprocess, sys, tempfile, time, concurrent.futures as 
 빈곳 = tempfile.mkdtemp(prefix="틀_")  # CLAUDE.md 같은 것이 없는 빈 폴더에서 부른다
 
 
+기본모델 = os.environ.get("틀_기본모델")  # 답변자, 재는 빌더, 채점을 맡길 모델. 비우면 claude의 기본 모델
+
+
 def 부르기(글, 시간=900, 다시=8, 모델=None):
+    모델 = 모델 or 기본모델
     for n in range(다시):
         try:
             r = subprocess.run(["claude", "-p", "--tools", ""] + (["--model", 모델] if 모델 else []), input=글, text=True,
@@ -295,6 +299,7 @@ def main():
 
 - 만드는 쪽 프롬프트: {a.통짜 or a.프롬프트}
 - 만드는 쪽 모델: {a.모델 or "기본"}
+- 나머지 모델: {기본모델 or "기본"}
 - 시나리오: {a.시나리오}
 - 문답이 끝난 까닭: {끝}
 - 답변 횟수: {답변수}

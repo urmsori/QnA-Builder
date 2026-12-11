@@ -1,0 +1,181 @@
+파일: `/tmp/틀_33t_od6q/bakery-reservation.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:640px;margin:2rem auto;padding:0 1rem;color:#333;background:#fffaf3}
+  h1{color:#8a4b14}
+  fieldset{border:1px solid #e0c9a6;border-radius:8px;margin-bottom:1rem;padding:1rem}
+  legend{font-weight:bold;color:#8a4b14}
+  label{display:block;margin:.4rem 0}
+  table{width:100%;border-collapse:collapse}
+  td,th{padding:.4rem;border-bottom:1px solid #eee;text-align:left}
+  input[type=number]{width:4.5rem}
+  button{background:#8a4b14;color:#fff;border:0;padding:.7rem 1.4rem;border-radius:6px;font-size:1rem;cursor:pointer}
+  .msg{margin-top:1rem;padding:.8rem;border-radius:6px}
+  .err{background:#fde2e2;color:#a00}
+  .ok{background:#e2f6e2;color:#060}
+  .muted{color:#888;font-size:.9rem}
+</style>
+</head>
+<body>
+<h1>🥐 빵집 예약 주문</h1>
+<p class="muted">받으러 오실 날 전날 저녁 8시까지 예약할 수 있어요. 당일 예약은 받지 않아요.</p>
+
+<form id="f">
+  <fieldset>
+    <legend>손님 정보</legend>
+    <label>이름 <input id="name" required></label>
+    <label>전화번호 <input id="phone" required placeholder="010-0000-0000"></label>
+  </fieldset>
+
+  <fieldset>
+    <legend>받으러 올 날과 시간대</legend>
+    <label>날짜 <select id="date" required></select></label>
+    <label><input type="radio" name="slot" value="오전 10:00–12:00" required> 오전 10:00–12:00</label>
+    <label><input type="radio" name="slot" value="오후 2:00–5:00"> 오후 2:00–5:00</label>
+  </fieldset>
+
+  <fieldset>
+    <legend>빵 고르기</legend>
+    <table>
+      <thead><tr><th>빵</th><th>남은 예약</th><th>한 번 최대</th><th>개수</th></tr></thead>
+      <tbody id="breads"></tbody>
+    </table>
+  </fieldset>
+
+  <button type="submit">예약하기</button>
+  <div id="msg"></div>
+</form>
+
+<script>
+const BREADS = [
+  {id:'bread',    name:'식빵',          daily:20},
+  {id:'croissant',name:'크루아상',      daily:30},
+  {id:'baguette', name:'바게트',        daily:15},
+  {id:'redbean',  name:'단팥빵',        daily:24},
+  {id:'salt',     name:'소금빵',        daily:40},
+  {id:'fig',      name:'무화과 캄파뉴', daily:8},
+];
+const KEY = 'bakeryReservations';
+const DAYS = ['일','월','화','수','목','금','토'];
+
+const limitOf = b => Math.floor(b.daily / 2);
+const perOrderOf = b => Math.floor(limitOf(b) / 2);
+const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const save = list => localStorage.setItem(KEY, JSON.stringify(list));
+const normPhone = p => p.replace(/\D/g, '');
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+
+function deadlineOf(dateStr){
+  const [y,m,d] = dateStr.split('-').map(Number);
+  return new Date(y, m-1, d-1, 20, 0, 0);
+}
+function availableDates(now = new Date()){
+  const out = [];
+  for (let i = 1; i <= 7; i++){
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+    const s = ymd(d);
+    if (now < deadlineOf(s)) out.push({s, d});
+  }
+  return out;
+}
+function reservedCount(dateStr, breadId){
+  return load().filter(r => r.date === dateStr)
+    .reduce((n, r) => n + (r.items[breadId] || 0), 0);
+}
+function maxSelectable(b, dateStr){
+  const remain = limitOf(b) - reservedCount(dateStr, b.id);
+  return Math.max(0, Math.min(perOrderOf(b), remain));
+}
+
+const dateSel = document.getElementById('date');
+const tbody = document.getElementById('breads');
+const msg = document.getElementById('msg');
+
+function renderDates(){
+  const prev = dateSel.value;
+  dateSel.innerHTML = '';
+  for (const {s, d} of availableDates()){
+    const o = document.createElement('option');
+    o.value = s;
+    o.textContent = `${d.getMonth()+1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`;
+    dateSel.appendChild(o);
+  }
+  if ([...dateSel.options].some(o => o.value === prev)) dateSel.value = prev;
+}
+function renderBreads(){
+  const date = dateSel.value;
+  tbody.innerHTML = '';
+  for (const b of BREADS){
+    const remain = Math.max(0, limitOf(b) - reservedCount(date, b.id));
+    const max = maxSelectable(b, date);
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${b.name}</td><td>${remain} / ${limitOf(b)}</td><td>${perOrderOf(b)}</td>
+      <td>${max > 0 ? `<input type="number" min="0" max="${max}" value="0" data-id="${b.id}">` : '<span class="muted">예약 마감</span>'}</td>`;
+    tbody.appendChild(tr);
+  }
+}
+function show(text, ok){
+  msg.className = 'msg ' + (ok ? 'ok' : 'err');
+  msg.textContent = text;
+}
+
+dateSel.addEventListener('change', renderBreads);
+
+document.getElementById('f').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = document.getElementById('name').value.trim();
+  const phone = normPhone(document.getElementById('phone').value);
+  const date = dateSel.value;
+  const slot = (document.querySelector('input[name=slot]:checked') || {}).value;
+
+  if (!name) return show('이름을 넣어 주세요.');
+  if (phone.length < 9) return show('전화번호를 바르게 넣어 주세요.');
+  if (!date) return show('지금 고를 수 있는 날짜가 없어요.');
+  if (!slot) return show('받으러 올 시간대를 골라 주세요.');
+
+  if (!availableDates().some(x => x.s === date)){
+    renderDates(); renderBreads();
+    return show('그 날짜는 예약이 마감되었어요(전날 저녁 8시 마감). 다른 날짜를 골라 주세요.');
+  }
+  const list = load();
+  if (list.some(r => r.phone === phone && r.date === date))
+    return show('이 날짜에는 이미 예약이 있어요. 한 손님은 날짜마다 한 건만 예약할 수 있어요.');
+
+  const items = {};
+  for (const inp of tbody.querySelectorAll('input[type=number]')){
+    const n = Number(inp.value);
+    if (!Number.isInteger(n) || n < 0) return show('개수는 0 이상의 정수로 넣어 주세요.');
+    if (n > 0) items[inp.dataset.id] = n;
+  }
+  if (!Object.keys(items).length) return show('빵을 하나 이상 골라 주세요.');
+
+  for (const [id, n] of Object.entries(items)){
+    const b = BREADS.find(x => x.id === id);
+    if (n > perOrderOf(b)) return show(`${b.name}은(는) 한 번에 ${perOrderOf(b)}개까지만 고를 수 있어요.`);
+    const max = maxSelectable(b, date);
+    if (n > max){
+      renderBreads();
+      return show(max === 0 ? `${b.name}은(는) 그날 예약이 다 찼어요.` : `${b.name}은(는) 그날 ${max}개까지만 남았어요.`);
+    }
+  }
+
+  list.push({name, phone, date, slot, items, createdAt: new Date().toISOString()});
+  save(list);
+  const summary = Object.entries(items).map(([id, n]) => `${BREADS.find(b => b.id === id).name} ${n}개`).join(', ');
+  show(`예약되었어요! ${date} ${slot} · ${summary}`, true);
+  renderBreads();
+});
+
+renderDates();
+renderBreads();
+setInterval(() => { renderDates(); renderBreads(); }, 60000);
+</script>
+</body>
+</html>

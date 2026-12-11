@@ -1,0 +1,255 @@
+````html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#faf6f0;color:#3b2f25}
+  main{max-width:640px;margin:0 auto;padding:24px 16px 64px}
+  h1{margin:0 0 4px;font-size:1.6rem}
+  .sub{margin:0 0 24px;color:#7a6a5b;font-size:.95rem}
+  section{background:#fff;border-radius:14px;padding:18px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  h2{margin:0 0 6px;font-size:1.1rem}
+  .hint{margin:0 0 12px;color:#8a7a6a;font-size:.85rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(82px,1fr));gap:8px}
+  .chip{border:1.5px solid #e3d6c6;background:#fff;border-radius:10px;padding:8px 4px;text-align:center;cursor:pointer;font:inherit;color:inherit}
+  .chip small{display:block;color:#8a7a6a;font-size:.75rem}
+  .chip.sel{border-color:#b5652b;background:#fbeee2}
+  .chip:disabled{opacity:.35;cursor:not-allowed}
+  .slots{display:flex;gap:8px}
+  .slots .chip{flex:1;padding:12px}
+  .item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0e8de}
+  .item:last-child{border-bottom:0}
+  .item .meta small{color:#8a7a6a}
+  .item .soldout{color:#c0392b;font-weight:600}
+  .qty{display:flex;align-items:center;gap:6px}
+  .qty button{width:32px;height:32px;border-radius:8px;border:1px solid #e3d6c6;background:#fff;font-size:1.1rem;cursor:pointer}
+  .qty button:disabled{opacity:.35;cursor:not-allowed}
+  .qty span{min-width:24px;text-align:center}
+  label{display:block;margin-bottom:10px;font-size:.9rem}
+  input{display:block;width:100%;margin-top:4px;padding:10px;border:1.5px solid #e3d6c6;border-radius:8px;font:inherit}
+  .submit{width:100%;padding:14px;border:0;border-radius:12px;background:#b5652b;color:#fff;font-size:1.05rem;font-weight:600;cursor:pointer}
+  .submit:disabled{background:#d8c4b2;cursor:not-allowed}
+  .err{color:#c0392b;font-size:.9rem;min-height:1.2em;margin:8px 0 0}
+  .note{font-size:.85rem;color:#7a6a5b;margin:0}
+  .done{text-align:center}
+  .done h2{font-size:1.3rem}
+  .muted{color:#8a7a6a}
+</style>
+</head>
+<body>
+<main id="app">
+  <h1>빵 예약 주문</h1>
+  <p class="sub">인기 빵이 다 팔리기 전에 미리 예약하세요. 회원가입 없이 이름과 전화번호만 받습니다.<br>결제는 픽업하러 오실 때 가게에서 합니다.</p>
+
+  <section>
+    <h2>1. 픽업 날짜</h2>
+    <p class="hint">당일 예약은 받지 않습니다. 픽업 전날 저녁 8시까지 주문해 주세요. 월요일은 쉽니다.</p>
+    <div class="grid" id="dates"></div>
+  </section>
+
+  <section>
+    <h2>2. 픽업 시간대</h2>
+    <p class="hint">일요일도 같은 시간대입니다.</p>
+    <div class="slots" id="slots"></div>
+  </section>
+
+  <section>
+    <h2>3. 빵 고르기</h2>
+    <p class="hint" id="itemHint">먼저 픽업 날짜를 고르면 날짜별 남은 예약 수량이 보입니다.</p>
+    <div id="items"></div>
+  </section>
+
+  <section>
+    <h2>4. 주문하시는 분</h2>
+    <label>이름<input id="name" autocomplete="name" maxlength="20"></label>
+    <label>전화번호<input id="phone" type="tel" inputmode="numeric" autocomplete="tel" placeholder="010-1234-5678" maxlength="13"></label>
+    <p class="note">결제는 픽업 시 가게에서 받습니다.</p>
+  </section>
+
+  <button class="submit" id="submit">예약 주문하기</button>
+  <p class="err" id="err"></p>
+</main>
+
+<script>
+// 메뉴판: daily = 메뉴판에 적힌 하루 개수(그날 만드는 양). 예약 한도는 그 절반(내림).
+const MENU = [
+  {id:'salt',   name:'소금빵',     price:3000, daily:40},
+  {id:'crois',  name:'크루아상',   price:3800, daily:30},
+  {id:'baguette',name:'바게트',    price:4500, daily:20},
+  {id:'anbutter',name:'앙버터',    price:4800, daily:15},
+  {id:'bread',  name:'우유식빵',   price:5500, daily:25},
+];
+const SLOTS = [
+  {id:'am', label:'오전 10시 ~ 12시'},
+  {id:'pm', label:'오후 2시 ~ 5시'},
+];
+const RANGE_DAYS = 14;     // 오늘부터 14일 뒤까지
+const CUTOFF_HOUR = 20;    // 픽업 전날 저녁 8시까지
+const CLOSED_DOW = 1;      // 월요일
+const KST_OFFSET = 9 * 3600 * 1000;
+const STORE_KEY = 'bakery-reservations-v1';
+const DOW = ['일','월','화','수','목','금','토'];
+
+const limitOf = item => Math.floor(item.daily / 2);
+
+// 한국 시간 기준 "지금"(UTC getter로 읽음)
+const nowKST = () => new Date(Date.now() + KST_OFFSET);
+const todayKST = () => { const n = nowKST(); return new Date(Date.UTC(n.getUTCFullYear(), n.getUTCMonth(), n.getUTCDate())); };
+const addDays = (d, k) => new Date(d.getTime() + k * 86400000);
+const keyOf = d => d.toISOString().slice(0,10);
+
+function loadOrders(){ try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; } }
+function saveOrders(list){ localStorage.setItem(STORE_KEY, JSON.stringify(list)); }
+
+// 픽업 날짜 기준으로 이미 예약된 개수
+function reservedCount(dateKey, itemId){
+  return loadOrders().filter(o => o.date === dateKey)
+    .reduce((s, o) => s + (o.items[itemId] || 0), 0);
+}
+const remainingOf = (dateKey, item) => Math.max(0, limitOf(item) - reservedCount(dateKey, item.id));
+
+// 고를 수 있는지: 당일 X, 14일 이내, 월요일 X, 전날 20시 마감
+function dateStatus(d){
+  const today = todayKST();
+  const diff = Math.round((d - today) / 86400000);
+  if (diff < 1 || diff > RANGE_DAYS) return {ok:false, why:'범위 밖'};
+  if (d.getUTCDay() === CLOSED_DOW) return {ok:false, why:'휴무'};
+  const cutoff = new Date(addDays(d, -1).getTime() + CUTOFF_HOUR * 3600000); // 전날 20:00 (KST 표현)
+  if (nowKST() >= cutoff) return {ok:false, why:'마감'};
+  return {ok:true};
+}
+
+const state = { date:null, slot:null, qty:{} };
+
+function renderDates(){
+  const box = document.getElementById('dates');
+  box.innerHTML = '';
+  const today = todayKST();
+  for (let i = 1; i <= RANGE_DAYS; i++){
+    const d = addDays(today, i);
+    const st = dateStatus(d);
+    const k = keyOf(d);
+    const b = document.createElement('button');
+    b.className = 'chip' + (state.date === k ? ' sel' : '');
+    b.disabled = !st.ok;
+    b.innerHTML = `${d.getUTCMonth()+1}/${d.getUTCDate()}<small>${DOW[d.getUTCDay()]}${st.ok ? '' : ' · ' + st.why}</small>`;
+    b.onclick = () => { state.date = k; clampQty(); renderAll(); };
+    box.appendChild(b);
+  }
+  if (state.date && !dateStatus(new Date(state.date + 'T00:00:00Z')).ok) state.date = null;
+}
+
+function renderSlots(){
+  const box = document.getElementById('slots');
+  box.innerHTML = '';
+  SLOTS.forEach(s => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (state.slot === s.id ? ' sel' : '');
+    b.textContent = s.label;
+    b.onclick = () => { state.slot = s.id; renderAll(); };
+    box.appendChild(b);
+  });
+}
+
+function clampQty(){
+  if (!state.date) return;
+  MENU.forEach(it => {
+    const r = remainingOf(state.date, it);
+    if ((state.qty[it.id] || 0) > r) state.qty[it.id] = r;
+  });
+}
+
+function renderItems(){
+  const box = document.getElementById('items');
+  document.getElementById('itemHint').textContent = state.date
+    ? `${fmtDate(state.date)} 픽업 기준 남은 예약 수량입니다.`
+    : '먼저 픽업 날짜를 고르면 날짜별 남은 예약 수량이 보입니다.';
+  box.innerHTML = '';
+  MENU.forEach(it => {
+    const rem = state.date ? remainingOf(state.date, it) : null;
+    const q = state.qty[it.id] || 0;
+    const row = document.createElement('div');
+    row.className = 'item';
+    const remText = rem === null ? `<small>하루 예약 ${limitOf(it)}개까지</small>`
+      : rem === 0 ? `<small class="soldout">예약 마감</small>`
+      : `<small>남은 예약 ${rem}개</small>`;
+    row.innerHTML = `<div class="meta"><div>${it.name} · ${it.price.toLocaleString()}원</div>${remText}</div>
+      <div class="qty"><button aria-label="빼기">−</button><span>${q}</span><button aria-label="더하기">+</button></div>`;
+    const [minus, plus] = row.querySelectorAll('button');
+    minus.disabled = !state.date || q <= 0;
+    plus.disabled = !state.date || q >= rem;
+    minus.onclick = () => { state.qty[it.id] = q - 1; renderAll(); };
+    plus.onclick = () => { state.qty[it.id] = q + 1; renderAll(); };
+    box.appendChild(row);
+  });
+}
+
+function fmtDate(k){ const d = new Date(k + 'T00:00:00Z'); return `${d.getUTCMonth()+1}월 ${d.getUTCDate()}일(${DOW[d.getUTCDay()]})`; }
+const totalQty = () => Object.values(state.qty).reduce((a,b) => a + b, 0);
+const totalPrice = () => MENU.reduce((s,it) => s + (state.qty[it.id]||0) * it.price, 0);
+
+function renderSubmit(){
+  const n = totalQty();
+  const btn = document.getElementById('submit');
+  btn.textContent = n ? `예약 주문하기 · ${n}개 · ${totalPrice().toLocaleString()}원 (현장 결제)` : '예약 주문하기';
+}
+
+function renderAll(){ renderDates(); renderSlots(); renderItems(); renderSubmit(); document.getElementById('err').textContent=''; }
+
+function normPhone(v){ return v.replace(/\D/g,''); }
+
+document.getElementById('phone').addEventListener('input', e => {
+  const d = normPhone(e.target.value).slice(0,11);
+  e.target.value = d.length < 4 ? d : d.length < 8 ? `${d.slice(0,3)}-${d.slice(3)}`
+    : d.length === 10 ? `${d.slice(0,3)}-${d.slice(3,6)}-${d.slice(6)}` : `${d.slice(0,3)}-${d.slice(3,7)}-${d.slice(7)}`;
+});
+
+document.getElementById('submit').onclick = () => {
+  const err = document.getElementById('err');
+  const name = document.getElementById('name').value.trim();
+  const phone = normPhone(document.getElementById('phone').value);
+  if (!state.date) return err.textContent = '픽업 날짜를 골라 주세요.';
+  if (!dateStatus(new Date(state.date + 'T00:00:00Z')).ok){ state.date = null; renderAll(); return err.textContent = '그 날짜는 주문이 마감되었습니다. 다른 날짜를 골라 주세요.'; }
+  if (!state.slot) return err.textContent = '픽업 시간대를 골라 주세요.';
+  if (!totalQty()) return err.textContent = '빵을 하나 이상 골라 주세요.';
+  if (!name) return err.textContent = '이름을 적어 주세요.';
+  if (!/^01\d{8,9}$/.test(phone)) return err.textContent = '전화번호를 확인해 주세요. (예: 010-1234-5678)';
+  // 제출 직전 한도 재확인
+  for (const it of MENU){
+    const q = state.qty[it.id] || 0;
+    if (q > remainingOf(state.date, it)){ clampQty(); renderAll(); return err.textContent = `${it.name}의 남은 예약 수량이 바뀌었습니다. 다시 확인해 주세요.`; }
+  }
+  const items = {};
+  MENU.forEach(it => { if (state.qty[it.id]) items[it.id] = state.qty[it.id]; });
+  const order = { id: Date.now().toString(36).toUpperCase(), name, phone, date: state.date, slot: state.slot, items, createdAt: new Date().toISOString() };
+  const list = loadOrders(); list.push(order); saveOrders(list);
+  showDone(order);
+};
+
+function showDone(o){
+  const slot = SLOTS.find(s => s.id === o.slot).label;
+  const lines = MENU.filter(it => o.items[it.id]).map(it => `<div>${it.name} × ${o.items[it.id]}</div>`).join('');
+  const sum = MENU.reduce((s,it) => s + (o.items[it.id]||0) * it.price, 0);
+  document.getElementById('app').innerHTML = `
+    <section class="done">
+      <h2>예약이 접수되었습니다</h2>
+      <p class="muted">예약번호 ${o.id}</p>
+      <p><b>${fmtDate(o.date)}</b> ${slot}</p>
+      ${lines}
+      <p>합계 ${sum.toLocaleString()}원 · <b>픽업하실 때 가게에서 결제</b>해 주세요.</p>
+      <p class="muted">${o.name} 님 (${o.phone.replace(/(\d{3})(\d{3,4})(\d{4})/,'$1-$2-$3')})</p>
+      <button class="submit" onclick="location.reload()">새 예약하기</button>
+    </section>`;
+}
+
+renderAll();
+// 저녁 8시 마감이 열린 화면에서도 반영되도록 1분마다 날짜 목록 갱신
+setInterval(() => { renderDates(); renderItems(); }, 60000);
+</script>
+</body>
+</html>
+````

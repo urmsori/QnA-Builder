@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#faf6f0;color:#2b2118;line-height:1.5}
+  main{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:1.4rem;margin:8px 0 4px}
+  h2{font-size:1.05rem;margin:24px 0 8px}
+  .note{color:#7a6a58;font-size:.9rem}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+  .grid.time{grid-template-columns:repeat(auto-fill,minmax(80px,1fr))}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid #cdbfae;background:#fff;color:inherit;padding:10px 8px}
+  button.sel{background:#8a5a2b;border-color:#8a5a2b;color:#fff}
+  button.primary{background:#8a5a2b;border-color:#8a5a2b;color:#fff;padding:12px 20px}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid #e3d8c9;border-radius:10px;padding:12px 14px;margin-bottom:8px}
+  .row.closed{background:#f0ebe4;color:#9a8c7c}
+  .badge{background:#b0a08e;color:#fff;border-radius:6px;padding:4px 10px;font-size:.9rem}
+  .qty{display:flex;align-items:center;gap:6px}
+  .qty button{width:38px;padding:6px 0}
+  .qty input{width:56px;text-align:center;font:inherit;padding:7px 4px;border:1px solid #cdbfae;border-radius:8px}
+  .actions{display:flex;justify-content:space-between;gap:8px;margin-top:20px}
+  .card{background:#fff;border:1px solid #e3d8c9;border-radius:10px;padding:16px}
+  .num{font-size:1.6rem;font-weight:700;letter-spacing:1px}
+  table{width:100%;border-collapse:collapse;background:#fff}
+  th,td{border:1px solid #e3d8c9;padding:8px;text-align:left;vertical-align:top}
+  th{background:#f3ebe0}
+  .err{color:#b3261e;margin-top:8px}
+  footer{margin-top:40px;text-align:center;font-size:.85rem}
+  footer a{color:#7a6a58}
+  input[type=password],input[type=date]{font:inherit;padding:9px;border:1px solid #cdbfae;border-radius:8px}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+/* ===== 설정: 실제 값으로 바꿔야 하는 곳 ===== */
+const CONFIG = {
+  // daily = 하루 생산량(임시 값). 예약 한도는 그 절반(내림).
+  breads: [
+    { id: 'salt',      name: '소금빵',   daily: 40 },
+    { id: 'loaf',      name: '식빵',     daily: 20 },
+    { id: 'croissant', name: '크루아상', daily: 30 },
+    { id: 'baguette',  name: '바게트',   daily: 15 }
+  ],
+  windows: [ { label: '오전', from: 10 * 60, to: 12 * 60 }, { label: '오후', from: 14 * 60, to: 17 * 60 } ],
+  slotMinutes: 30,
+  cutoffHour: 20,      // 전날 저녁 8시까지
+  maxDaysAhead: 14,    // 오늘부터 14일 뒤까지
+  adminPassword: 'change-me'   // 임시. 실제 로그인은 서버에서 해야 한다.
+};
+
+/* ===== 저장: 서버가 정해지면 이 두 함수를 서버 호출로 바꾼다 ===== */
+const KEY = 'bakery_reservations_v1';
+const Store = {
+  all() { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { return []; } },
+  add(order) { const a = this.all(); a.push(order); localStorage.setItem(KEY, JSON.stringify(a)); }
+};
+
+/* ===== 도우미 ===== */
+const WD = ['일', '월', '화', '수', '목', '금', '토'];
+const pad = n => String(n).padStart(2, '0');
+const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+function dateLabel(s) { const [y, m, d] = s.split('-').map(Number); const dt = new Date(y, m - 1, d); return m + '월 ' + d + '일 (' + WD[dt.getDay()] + ')'; }
+function availableDates() {
+  const now = new Date(), out = [];
+  for (let i = 1; i <= CONFIG.maxDaysAhead; i++) {
+    if (i === 1 && now.getHours() >= CONFIG.cutoffHour) continue; // 전날 저녁 8시 마감
+    out.push(ymd(new Date(now.getFullYear(), now.getMonth(), now.getDate() + i)));
+  }
+  return out;
+}
+function slots(w) { const out = []; for (let m = w.from; m <= w.to; m += CONFIG.slotMinutes) out.push(pad(Math.floor(m / 60)) + ':' + pad(m % 60)); return out; }
+const limitOf = b => Math.floor(b.daily / 2);
+function remaining(date) {
+  const used = {}; CONFIG.breads.forEach(b => used[b.id] = 0);
+  Store.all().forEach(o => { if (o.date === date) for (const k in o.items) if (k in used) used[k] += o.items[k]; });
+  const r = {}; CONFIG.breads.forEach(b => r[b.id] = Math.max(0, limitOf(b) - used[b.id]));
+  return r;
+}
+const breadName = id => (CONFIG.breads.find(b => b.id === id) || {}).name || id;
+const itemsText = items => CONFIG.breads.filter(b => items[b.id] > 0).map(b => b.name + ' ' + items[b.id] + '개').join(', ');
+
+/* ===== 상태 ===== */
+const app = document.getElementById('app');
+let state = { step: 1, date: null, time: null, qty: {}, done: null, error: '' };
+let adminDate = ymd(new Date());
+let adminErr = '';
+const footer = isAdmin => '<footer>' + (isAdmin ? '<a href="#">손님용 예약 페이지</a>' : '<a href="#shop">가게용</a>') + '</footer>';
+
+/* ===== 손님 화면 ===== */
+function renderCustomer() {
+  if (state.done) return renderDone();
+  if (state.step === 1) return renderStep1();
+  renderStep2();
+}
+function renderStep1() {
+  const dates = availableDates();
+  if (state.date && !dates.includes(state.date)) { state.date = null; }
+  let h = '<h1>빵 예약 주문</h1><p class="note">1 / 2 · 받으러 오실 날짜와 시간을 먼저 골라 주세요. 당일 예약은 받지 않으며, 전날 저녁 8시까지 예약할 수 있습니다.</p>';
+  h += '<h2>날짜</h2><div class="grid">' + dates.map(d => '<button data-date="' + d + '" class="' + (state.date === d ? 'sel' : '') + '">' + dateLabel(d) + '</button>').join('') + '</div>';
+  h += '<h2>받으러 오는 시간</h2>';
+  CONFIG.windows.forEach(w => {
+    h += '<p class="note" style="margin:8px 0 4px">' + w.label + '</p><div class="grid time">' +
+      slots(w).map(t => '<button data-time="' + t + '" class="' + (state.time === t ? 'sel' : '') + '">' + t + '</button>').join('') + '</div>';
+  });
+  h += '<div class="actions"><span></span><button class="primary" data-act="next"' + (state.date && state.time ? '' : ' disabled') + '>다음: 빵 고르기</button></div>';
+  app.innerHTML = h + footer(false);
+}
+function renderStep2() {
+  const rem = remaining(state.date);
+  CONFIG.breads.forEach(b => { state.qty[b.id] = Math.min(state.qty[b.id] || 0, rem[b.id]); });
+  let h = '<h1>빵 예약 주문</h1><p class="note">2 / 2 · ' + dateLabel(state.date) + ' ' + state.time + ' · 빵을 종류별로 골라 수량을 적어 주세요.</p><h2>빵</h2>';
+  CONFIG.breads.forEach(b => {
+    if (rem[b.id] <= 0) {
+      h += '<div class="row closed"><div><strong>' + b.name + '</strong></div><span class="badge">예약 마감</span></div>';
+    } else {
+      h += '<div class="row"><div><strong>' + b.name + '</strong><div class="note">' + rem[b.id] + '개까지 예약 가능</div></div>' +
+        '<div class="qty"><button data-dec="' + b.id + '" aria-label="' + b.name + ' 줄이기">−</button>' +
+        '<input type="number" inputmode="numeric" min="0" max="' + rem[b.id] + '" value="' + state.qty[b.id] + '" data-qty="' + b.id + '" aria-label="' + b.name + ' 수량">' +
+        '<button data-inc="' + b.id + '" aria-label="' + b.name + ' 늘리기">+</button></div></div>';
+    }
+  });
+  h += '<p class="note">이 페이지에서는 결제를 받지 않습니다.</p>';
+  if (state.error) h += '<p class="err">' + state.error + '</p>';
+  h += '<div class="actions"><button data-act="back">이전</button><button class="primary" data-act="submit">예약하기</button></div>';
+  app.innerHTML = h + footer(false);
+}
+function renderDone() {
+  const o = state.done;
+  app.innerHTML = '<h1>예약이 접수되었습니다</h1><div class="card"><p class="note" style="margin:0">예약 번호</p><p class="num" style="margin:0 0 12px">' + o.id + '</p>' +
+    '<p style="margin:0"><strong>받으러 오는 날짜·시간</strong><br>' + dateLabel(o.date) + ' ' + o.time + '</p>' +
+    '<p style="margin:12px 0 0"><strong>예약한 빵</strong><br>' + itemsText(o.items) + '</p></div>' +
+    '<p class="note">받으러 오실 때 예약 번호를 알려 주세요.</p>' +
+    '<div class="actions"><span></span><button data-act="new">새 예약 하기</button></div>' + footer(false);
+}
+function setQty(id, v) {
+  const rem = remaining(state.date)[id];
+  v = Math.floor(Number(v)); if (!isFinite(v) || v < 0) v = 0;
+  state.qty[id] = Math.min(v, rem);
+}
+function submitOrder() {
+  if (!availableDates().includes(state.date)) { // 페이지를 열어 둔 사이 마감 시각이 지난 경우
+    state = { step: 1, date: null, time: null, qty: state.qty, done: null, error: '' };
+    alert('고르신 날짜의 예약이 마감되었습니다. 날짜를 다시 골라 주세요.');
+    return render();
+  }
+  const rem = remaining(state.date), items = {};
+  let total = 0, over = [];
+  CONFIG.breads.forEach(b => {
+    const q = state.qty[b.id] || 0;
+    if (q > rem[b.id]) over.push(b.name);
+    if (q > 0) { items[b.id] = q; total += q; }
+  });
+  if (over.length) { state.error = over.join(', ') + '의 남은 예약 수량이 바뀌었습니다. 수량을 다시 확인해 주세요.'; return render(); }
+  if (total === 0) { state.error = '빵을 한 개 이상 골라 주세요.'; return render(); }
+  const seq = Store.all().filter(o => o.date === state.date).length + 1;
+  const order = { id: state.date.slice(5).replace('-', '') + '-' + pad(seq) + Math.floor(Math.random() * 90 + 10), date: state.date, time: state.time, items, createdAt: new Date().toISOString() };
+  Store.add(order);
+  state = { step: 1, date: null, time: null, qty: {}, done: order, error: '' };
+  render();
+}
+
+/* ===== 가게 화면 ===== */
+function renderAdmin() {
+  if (sessionStorage.getItem('bakery_admin') !== '1') {
+    app.innerHTML = '<h1>가게용 로그인</h1><form id="login" class="card"><label>비밀번호<br><input type="password" id="pw" autocomplete="current-password"></label> ' +
+      '<button class="primary" type="submit">로그인</button>' + (adminErr ? '<p class="err">' + adminErr + '</p>' : '') + '</form>' + footer(true);
+    return;
+  }
+  const orders = Store.all().filter(o => o.date === adminDate).sort((a, b) => a.time.localeCompare(b.time) || a.createdAt.localeCompare(b.createdAt));
+  const totals = {}; CONFIG.breads.forEach(b => totals[b.id] = 0);
+  orders.forEach(o => { for (const k in o.items) if (k in totals) totals[k] += o.items[k]; });
+  let h = '<h1>예약 주문 목록</h1><p><input type="date" id="adate" value="' + adminDate + '"> <button data-act="today">오늘</button> <button data-act="logout">로그아웃</button></p>';
+  h += '<h2>' + dateLabel(adminDate) + ' · 주문 ' + orders.length + '건</h2>';
+  h += '<table><tr><th>빵</th><th>예약 합계</th><th>한도</th></tr>' + CONFIG.breads.map(b => '<tr><td>' + b.name + '</td><td>' + totals[b.id] + '개</td><td>' + limitOf(b) + '개</td></tr>').join('') + '</table>';
+  h += '<h2>시간별 주문</h2>';
+  if (!orders.length) h += '<p class="note">이 날짜에 들어온 예약 주문이 없습니다.</p>';
+  else h += '<table><tr><th>시간</th><th>예약 번호</th><th>빵</th></tr>' + orders.map(o => '<tr><td>' + o.time + '</td><td>' + o.id + '</td><td>' + itemsText(o.items) + '</td></tr>').join('') + '</table>';
+  app.innerHTML = h + footer(true);
+}
+
+/* ===== 공통 ===== */
+function render() { if (location.hash === '#shop') renderAdmin(); else renderCustomer(); }
+app.addEventListener('click', e => {
+  const t = e.target.closest('button'); if (!t) return;
+  const d = t.dataset;
+  if (d.date) { state.date = d.date; return render(); }
+  if (d.time) { state.time = d.time; return render(); }
+  if (d.inc) { setQty(d.inc, (state.qty[d.inc] || 0) + 1); state.error = ''; return render(); }
+  if (d.dec) { setQty(d.dec, (state.qty[d.dec] || 0) - 1); state.error = ''; return render(); }
+  switch (d.act) {
+    case 'next': if (state.date && state.time) { state.step = 2; state.error = ''; render(); } break;
+    case 'back': state.step = 1; render(); break;
+    case 'submit': submitOrder(); break;
+    case 'new': state.done = null; render(); break;
+    case 'today': adminDate = ymd(new Date()); render(); break;
+    case 'logout': sessionStorage.removeItem('bakery_admin'); render(); break;
+  }
+});
+app.addEventListener('change', e => {
+  const t = e.target;
+  if (t.dataset.qty) { setQty(t.dataset.qty, t.value); state.error = ''; render(); }
+  if (t.id === 'adate' && t.value) { adminDate = t.value; render(); }
+});
+app.addEventListener('submit', e => {
+  if (e.target.id !== 'login') return;
+  e.preventDefault();
+  if (document.getElementById('pw').value === CONFIG.adminPassword) { sessionStorage.setItem('bakery_admin', '1'); adminErr = ''; adminDate = ymd(new Date()); }
+  else adminErr = '비밀번호가 맞지 않습니다.';
+  render();
+});
+window.addEventListener('hashchange', render);
+render();
+</script>
+</body>
+</html>

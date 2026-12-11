@@ -1,0 +1,239 @@
+파일은 `/tmp/틀_4fysifar/reservation.html` 에 저장했습니다.
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:680px;margin:0 auto;padding:16px;background:#fbf7f0;color:#3a2e22}
+  h1{font-size:1.5rem;margin:.2em 0}
+  nav{display:flex;gap:6px;margin:12px 0}
+  nav button{flex:1;padding:10px;border:1px solid #c9b79c;background:#fff;border-radius:8px;cursor:pointer}
+  nav button.on{background:#8a5a2b;color:#fff;border-color:#8a5a2b}
+  section{background:#fff;border:1px solid #e4d8c6;border-radius:10px;padding:16px;margin-bottom:12px}
+  .hide{display:none}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{padding:8px 10px;border:1px solid #c9b79c;border-radius:8px;background:#fff;cursor:pointer}
+  .chip.on{background:#8a5a2b;color:#fff}
+  .chip:disabled{opacity:.4;cursor:not-allowed;text-decoration:line-through}
+  table{width:100%;border-collapse:collapse}
+  td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
+  input[type=number]{width:70px}
+  input,button{font-size:1rem}
+  .primary{background:#8a5a2b;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}
+  .danger{background:#b23b3b;color:#fff;border:0;padding:10px 16px;border-radius:8px;cursor:pointer}
+  .msg{margin-top:10px;font-weight:600}
+  .err{color:#b23b3b}.ok{color:#2f7a3a}
+  small{color:#7a6a58}
+  label{display:block;margin:6px 0}
+</style>
+</head>
+<body>
+<h1>🥐 빵집 예약 주문</h1>
+<small>결제는 찾으러 오시는 날 가게에서 합니다. 예약·변경·취소는 찾으러 오시는 날 전날 저녁 8시까지 가능합니다. 이후에는 가게로 연락해 주세요. 월요일은 휴무입니다.</small>
+
+<nav>
+  <button data-tab="book" class="on">예약하기</button>
+  <button data-tab="mine">내 예약 확인·변경·취소</button>
+  <button data-tab="owner">주인 설정</button>
+</nav>
+
+<div id="tab-book">
+  <section id="formBox"></section>
+</div>
+
+<div id="tab-mine" class="hide">
+  <section>
+    <label>예약번호 <input id="findCode" placeholder="예: A1B2C3"></label>
+    <label>전화번호 뒤 4자리 <input id="findPhone" maxlength="4"></label>
+    <button class="primary" id="findBtn">예약 찾기</button>
+    <div id="findMsg" class="msg"></div>
+  </section>
+  <section id="mineBox" class="hide"></section>
+</div>
+
+<div id="tab-owner" class="hide">
+  <section>
+    <h3>빵별 하루 만드는 양</h3>
+    <small>하루 예약 한도는 만드는 양의 절반(내림)입니다.</small>
+    <table id="ownerTable"></table>
+    <button class="primary" id="saveOwner" style="margin-top:10px">저장</button>
+    <div id="ownerMsg" class="msg"></div>
+  </section>
+  <section>
+    <h3>날짜별 예약 현황</h3>
+    <div id="ownerList"></div>
+  </section>
+</div>
+
+<script>
+const BREADS = ["소금빵","식빵","크루아상","바게트"];
+const SLOTS = ["오전 10시~12시","오후 2시~5시"];
+const DOW = ["일","월","화","수","목","금","토"];
+const K_PROD="bakery_prod", K_RES="bakery_res";
+
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const getProd=()=>Object.assign({소금빵:40,식빵:20,크루아상:30,바게트:20},load(K_PROD,{}));
+const getRes=()=>load(K_RES,[]);
+const limitOf=b=>Math.floor((getProd()[b]||0)/2);
+
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+const parse=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d)};
+const label=s=>{const d=parse(s);return `${d.getMonth()+1}/${d.getDate()}(${DOW[d.getDay()]})`};
+// 마감: 찾으러 올 날 전날 20:00
+const deadline=s=>{const d=parse(s);d.setDate(d.getDate()-1);d.setHours(20,0,0,0);return d};
+const beforeDeadline=s=>new Date()<deadline(s);
+
+function candidateDates(){
+  const out=[],t=new Date();t.setHours(0,0,0,0);
+  for(let i=1;i<=7;i++){const d=new Date(t);d.setDate(t.getDate()+i);out.push(ymd(d))}
+  return out;
+}
+const dateOk=s=>parse(s).getDay()!==1 && beforeDeadline(s) && candidateDates().includes(s);
+
+function used(date,bread,excludeId){
+  return getRes().filter(r=>r.date===date&&r.id!==excludeId)
+    .reduce((a,r)=>a+(r.items[bread]||0),0);
+}
+const remain=(date,bread,excl)=>Math.max(0,limitOf(bread)-used(date,bread,excl));
+
+function genCode(){
+  const c="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";let s;
+  const ids=new Set(getRes().map(r=>r.id));
+  do{s=Array.from({length:6},()=>c[Math.floor(Math.random()*c.length)]).join("")}while(ids.has(s));
+  return s;
+}
+
+/* ---------- 예약 폼 (새 예약/변경 공용) ---------- */
+function renderForm(box, existing, onDone){
+  const st={date:existing?.date||null, slot:existing?.slot||null, items:{...(existing?.items||{})}};
+  const excl=existing?.id;
+  function draw(){
+    const dates=candidateDates();
+    box.innerHTML=`
+      <h3>${existing?"예약 변경":"새 예약"}</h3>
+      <b>찾으러 올 날짜</b>
+      <div class="chips">${dates.map(s=>{
+        const mon=parse(s).getDay()===1, ok=dateOk(s);
+        return `<button class="chip ${st.date===s?"on":""}" data-date="${s}" ${ok?"":"disabled"} title="${mon?"월요일 휴무":(!ok?"예약 마감":"")}">${label(s)}${mon?" 휴무":(!ok?" 마감":"")}</button>`}).join("")}</div>
+      <p><b>시간대</b></p>
+      <div class="chips">${SLOTS.map(s=>`<button class="chip ${st.slot===s?"on":""}" data-slot="${s}">${s}</button>`).join("")}</div>
+      <p><b>빵 고르기</b> ${st.date?"":"<small>(날짜를 먼저 고르세요)</small>"}</p>
+      <table>${BREADS.map(b=>{
+        const r=st.date?remain(st.date,b,excl):0;
+        if(st.date&&(st.items[b]||0)>r) st.items[b]=r;
+        return `<tr><td>${b}</td><td>${st.date?(r>0?`남은 예약 ${r}개`:"<span class='err'>예약 마감</span>"):"-"}</td>
+        <td><input type="number" min="0" max="${r}" value="${st.items[b]||0}" data-b="${b}" ${st.date&&r>0?"":"disabled"}></td></tr>`}).join("")}</table>
+      ${existing?"":`<label>이름 <input id="fName"></label><label>전화번호 <input id="fPhone" placeholder="010-0000-0000"></label>`}
+      <button class="primary" id="submit">${existing?"변경 저장":"예약하기"}</button>
+      <div class="msg" id="fMsg"></div>`;
+    box.querySelectorAll("[data-date]").forEach(e=>e.onclick=()=>{st.date=e.dataset.date;draw()});
+    box.querySelectorAll("[data-slot]").forEach(e=>e.onclick=()=>{st.slot=e.dataset.slot;draw()});
+    box.querySelectorAll("[data-b]").forEach(e=>e.oninput=()=>{
+      let v=Math.max(0,Math.min(+e.max,Math.floor(+e.value||0)));st.items[e.dataset.b]=v});
+    box.querySelector("#submit").onclick=submit;
+  }
+  function submit(){
+    const m=box.querySelector("#fMsg");const err=t=>{m.className="msg err";m.textContent=t};
+    if(existing&&!beforeDeadline(existing.date)) return err("변경 마감이 지났습니다. 가게로 연락해 주세요.");
+    if(!st.date||!dateOk(st.date)) return err("예약 가능한 날짜를 골라 주세요.");
+    if(!st.slot) return err("시간대를 골라 주세요.");
+    const items={};BREADS.forEach(b=>{if(st.items[b]>0)items[b]=st.items[b]});
+    if(!Object.keys(items).length) return err("빵을 1개 이상 골라 주세요.");
+    for(const b in items) if(items[b]>remain(st.date,b,excl)) {draw();return err(`${b} 남은 예약 수량을 넘었습니다.`)}
+    let res=getRes();
+    if(existing){
+      res=res.map(r=>r.id===existing.id?{...r,date:st.date,slot:st.slot,items}:r);
+      save(K_RES,res);onDone(res.find(r=>r.id===existing.id));
+    }else{
+      const name=box.querySelector("#fName").value.trim(), phone=box.querySelector("#fPhone").value.replace(/\D/g,"");
+      if(!name) return err("이름을 적어 주세요.");
+      if(phone.length<9) return err("전화번호를 정확히 적어 주세요.");
+      const r={id:genCode(),name,phone,date:st.date,slot:st.slot,items,created:Date.now()};
+      res.push(r);save(K_RES,res);onDone(r);
+    }
+  }
+  draw();
+}
+
+const itemsText=it=>Object.entries(it).map(([b,n])=>`${b} ${n}개`).join(", ");
+
+function showBook(){
+  const box=document.getElementById("formBox");
+  renderForm(box,null,r=>{
+    box.innerHTML=`<h3 class="ok">예약이 완료되었습니다</h3>
+      <p>예약번호: <b style="font-size:1.4rem">${r.id}</b><br><small>변경·취소할 때 예약번호와 전화번호 뒤 4자리가 필요합니다.</small></p>
+      <p>${label(r.date)} ${r.slot}<br>${itemsText(r.items)}</p>
+      <p><small>결제는 찾으러 오시는 날 가게에서 합니다. 변경·취소는 ${label(r.date)} 전날 저녁 8시까지 가능합니다.</small></p>
+      <button class="primary" id="again">새 예약</button>`;
+    box.querySelector("#again").onclick=showBook;
+  });
+}
+
+/* ---------- 내 예약 ---------- */
+let mineId=null;
+function showMine(){
+  const box=document.getElementById("mineBox");
+  const r=getRes().find(x=>x.id===mineId);
+  if(!r){box.classList.add("hide");return}
+  box.classList.remove("hide");
+  const can=beforeDeadline(r.date);
+  box.innerHTML=`<h3>예약 ${r.id}</h3>
+    <p>${r.name}님 · ${label(r.date)} ${r.slot}<br>${itemsText(r.items)}</p>
+    ${can?`<button class="primary" id="chg">변경</button> <button class="danger" id="cxl">취소</button>`
+         :`<p class="err">변경·취소 마감(전날 저녁 8시)이 지났습니다. 가게로 연락해 주세요.</p>`}
+    <div class="msg" id="mMsg"></div>`;
+  if(!can) return;
+  box.querySelector("#cxl").onclick=()=>{
+    if(!beforeDeadline(r.date)) return showMine();
+    if(!confirm("예약을 취소할까요?")) return;
+    save(K_RES,getRes().filter(x=>x.id!==r.id));mineId=null;
+    box.innerHTML=`<p class="ok msg">예약이 취소되었습니다.</p>`;
+  };
+  box.querySelector("#chg").onclick=()=>renderForm(box,r,()=>{showMine();
+    const m=document.getElementById("mMsg");m.className="msg ok";m.textContent="변경되었습니다."});
+}
+document.getElementById("findBtn").onclick=()=>{
+  const code=document.getElementById("findCode").value.trim().toUpperCase();
+  const p4=document.getElementById("findPhone").value.trim();
+  const r=getRes().find(x=>x.id===code&&x.phone.slice(-4)===p4);
+  const m=document.getElementById("findMsg");
+  if(!r){m.className="msg err";m.textContent="예약을 찾을 수 없습니다.";mineId=null;showMine();return}
+  m.textContent="";mineId=r.id;showMine();
+};
+
+/* ---------- 주인 설정 ---------- */
+function showOwner(){
+  const p=getProd();
+  document.getElementById("ownerTable").innerHTML=`<tr><th>빵</th><th>하루 만드는 양</th><th>예약 한도</th></tr>`+
+    BREADS.map(b=>`<tr><td>${b}</td><td><input type="number" min="0" value="${p[b]}" data-p="${b}"></td><td>${Math.floor(p[b]/2)}</td></tr>`).join("");
+  const res=getRes();
+  const dates=[...new Set(res.map(r=>r.date))].sort();
+  document.getElementById("ownerList").innerHTML=dates.length?dates.map(d=>{
+    const rs=res.filter(r=>r.date===d);
+    return `<p><b>${label(d)}</b> — ${BREADS.map(b=>`${b} ${used(d,b)}/${limitOf(b)}`).join(" · ")}</p>
+      <table>${rs.map(r=>`<tr><td>${r.id}</td><td>${r.name}</td><td>${r.phone}</td><td>${r.slot}</td><td>${itemsText(r.items)}</td></tr>`).join("")}</table>`
+  }).join(""):"<small>예약이 없습니다.</small>";
+}
+document.getElementById("saveOwner").onclick=()=>{
+  const p={};document.querySelectorAll("[data-p]").forEach(e=>p[e.dataset.p]=Math.max(0,Math.floor(+e.value||0)));
+  save(K_PROD,p);showOwner();
+  const m=document.getElementById("ownerMsg");m.className="msg ok";m.textContent="저장했습니다.";
+};
+
+/* ---------- 탭 ---------- */
+document.querySelectorAll("nav button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("nav button").forEach(x=>x.classList.toggle("on",x===b));
+  ["book","mine","owner"].forEach(t=>document.getElementById("tab-"+t).classList.toggle("hide",t!==b.dataset.tab));
+  if(b.dataset.tab==="book")showBook();
+  if(b.dataset.tab==="mine")showMine();
+  if(b.dataset.tab==="owner")showOwner();
+});
+showBook();
+</script>
+</body>
+</html>

@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>예약 주문</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;max-width:640px;margin:0 auto;padding:20px;color:#333;background:#fffaf3}
+  h1{color:#8a4b1c}h2{color:#8a4b1c;border-bottom:1px solid #e8d8c4;padding-bottom:4px;margin-top:28px}
+  .note{font-size:.9em;color:#777}
+  .bread{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px dashed #e8d8c4}
+  .bread .left small{color:#888;display:block}
+  input[type=number]{width:60px;padding:4px}
+  select,input[type=text],input[type=tel]{padding:6px;width:100%;box-sizing:border-box;margin:4px 0 10px}
+  label{font-weight:600}
+  .slots label{font-weight:normal;margin-right:16px}
+  button{background:#8a4b1c;color:#fff;border:0;padding:10px 20px;border-radius:6px;font-size:1em;cursor:pointer}
+  button:disabled{background:#bbb;cursor:default}
+  .msg{margin-top:12px;padding:10px;border-radius:6px;display:none}
+  .msg.err{display:block;background:#fde8e8;color:#a00}
+  .msg.ok{display:block;background:#e6f5e6;color:#060}
+  .total{text-align:right;font-weight:600;margin-top:10px}
+  table{width:100%;border-collapse:collapse;font-size:.9em}
+  th,td{border:1px solid #e8d8c4;padding:6px;text-align:left}
+  details{margin-top:30px}
+</style>
+</head>
+<body>
+<h1>빵 예약 주문</h1>
+<p class="note">먹고 싶은 빵을 미리 골라 두고, 정한 날짜와 시간대에 가게에서 가져가세요.<br>
+예약은 픽업 전날 저녁 8시까지만 받습니다. 당일 예약은 받지 않으며, 월요일 픽업은 없습니다.<br>
+결제는 픽업할 때 가게에서 합니다.</p>
+
+<h2>1. 픽업 날짜와 시간대</h2>
+<label for="date">픽업 날짜</label>
+<select id="date"></select>
+<div class="slots">
+  <label><input type="radio" name="slot" value="오전 10시~12시" checked> 오전 10시~12시</label>
+  <label><input type="radio" name="slot" value="오후 2시~5시"> 오후 2시~5시</label>
+</div>
+
+<h2>2. 빵 고르기</h2>
+<div id="breads"></div>
+<div class="total" id="total">합계 0원</div>
+
+<h2>3. 주문자 정보</h2>
+<label for="name">이름</label><input type="text" id="name">
+<label for="phone">연락처</label><input type="tel" id="phone" placeholder="010-0000-0000">
+
+<button id="submit">예약하기</button>
+<div class="msg" id="msg"></div>
+
+<details>
+  <summary>가게용: 날짜별 주문 목록</summary>
+  <p><select id="ownerDate"></select></p>
+  <div id="ownerList"></div>
+</details>
+
+<script>
+const BREADS = [
+  {id:'salt', name:'소금빵', price:2500, daily:60},
+  {id:'bread', name:'식빵', price:4500, daily:20},
+  {id:'croissant', name:'크루아상', price:3500, daily:30},
+  {id:'baguette', name:'바게트', price:4000, daily:15},
+];
+const cap = b => Math.floor(b.daily / 2);
+const DAYS_AHEAD = 14;
+const KEY = 'bakeryPreorders';
+const WD = ['일','월','화','수','목','금','토'];
+
+const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const save = o => localStorage.setItem(KEY, JSON.stringify(o));
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const label = d => `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`;
+const won = n => n.toLocaleString('ko-KR') + '원';
+
+function parseYmd(s){ const [y,m,d]=s.split('-').map(Number); return new Date(y,m-1,d); }
+function deadline(pickup){ const d=new Date(pickup); d.setDate(d.getDate()-1); d.setHours(20,0,0,0); return d; }
+function isBookable(pickup, now=new Date()){
+  if (pickup.getDay() === 1) return false;          // 월요일 픽업 없음
+  return now < deadline(pickup);                     // 전날 저녁 8시까지
+}
+function availableDates(){
+  const out=[], now=new Date(), base=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+  for(let i=1;i<=DAYS_AHEAD;i++){
+    const d=new Date(base); d.setDate(base.getDate()+i);
+    if(isBookable(d,now)) out.push(d);
+  }
+  return out;
+}
+function bookedOn(date){
+  const sum={}; BREADS.forEach(b=>sum[b.id]=0);
+  load().filter(o=>o.date===date).forEach(o=>{ for(const k in o.items) sum[k]+=o.items[k]; });
+  return sum;
+}
+
+const dateSel=document.getElementById('date');
+function renderDates(){
+  const prev=dateSel.value;
+  dateSel.innerHTML='';
+  availableDates().forEach(d=>{
+    const o=document.createElement('option'); o.value=ymd(d); o.textContent=label(d); dateSel.appendChild(o);
+  });
+  if([...dateSel.options].some(o=>o.value===prev)) dateSel.value=prev;
+}
+function renderBreads(){
+  const wrap=document.getElementById('breads'); wrap.innerHTML='';
+  const booked=dateSel.value?bookedOn(dateSel.value):{};
+  BREADS.forEach(b=>{
+    const left=Math.max(0,cap(b)-(booked[b.id]||0));
+    const row=document.createElement('div'); row.className='bread';
+    row.innerHTML=`<div class="left">${b.name} · ${won(b.price)}<small>${dateSel.value?`남은 예약 가능 ${left}개`:''}</small></div>
+      <input type="number" min="0" max="${left}" value="0" data-id="${b.id}" ${left===0?'disabled':''}>`;
+    wrap.appendChild(row);
+  });
+  wrap.querySelectorAll('input').forEach(i=>i.addEventListener('input',updateTotal));
+  updateTotal();
+}
+function getItems(){
+  const items={};
+  document.querySelectorAll('#breads input').forEach(i=>{
+    const n=parseInt(i.value,10); if(n>0) items[i.dataset.id]=n;
+  });
+  return items;
+}
+function updateTotal(){
+  const items=getItems();
+  const t=BREADS.reduce((s,b)=>s+(items[b.id]||0)*b.price,0);
+  document.getElementById('total').textContent='합계 '+won(t);
+}
+function showMsg(text,ok){ const m=document.getElementById('msg'); m.textContent=text; m.className='msg '+(ok?'ok':'err'); }
+
+document.getElementById('submit').addEventListener('click',()=>{
+  const date=dateSel.value;
+  if(!date) return showMsg('지금 예약할 수 있는 픽업 날짜가 없습니다.');
+  if(!isBookable(parseYmd(date))){ renderDates(); renderBreads(); return showMsg('이 날짜는 예약 마감(전날 저녁 8시)이 지났습니다. 다른 날짜를 골라 주세요.'); }
+  const items=getItems();
+  if(Object.keys(items).length===0) return showMsg('빵을 한 개 이상 골라 주세요.');
+  const name=document.getElementById('name').value.trim();
+  const phone=document.getElementById('phone').value.trim();
+  if(!name||!phone) return showMsg('이름과 연락처를 적어 주세요.');
+  const booked=bookedOn(date);
+  for(const b of BREADS){
+    const want=items[b.id]||0, left=cap(b)-booked[b.id];
+    if(want>left){ renderBreads(); return showMsg(`${b.name}은(는) 이 날짜에 ${Math.max(0,left)}개까지만 예약할 수 있습니다.`); }
+  }
+  const slot=document.querySelector('input[name=slot]:checked').value;
+  const orders=load();
+  orders.push({date,slot,items,name,phone,at:new Date().toISOString()});
+  save(orders);
+  const desc=BREADS.filter(b=>items[b.id]).map(b=>`${b.name} ${items[b.id]}개`).join(', ');
+  showMsg(`예약되었습니다. ${label(parseYmd(date))} ${slot}에 가게에서 받아 가세요. (${desc})`,true);
+  renderBreads(); renderOwner();
+});
+dateSel.addEventListener('change',()=>{ renderBreads(); document.getElementById('msg').className='msg'; });
+
+// 가게용 목록
+const ownerSel=document.getElementById('ownerDate');
+function renderOwnerDates(){
+  const base=new Date(); base.setHours(0,0,0,0);
+  ownerSel.innerHTML='';
+  for(let i=0;i<=DAYS_AHEAD;i++){
+    const d=new Date(base); d.setDate(base.getDate()+i);
+    if(d.getDay()===1) continue;
+    const o=document.createElement('option'); o.value=ymd(d); o.textContent=label(d)+(i===0?' · 오늘':''); ownerSel.appendChild(o);
+  }
+}
+function renderOwner(){
+  const date=ownerSel.value, box=document.getElementById('ownerList');
+  const list=load().filter(o=>o.date===date);
+  if(!list.length){ box.innerHTML='<p class="note">주문이 없습니다.</p>'; return; }
+  const sum=bookedOn(date);
+  let h='<table><tr><th>시간대</th><th>이름</th><th>연락처</th><th>빵</th></tr>';
+  ['오전 10시~12시','오후 2시~5시'].forEach(s=>list.filter(o=>o.slot===s).forEach(o=>{
+    h+=`<tr><td>${s}</td><td>${esc(o.name)}</td><td>${esc(o.phone)}</td><td>${BREADS.filter(b=>o.items[b.id]).map(b=>`${b.name} ${o.items[b.id]}`).join(', ')}</td></tr>`;
+  }));
+  h+='</table><p>합계: '+BREADS.map(b=>`${b.name} ${sum[b.id]}/${cap(b)}`).join(' · ')+'</p>';
+  box.innerHTML=h;
+}
+function esc(s){ return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+ownerSel.addEventListener('change',renderOwner);
+
+renderDates(); renderBreads(); renderOwnerDates(); renderOwner();
+setInterval(()=>{ renderDates(); },60000);
+</script>
+</body>
+</html>

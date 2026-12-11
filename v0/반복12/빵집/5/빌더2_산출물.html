@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body{font-family:system-ui,sans-serif;margin:0;background:#faf6f0;color:#333}
+  header{background:#8b5a2b;color:#fff;padding:12px 16px;display:flex;gap:8px;align-items:center}
+  header h1{font-size:18px;margin:0 auto 0 0}
+  header button{background:#fff;color:#8b5a2b;border:0;padding:6px 12px;border-radius:4px;cursor:pointer}
+  header button.on{background:#f3d9b1}
+  main{max-width:720px;margin:16px auto;padding:0 16px}
+  section{background:#fff;border-radius:8px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px #0001}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:6px;border-bottom:1px solid #eee;text-align:left}
+  input[type=number]{width:70px}
+  label{display:block;margin:8px 0}
+  .muted{color:#888;font-size:13px}
+  .err{color:#c0392b}.ok{color:#27ae60}
+  .btn{background:#8b5a2b;color:#fff;border:0;padding:8px 16px;border-radius:4px;cursor:pointer}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header>
+  <h1>🥐 빵집 예약 주문</h1>
+  <button id="tabC" class="on">손님</button>
+  <button id="tabO">주인</button>
+</header>
+<main>
+  <div id="customer">
+    <section>
+      <h2>예약 주문하기</h2>
+      <p class="muted">가져가는 날 전날 저녁 8시까지 주문할 수 있어요. 당일 예약은 받지 않으며, 월요일은 쉽니다. 결제는 가게에서 해 주세요.</p>
+      <label>가져가는 날 <select id="cDate"></select></label>
+      <table><thead><tr><th>빵</th><th>가격</th><th>남은 수량</th><th>개수</th></tr></thead><tbody id="cMenu"></tbody></table>
+      <p>합계: <b id="cTotal">0</b>원</p>
+      <label>이름 <input id="cName"></label>
+      <label>연락처 <input id="cPhone" placeholder="010-0000-0000"></label>
+      <button class="btn" id="cSubmit">예약하기</button>
+      <p id="cMsg"></p>
+    </section>
+  </div>
+  <div id="owner" class="hidden">
+    <section>
+      <h2>가져갈 주문 목록</h2>
+      <label>날짜 <input type="date" id="oDate"></label>
+      <div id="oSummary"></div>
+      <div id="oList"></div>
+    </section>
+    <section>
+      <h2>하루 생산량 (예약 한도 = 절반)</h2>
+      <table><thead><tr><th>빵</th><th>하루 생산량</th><th>예약 한도</th></tr></thead><tbody id="oProd"></tbody></table>
+      <button class="btn" id="oSaveProd">저장</button> <span id="oProdMsg"></span>
+    </section>
+  </div>
+</main>
+<script>
+const MENU=[{id:'salt',name:'소금빵',price:3200},{id:'bread',name:'식빵',price:5500},{id:'croissant',name:'크루아상',price:4000},{id:'baguette',name:'바게트',price:4500}];
+const DEFAULT_PROD={salt:40,bread:20,croissant:30,baguette:20};
+const DAYS='일월화수목금토';
+const $=id=>document.getElementById(id);
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+const getProd=()=>({...DEFAULT_PROD,...load('bakery_prod',{})});
+const getOrders=()=>load('bakery_orders',[]);
+const limitOf=id=>Math.floor(getProd()[id]/2);
+const won=n=>n.toLocaleString('ko-KR');
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const label=s=>{const d=parse(s);return `${d.getMonth()+1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`};
+function deadline(s){const d=parse(s);d.setDate(d.getDate()-1);d.setHours(20,0,0,0);return d}
+function isOpenDay(s){return parse(s).getDay()!==1}
+function canOrder(s,now=new Date()){
+  const today=new Date(now);today.setHours(0,0,0,0);
+  return isOpenDay(s)&&parse(s)>today&&now<deadline(s);
+}
+function reserved(date,id){return getOrders().filter(o=>o.date===date&&!o.cancelled).reduce((a,o)=>a+(o.items[id]||0),0)}
+function remaining(date,id){return Math.max(0,limitOf(id)-reserved(date,id))}
+
+// 손님
+function fillDates(){
+  const sel=$('cDate'),prev=sel.value;sel.innerHTML='';
+  const now=new Date();
+  for(let i=1;i<=14;i++){
+    const d=new Date(now);d.setDate(d.getDate()+i);const s=ymd(d);
+    if(canOrder(s,now)){const o=document.createElement('option');o.value=s;o.textContent=label(s);sel.appendChild(o)}
+  }
+  if([...sel.options].some(o=>o.value===prev))sel.value=prev;
+}
+function renderMenu(){
+  const date=$('cDate').value;
+  $('cMenu').innerHTML=MENU.map(m=>{
+    const r=date?remaining(date,m.id):0;
+    return `<tr><td>${m.name}</td><td>${won(m.price)}원</td><td>${r>0?r+'개':'<span class="err">마감</span>'}</td>
+    <td><input type="number" min="0" max="${r}" value="0" data-id="${m.id}" ${r>0?'':'disabled'}></td></tr>`}).join('');
+  calcTotal();
+}
+function calcTotal(){
+  let t=0;document.querySelectorAll('#cMenu input').forEach(i=>{t+=(parseInt(i.value)||0)*MENU.find(m=>m.id===i.dataset.id).price});
+  $('cTotal').textContent=won(t);
+}
+$('cMenu').addEventListener('input',calcTotal);
+$('cDate').addEventListener('change',renderMenu);
+$('cSubmit').onclick=()=>{
+  const msg=$('cMsg');msg.className='err';
+  const date=$('cDate').value,name=$('cName').value.trim(),phone=$('cPhone').value.trim();
+  if(!date){msg.textContent='고를 수 있는 날이 없습니다.';return}
+  if(!canOrder(date)){msg.textContent='이 날짜는 예약 마감되었습니다.';fillDates();renderMenu();return}
+  if(!name||!phone){msg.textContent='이름과 연락처를 적어 주세요.';return}
+  const items={};let count=0;
+  for(const i of document.querySelectorAll('#cMenu input')){
+    const n=parseInt(i.value)||0;
+    if(n<0||!Number.isInteger(Number(i.value||0))){msg.textContent='개수를 바르게 적어 주세요.';return}
+    if(n>0){
+      const m=MENU.find(x=>x.id===i.dataset.id),r=remaining(date,m.id);
+      if(n>r){msg.textContent=`${m.name}은(는) ${r}개까지만 예약할 수 있습니다.`;renderMenu();return}
+      items[m.id]=n;count+=n;
+    }
+  }
+  if(!count){msg.textContent='빵을 하나 이상 골라 주세요.';return}
+  const orders=getOrders();
+  orders.push({id:Date.now().toString(36),date,name,phone,items,createdAt:new Date().toISOString(),cancelled:false});
+  save('bakery_orders',orders);
+  msg.className='ok';msg.textContent=`${label(date)} 예약이 접수되었습니다. 결제는 가게에서 해 주세요.`;
+  $('cName').value='';$('cPhone').value='';renderMenu();
+};
+
+// 주인
+function renderOwner(){
+  const date=$('oDate').value;if(!date)return;
+  const list=getOrders().filter(o=>o.date===date);
+  const active=list.filter(o=>!o.cancelled);
+  $('oSummary').innerHTML=`<h3>${label(date)} 합계 (${active.length}건)</h3><table><tr><th>빵</th><th>예약</th><th>한도</th></tr>`+
+    MENU.map(m=>`<tr><td>${m.name}</td><td>${reserved(date,m.id)}</td><td>${limitOf(m.id)}</td></tr>`).join('')+'</table>';
+  $('oList').innerHTML=list.length?'<h3>주문</h3><table><tr><th>이름</th><th>연락처</th><th>내용</th><th>금액</th><th></th></tr>'+
+    list.map(o=>{
+      const desc=MENU.filter(m=>o.items[m.id]).map(m=>`${m.name} ${o.items[m.id]}`).join(', ');
+      const sum=MENU.reduce((a,m)=>a+(o.items[m.id]||0)*m.price,0);
+      return `<tr style="${o.cancelled?'text-decoration:line-through;color:#aaa':''}"><td>${esc(o.name)}</td><td>${esc(o.phone)}</td><td>${desc}</td><td>${won(sum)}원</td>
+      <td>${o.cancelled?'취소됨':`<button data-cancel="${o.id}">취소</button>`}</td></tr>`}).join('')+'</table>'
+    :'<p class="muted">이 날 가져갈 주문이 없습니다.</p>';
+}
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+$('oList').addEventListener('click',e=>{
+  const id=e.target.dataset.cancel;if(!id||!confirm('이 주문을 취소할까요?'))return;
+  const orders=getOrders();const o=orders.find(x=>x.id===id);if(o)o.cancelled=true;
+  save('bakery_orders',orders);renderOwner();
+});
+$('oDate').addEventListener('change',renderOwner);
+function renderProd(){
+  const p=getProd();
+  $('oProd').innerHTML=MENU.map(m=>`<tr><td>${m.name}</td><td><input type="number" min="0" value="${p[m.id]}" data-id="${m.id}"></td><td>${Math.floor(p[m.id]/2)}</td></tr>`).join('');
+}
+$('oSaveProd').onclick=()=>{
+  const p={};document.querySelectorAll('#oProd input').forEach(i=>p[i.dataset.id]=Math.max(0,parseInt(i.value)||0));
+  save('bakery_prod',p);renderProd();renderOwner();$('oProdMsg').textContent='저장했습니다.';
+};
+
+// 탭
+function show(o){
+  $('customer').classList.toggle('hidden',o);$('owner').classList.toggle('hidden',!o);
+  $('tabC').classList.toggle('on',!o);$('tabO').classList.toggle('on',o);
+  if(o){renderProd();renderOwner()}else{fillDates();renderMenu()}
+}
+$('tabC').onclick=()=>show(false);$('tabO').onclick=()=>show(true);
+$('oDate').value=ymd(new Date());
+fillDates();renderMenu();
+setInterval(()=>{if(!$('customer').classList.contains('hidden')){const b=$('cDate').value;fillDates();if($('cDate').value!==b)renderMenu()}},60000);
+</script>
+</body>
+</html>

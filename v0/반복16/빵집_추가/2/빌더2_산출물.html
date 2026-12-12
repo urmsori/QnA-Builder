@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>예약 주문</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 560px; margin: 0 auto; padding: 20px; background: #fdf8f1; color: #3a2a1a; }
+  h1 { font-size: 1.5rem; margin-bottom: 4px; }
+  .sub { color: #7a6450; margin-top: 0; }
+  .card { background: #fff; border: 1px solid #e8dccb; border-radius: 10px; padding: 16px; margin: 16px 0; }
+  label { display: block; margin: 10px 0 4px; font-weight: 600; }
+  input, select { width: 100%; padding: 8px; font-size: 1rem; box-sizing: border-box; border: 1px solid #ccb; border-radius: 6px; }
+  .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px dashed #e8dccb; }
+  .item:last-child { border-bottom: none; }
+  .item.full { opacity: .5; }
+  .qty { width: 80px; }
+  .remain { font-size: .9rem; color: #7a6450; }
+  .soldout { color: #b33; font-weight: 700; }
+  button { margin-top: 14px; width: 100%; padding: 12px; font-size: 1rem; background: #b8763a; color: #fff; border: none; border-radius: 8px; cursor: pointer; }
+  button:disabled { background: #ccc; cursor: default; }
+  .msg { margin-top: 10px; font-weight: 600; }
+  .msg.ok { color: #2a7a2a; } .msg.err { color: #b33; }
+  table { width: 100%; border-collapse: collapse; font-size: .9rem; }
+  th, td { border-bottom: 1px solid #eee; padding: 6px 4px; text-align: left; }
+  details summary { cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>🥐 예약 주문</h1>
+<p class="sub">인기 빵을 미리 주문하고 헛걸음 없이 찾아가세요.</p>
+
+<div class="card">
+  <label for="date">찾아갈 날짜</label>
+  <select id="date"></select>
+
+  <div id="items" style="margin-top:12px"></div>
+
+  <label for="name">이름</label>
+  <input id="name" autocomplete="name">
+  <label for="phone">전화번호</label>
+  <input id="phone" type="tel" placeholder="010-0000-0000" autocomplete="tel">
+
+  <button id="submit">예약 보내기</button>
+  <div id="msg" class="msg"></div>
+</div>
+
+<div class="card">
+  <details>
+    <summary>가게용: 예약 목록</summary>
+    <div id="list" style="margin-top:10px"></div>
+  </details>
+</div>
+
+<script>
+// 메뉴판: 인기 빵과 하루 생산 수 (생산 수는 짐작한 값)
+const MENU = [
+  { id: 'salt', name: '소금빵', dailyProduction: 41 }
+];
+const DAYS_AHEAD = 7;
+const KEY = 'bakery-reservations';
+
+// 예약 한도 = 하루 생산 수의 절반, 소수점 아래 버림
+const limitOf = item => Math.floor(item.dailyProduction / 2);
+
+const load = () => JSON.parse(localStorage.getItem(KEY) || '[]');
+const save = list => localStorage.setItem(KEY, JSON.stringify(list));
+
+function reservedCount(date, itemId) {
+  return load()
+    .filter(r => r.date === date)
+    .reduce((sum, r) => sum + (r.items[itemId] || 0), 0);
+}
+const remainingOf = (date, item) => Math.max(0, limitOf(item) - reservedCount(date, item.id));
+
+function fmt(d) {
+  const y = d.getFullYear(), m = String(d.getMonth() + 1).padStart(2, '0'), day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+const dateSel = document.getElementById('date');
+const W = ['일','월','화','수','목','금','토'];
+for (let i = 0; i <= DAYS_AHEAD; i++) {
+  const d = new Date(); d.setDate(d.getDate() + i);
+  const opt = document.createElement('option');
+  opt.value = fmt(d);
+  opt.textContent = `${d.getMonth() + 1}월 ${d.getDate()}일 (${W[d.getDay()]})${i === 0 ? ' 오늘' : ''}`;
+  dateSel.appendChild(opt);
+}
+
+function renderItems() {
+  const date = dateSel.value;
+  const box = document.getElementById('items');
+  box.innerHTML = '';
+  MENU.forEach(item => {
+    const rem = remainingOf(date, item);
+    const row = document.createElement('div');
+    row.className = 'item' + (rem === 0 ? ' full' : '');
+    row.innerHTML = `
+      <div>
+        <div><strong>${item.name}</strong></div>
+        <div class="remain">${rem === 0
+          ? '<span class="soldout">예약 마감</span>'
+          : `남은 예약 ${rem}개 / 한도 ${limitOf(item)}개`}</div>
+      </div>
+      <input class="qty" type="number" min="0" max="${rem}" value="0" data-id="${item.id}" ${rem === 0 ? 'disabled' : ''}>`;
+    box.appendChild(row);
+  });
+}
+
+function renderList() {
+  const list = load().sort((a, b) => a.date.localeCompare(b.date));
+  const el = document.getElementById('list');
+  if (!list.length) { el.textContent = '아직 예약이 없습니다.'; return; }
+  const name = id => (MENU.find(m => m.id === id) || {}).name || id;
+  el.innerHTML = `<table><tr><th>날짜</th><th>이름</th><th>전화</th><th>품목</th></tr>${
+    list.map(r => `<tr><td>${r.date}</td><td>${esc(r.name)}</td><td>${esc(r.phone)}</td><td>${
+      Object.entries(r.items).map(([id, q]) => `${name(id)} ${q}개`).join(', ')}</td></tr>`).join('')
+  }</table>`;
+}
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function showMsg(text, ok) {
+  const m = document.getElementById('msg');
+  m.textContent = text; m.className = 'msg ' + (ok ? 'ok' : 'err');
+}
+
+document.getElementById('submit').addEventListener('click', () => {
+  const date = dateSel.value;
+  const name = document.getElementById('name').value.trim();
+  const phone = document.getElementById('phone').value.trim();
+  const items = {};
+  document.querySelectorAll('.qty').forEach(inp => {
+    const q = parseInt(inp.value, 10) || 0;
+    if (q > 0) items[inp.dataset.id] = q;
+  });
+
+  if (!Object.keys(items).length) return showMsg('주문할 빵의 수량을 넣어 주세요.', false);
+  if (!name) return showMsg('이름을 넣어 주세요.', false);
+  if (!/^[0-9\-\s]{9,}$/.test(phone)) return showMsg('전화번호를 확인해 주세요.', false);
+
+  // 보내기 직전에 한도를 다시 확인 (한도가 차면 더 받지 않음)
+  for (const [id, q] of Object.entries(items)) {
+    const item = MENU.find(m => m.id === id);
+    const rem = remainingOf(date, item);
+    if (q > rem) {
+      renderItems();
+      return showMsg(rem === 0
+        ? `${item.name}은(는) 이 날 예약이 마감되었습니다.`
+        : `${item.name}은(는) ${rem}개까지만 예약할 수 있습니다.`, false);
+    }
+  }
+
+  const list = load();
+  list.push({ date, name, phone, items, createdAt: new Date().toISOString() });
+  save(list);
+  showMsg(`${dateSel.options[dateSel.selectedIndex].textContent} 예약이 접수되었습니다.`, true);
+  renderItems(); renderList();
+});
+
+dateSel.addEventListener('change', () => { showMsg('', true); renderItems(); });
+renderItems(); renderList();
+</script>
+</body>
+</html>

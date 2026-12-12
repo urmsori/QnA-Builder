@@ -1,0 +1,213 @@
+**1. 예약 주문 기획**
+
+- **목적**
+  - 인기 빵이 오전에 다 팔려 헛걸음하는 손님을 줄인다.
+  - 반죽하다 손을 멈추고 예약 전화를 받는 일을 없앤다.
+- **흐름**
+  1. 찾으러 올 날을 고른다. 여는 날 가운데 아직 마감되지 않은 날만 고를 수 있다.
+  2. 찾으러 올 시간을 고른다. 오전 10~12시 또는 오후 2~5시 안에서 고른다.
+  3. 빵 종류별로 수량을 담는다. 여러 종류를 함께 담을 수 있다.
+  4. 이름과 연락처를 적는다.
+  5. 예약을 넣으면 예약번호가 나온다.
+  6. 정한 날 가게에 와서 계산하고 빵을 찾아간다.
+- **규칙**
+  - 월요일은 고를 수 없다.
+  - 당일 예약은 받지 않는다. 예약은 찾으러 오는 날 전날 20:00에 마감한다.
+  - 날짜별 예약 한도: 소금빵 30, 식빵 10, 크루아상 15, 바게트 7. 하루 제작량의 절반이다.
+  - 화면에는 그날 남은 예약 수량을 보여 준다. 남은 수량보다 많이는 담을 수 없다.
+  - 페이지에서는 돈을 받지 않는다. 계산은 가게에서 한다. 수수료와 환불의 번거로움을 피하려는 것이다.
+- **넣을 때 다시 확인하는 것**
+  - 마감이 지나지 않았는지
+  - 남은 수량이 충분한지
+  - 빵을 한 개 이상 담았는지
+  - 이름과 연락처를 적었는지
+
+**2. 웹 페이지 (`reservation.html`)**
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#faf6f0;color:#3b2f25;margin:0;padding:24px}
+  main{max-width:520px;margin:0 auto;background:#fff;border-radius:14px;padding:24px;box-shadow:0 2px 12px rgba(0,0,0,.06)}
+  h1{margin:0 0 6px;font-size:1.5rem}
+  .note{color:#7a6a5c;font-size:.9rem;margin:0 0 20px;line-height:1.5}
+  label{display:block;font-weight:600;margin:18px 0 6px}
+  select,input[type=text],input[type=tel]{width:100%;box-sizing:border-box;padding:10px;border:1px solid #d8cbbd;border-radius:8px;font-size:1rem}
+  .bread{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #f0e8de}
+  .bread small{color:#8a7a6c;display:block;font-weight:400}
+  .qty{display:flex;align-items:center;gap:6px}
+  .qty button{width:34px;height:34px;border-radius:50%;border:1px solid #d8cbbd;background:#fff;font-size:1.1rem;cursor:pointer}
+  .qty button:disabled{opacity:.35;cursor:default}
+  .qty span{min-width:26px;text-align:center;font-weight:600}
+  .soldout{color:#b0452f}
+  button.submit{margin-top:24px;width:100%;padding:14px;border:0;border-radius:10px;background:#a0612b;color:#fff;font-size:1.05rem;cursor:pointer}
+  button.submit:disabled{background:#cdb9a6;cursor:default}
+  .msg{margin-top:16px;padding:12px;border-radius:8px;line-height:1.6}
+  .err{background:#fbe9e5;color:#9b2f1c}
+  .ok{background:#eaf5e8;color:#2d5c24}
+</style>
+</head>
+<body>
+<main>
+  <h1>빵 예약 주문</h1>
+  <p class="note">
+    미리 골라 두고 정한 날 가게에서 찾아가세요.<br>
+    · 월요일은 쉽니다 · 당일 예약은 안 되며, 찾으러 오는 날 <b>전날 저녁 8시</b>에 마감합니다<br>
+    · 빵값은 찾으러 오실 때 가게에서 계산합니다 (페이지에서는 결제하지 않습니다)
+  </p>
+
+  <form id="form" novalidate>
+    <label for="date">찾으러 오는 날</label>
+    <select id="date"></select>
+
+    <label for="time">찾으러 오는 시간</label>
+    <select id="time"></select>
+
+    <label>빵 고르기</label>
+    <div id="breads"></div>
+
+    <label for="name">이름</label>
+    <input id="name" type="text" autocomplete="name">
+
+    <label for="phone">연락처</label>
+    <input id="phone" type="tel" placeholder="010-0000-0000" autocomplete="tel">
+
+    <button class="submit" type="submit" id="submit">예약하기</button>
+  </form>
+  <div id="msg"></div>
+</main>
+
+<script>
+const BREADS = [
+  { id: 'salt',      name: '소금빵',   daily: 60, limit: 30 },
+  { id: 'bread',     name: '식빵',     daily: 20, limit: 10 },
+  { id: 'croissant', name: '크루아상', daily: 30, limit: 15 },
+  { id: 'baguette',  name: '바게트',   daily: 15, limit: 7  },
+];
+const CLOSED_DAYS = [1];           // 0=일, 1=월 ...
+const DAYS_AHEAD = 14;
+const DEADLINE_HOUR = 20;          // 전날 20:00 마감
+const TIMES = [
+  '10:00','10:30','11:00','11:30','12:00',
+  '14:00','14:30','15:00','15:30','16:00','16:30','17:00'
+];
+const STORE_KEY = 'bakery-reservations';
+const KST = 9 * 3600e3;
+const WEEK = ['일','월','화','수','목','금','토'];
+
+// KST 기준 시각을 UTC 필드에 담아 다룬다
+const kstNowMs = () => Date.now() + KST;
+const pad = n => String(n).padStart(2, '0');
+const keyOf = d => `${d.getUTCFullYear()}-${pad(d.getUTCMonth()+1)}-${pad(d.getUTCDate())}`;
+function deadlineMs(key){
+  const [y,m,d] = key.split('-').map(Number);
+  return Date.UTC(y, m-1, d-1, DEADLINE_HOUR, 0, 0);
+}
+const isOpenForBooking = key => kstNowMs() < deadlineMs(key);
+
+function load(){ try { return JSON.parse(localStorage.getItem(STORE_KEY)) || []; } catch { return []; } }
+function save(list){ localStorage.setItem(STORE_KEY, JSON.stringify(list)); }
+function remaining(date, breadId){
+  const used = load().filter(r => r.date === date)
+    .reduce((s, r) => s + (r.items[breadId] || 0), 0);
+  const b = BREADS.find(b => b.id === breadId);
+  return Math.max(0, b.limit - used);
+}
+
+const $ = id => document.getElementById(id);
+const qty = Object.fromEntries(BREADS.map(b => [b.id, 0]));
+
+function buildDates(){
+  const now = new Date(kstNowMs());
+  const base = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const sel = $('date'); sel.innerHTML = '';
+  for (let i = 1; i <= DAYS_AHEAD; i++){
+    const d = new Date(base + i * 86400e3);
+    if (CLOSED_DAYS.includes(d.getUTCDay())) continue;
+    const key = keyOf(d);
+    if (!isOpenForBooking(key)) continue;
+    const o = document.createElement('option');
+    o.value = key;
+    o.textContent = `${d.getUTCMonth()+1}월 ${d.getUTCDate()}일 (${WEEK[d.getUTCDay()]})`;
+    sel.appendChild(o);
+  }
+}
+function buildTimes(){
+  $('time').innerHTML = TIMES.map(t => {
+    const h = +t.slice(0,2);
+    const label = (h < 12 ? '오전 ' : '오후 ') + (h > 12 ? h-12 : h) + ':' + t.slice(3);
+    return `<option value="${t}">${label}</option>`;
+  }).join('');
+}
+function renderBreads(){
+  const date = $('date').value;
+  $('breads').innerHTML = '';
+  BREADS.forEach(b => {
+    const left = date ? remaining(date, b.id) : 0;
+    if (qty[b.id] > left) qty[b.id] = left;
+    const row = document.createElement('div');
+    row.className = 'bread';
+    row.innerHTML = `
+      <div>${b.name}
+        <small class="${left === 0 ? 'soldout' : ''}">${left === 0 ? '예약 마감' : `예약 가능 ${left}개 남음`}</small>
+      </div>
+      <div class="qty">
+        <button type="button" aria-label="${b.name} 빼기" ${qty[b.id] <= 0 ? 'disabled' : ''}>−</button>
+        <span>${qty[b.id]}</span>
+        <button type="button" aria-label="${b.name} 더하기" ${qty[b.id] >= left ? 'disabled' : ''}>+</button>
+      </div>`;
+    const [minus, plus] = row.querySelectorAll('button');
+    minus.onclick = () => { qty[b.id]--; renderBreads(); };
+    plus.onclick  = () => { qty[b.id]++; renderBreads(); };
+    $('breads').appendChild(row);
+  });
+  $('submit').disabled = !date;
+}
+function showMsg(html, ok){
+  $('msg').innerHTML = `<div class="msg ${ok ? 'ok' : 'err'}">${html}</div>`;
+}
+const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+$('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const date = $('date').value, time = $('time').value;
+  const name = $('name').value.trim(), phone = $('phone').value.trim();
+  const items = Object.fromEntries(Object.entries(qty).filter(([, n]) => n > 0));
+
+  if (!date) return showMsg('예약할 수 있는 날이 없습니다.');
+  if (!isOpenForBooking(date)) { buildDates(); renderBreads(); return showMsg('그날 예약은 전날 저녁 8시에 마감되었습니다. 다른 날을 골라 주세요.'); }
+  if (!TIMES.includes(time)) return showMsg('찾으러 오는 시간을 골라 주세요.');
+  if (!Object.keys(items).length) return showMsg('빵을 한 개 이상 담아 주세요.');
+  for (const [id, n] of Object.entries(items)){
+    if (n > remaining(date, id)) { renderBreads(); return showMsg(`${BREADS.find(b => b.id === id).name}의 남은 예약 수량이 부족합니다.`); }
+  }
+  if (!name) return showMsg('이름을 적어 주세요.');
+  if (!/^[0-9\- ]{9,}$/.test(phone)) return showMsg('연락처를 바르게 적어 주세요.');
+
+  const id = 'R' + Date.now().toString(36).toUpperCase().slice(-6);
+  const list = load();
+  list.push({ id, date, time, name, phone, items, createdAt: new Date().toISOString() });
+  save(list);
+
+  const summary = Object.entries(items)
+    .map(([bid, n]) => `${BREADS.find(b => b.id === bid).name} ${n}개`).join(', ');
+  showMsg(`예약되었습니다. 예약번호 <b>${id}</b><br>
+    ${esc($('date').selectedOptions[0].textContent)} ${esc($('time').selectedOptions[0].textContent)}<br>
+    ${summary}<br>
+    빵값은 찾으러 오실 때 가게에서 계산해 주세요.`, true);
+
+  for (const k in qty) qty[k] = 0;
+  $('name').value = ''; $('phone').value = '';
+  renderBreads();
+});
+
+$('date').addEventListener('change', renderBreads);
+buildDates(); buildTimes(); renderBreads();
+</script>
+</body>
+</html>

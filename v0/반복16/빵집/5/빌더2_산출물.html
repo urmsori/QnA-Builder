@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#faf6f0;color:#3a2e25}
+  main{max-width:560px;margin:0 auto;padding:24px 16px 48px}
+  h1{font-size:1.5rem;margin:0 0 4px}
+  .sub{color:#7a6a5c;margin:0 0 24px;font-size:.95rem}
+  section{background:#fff;border-radius:12px;padding:16px;margin-bottom:16px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+  h2{font-size:1.05rem;margin:0 0 12px}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid #d8c8b8;background:#fff;border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit;font-size:.9rem;color:inherit}
+  .chip[aria-pressed="true"]{background:#8a5a2b;border-color:#8a5a2b;color:#fff}
+  .note{font-size:.85rem;color:#7a6a5c;margin:8px 0 0}
+  .label{font-size:.85rem;color:#7a6a5c;margin:12px 0 6px}
+  .item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-top:1px solid #f0e6da}
+  .item:first-child{border-top:0}
+  .name{font-weight:600}
+  .left{font-size:.85rem;color:#7a6a5c}
+  .left.low{color:#c0392b}
+  .item.closed .name{color:#aaa}
+  .stepper{display:flex;align-items:center;gap:8px}
+  .stepper button{width:32px;height:32px;border-radius:50%;border:1px solid #d8c8b8;background:#fff;font-size:1.1rem;cursor:pointer;color:inherit}
+  .stepper button:disabled{opacity:.35;cursor:default}
+  .qty{min-width:24px;text-align:center}
+  .soldout{font-size:.85rem;color:#c0392b;font-weight:600}
+  input[type=text],input[type=tel]{width:100%;padding:10px;border:1px solid #d8c8b8;border-radius:8px;font:inherit;margin-bottom:10px}
+  .submit{width:100%;padding:14px;border:0;border-radius:10px;background:#8a5a2b;color:#fff;font:inherit;font-weight:600;font-size:1rem;cursor:pointer}
+  .submit:disabled{background:#cbb9a6;cursor:default}
+  .err{color:#c0392b;font-size:.9rem;min-height:1.2em;margin:8px 0}
+  .done{text-align:center}
+  .done ul{list-style:none;padding:0}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<main>
+  <div id="form">
+    <h1>빵 예약 주문</h1>
+    <p class="sub">미리 예약하시면 품절 걱정 없이 찾아가실 수 있어요. 월요일은 쉽니다. 당일 예약은 받지 않습니다.</p>
+
+    <section>
+      <h2>1. 찾으러 오실 날짜</h2>
+      <div class="chips" id="dates"></div>
+    </section>
+
+    <section>
+      <h2>2. 찾으러 오실 시간</h2>
+      <div class="label">오전</div>
+      <div class="chips" id="timesAm"></div>
+      <div class="label">오후</div>
+      <div class="chips" id="timesPm"></div>
+    </section>
+
+    <section>
+      <h2>3. 빵 고르기</h2>
+      <div id="items"></div>
+      <p class="note" id="itemsNote">날짜를 먼저 고르시면 그날 예약할 수 있는 개수가 보여요.</p>
+    </section>
+
+    <section>
+      <h2>4. 예약하시는 분</h2>
+      <input type="text" id="cname" placeholder="이름" autocomplete="name">
+      <input type="tel" id="cphone" placeholder="연락처 (예: 010-1234-5678)" autocomplete="tel">
+    </section>
+
+    <div class="err" id="err"></div>
+    <button class="submit" id="submit">예약하기</button>
+  </div>
+
+  <section id="done" class="done hidden">
+    <h2>예약이 접수되었습니다</h2>
+    <p id="doneWhen"></p>
+    <ul id="doneItems"></ul>
+    <p class="note">예약하신 시간에 이름과 연락처를 말씀해 주세요.</p>
+    <button class="submit" id="again">새 예약하기</button>
+  </section>
+</main>
+
+<script>
+const PRODUCTS = [
+  { id: "salt",      name: "소금빵",   daily: 60 },
+  { id: "bread",     name: "식빵",     daily: 20 },
+  { id: "croissant", name: "크루아상", daily: 30 },
+  { id: "baguette",  name: "바게트",   daily: 15 },
+];
+const CAP = Object.fromEntries(PRODUCTS.map(p => [p.id, Math.floor(p.daily / 2)])); // 바게트 7
+const TIMES_AM = ["10:00","10:30","11:00","11:30","12:00"];
+const TIMES_PM = ["14:00","14:30","15:00","15:30","16:00","16:30","17:00"];
+const DAYS_AHEAD = 14;
+const KEY = "bakery-reservations-v1";
+const WD = ["일","월","화","수","목","금","토"];
+
+const state = { date: null, time: null, qty: {} };
+
+function ymd(d){ return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"); }
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } }
+function save(list){ localStorage.setItem(KEY, JSON.stringify(list)); }
+
+function remaining(date){
+  const used = Object.fromEntries(PRODUCTS.map(p => [p.id, 0]));
+  for (const r of load()) if (r.date === date) for (const k in r.items) used[k] = (used[k]||0) + r.items[k];
+  return Object.fromEntries(PRODUCTS.map(p => [p.id, Math.max(0, CAP[p.id] - used[p.id])]));
+}
+
+function bookableDates(){
+  const out = [], today = new Date(); today.setHours(0,0,0,0);
+  for (let i = 1; i <= DAYS_AHEAD; i++){            // 당일(0) 제외
+    const d = new Date(today); d.setDate(today.getDate() + i);
+    if (d.getDay() === 1) continue;                  // 월요일 휴무
+    out.push(d);
+  }
+  return out;
+}
+
+function chip(label, pressed, onClick){
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "chip"; b.textContent = label;
+  b.setAttribute("aria-pressed", pressed ? "true" : "false");
+  b.onclick = onClick; return b;
+}
+
+function renderDates(){
+  const box = document.getElementById("dates"); box.innerHTML = "";
+  for (const d of bookableDates()){
+    const key = ymd(d);
+    box.appendChild(chip(`${d.getMonth()+1}/${d.getDate()} (${WD[d.getDay()]})`, state.date === key, () => {
+      state.date = key; render();
+    }));
+  }
+}
+
+function renderTimes(){
+  for (const [id, list] of [["timesAm", TIMES_AM], ["timesPm", TIMES_PM]]){
+    const box = document.getElementById(id); box.innerHTML = "";
+    for (const t of list) box.appendChild(chip(t, state.time === t, () => { state.time = t; render(); }));
+  }
+}
+
+function renderItems(){
+  const box = document.getElementById("items"); box.innerHTML = "";
+  const rem = state.date ? remaining(state.date) : null;
+  document.getElementById("itemsNote").classList.toggle("hidden", !!state.date);
+  for (const p of PRODUCTS){
+    const left = rem ? rem[p.id] : CAP[p.id];
+    if ((state.qty[p.id]||0) > left) state.qty[p.id] = left;
+    const q = state.qty[p.id] || 0;
+    const row = document.createElement("div");
+    row.className = "item" + (rem && left === 0 ? " closed" : "");
+    const info = document.createElement("div");
+    info.innerHTML = `<div class="name">${p.name}</div>`;
+    const sub = document.createElement("div");
+    if (rem){
+      sub.className = "left" + (left > 0 && left <= 3 ? " low" : "");
+      sub.textContent = left > 0 ? `예약 가능 ${left}개 남음` : "이 날은 예약이 모두 찼어요";
+    } else {
+      sub.className = "left"; sub.textContent = `하루 예약 가능 ${CAP[p.id]}개`;
+    }
+    info.appendChild(sub);
+    row.appendChild(info);
+
+    if (rem && left === 0){
+      const s = document.createElement("span"); s.className = "soldout"; s.textContent = "예약 마감";
+      row.appendChild(s);
+    } else {
+      const st = document.createElement("div"); st.className = "stepper";
+      const minus = document.createElement("button"); minus.type = "button"; minus.textContent = "−";
+      minus.disabled = !rem || q <= 0;
+      minus.onclick = () => { state.qty[p.id] = q - 1; render(); };
+      const n = document.createElement("span"); n.className = "qty"; n.textContent = q;
+      const plus = document.createElement("button"); plus.type = "button"; plus.textContent = "+";
+      plus.disabled = !rem || q >= left;
+      plus.onclick = () => { state.qty[p.id] = q + 1; render(); };
+      st.append(minus, n, plus); row.appendChild(st);
+    }
+    box.appendChild(row);
+  }
+}
+
+function render(){
+  renderDates(); renderTimes(); renderItems();
+  document.getElementById("err").textContent = "";
+}
+
+document.getElementById("submit").onclick = () => {
+  const err = document.getElementById("err");
+  const name = document.getElementById("cname").value.trim();
+  const phone = document.getElementById("cphone").value.trim();
+  const items = Object.fromEntries(Object.entries(state.qty).filter(([,v]) => v > 0));
+  if (!state.date) return err.textContent = "찾으러 오실 날짜를 골라 주세요.";
+  if (!bookableDates().some(d => ymd(d) === state.date)) { state.date = null; render(); return err.textContent = "그 날짜는 예약할 수 없어요. 다시 골라 주세요."; }
+  if (!state.time) return err.textContent = "찾으러 오실 시간을 골라 주세요.";
+  if (!Object.keys(items).length) return err.textContent = "빵을 하나 이상 골라 주세요.";
+  if (!name) return err.textContent = "이름을 적어 주세요.";
+  if (!/^[0-9\-\s+]{9,}$/.test(phone)) return err.textContent = "연락처를 확인해 주세요.";
+
+  // 접수 직전 남은 수량 다시 확인
+  const rem = remaining(state.date);
+  for (const [k, v] of Object.entries(items)) if (v > rem[k]) {
+    render();
+    return err.textContent = `${PRODUCTS.find(p => p.id === k).name} 예약 가능 개수가 바뀌었어요. 다시 확인해 주세요.`;
+  }
+
+  const list = load();
+  list.push({ id: Date.now(), date: state.date, time: state.time, name, phone, items, createdAt: new Date().toISOString() });
+  save(list);
+
+  const d = new Date(state.date + "T00:00:00");
+  document.getElementById("doneWhen").textContent = `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]}) ${state.time} · ${name}님`;
+  const ul = document.getElementById("doneItems"); ul.innerHTML = "";
+  for (const [k, v] of Object.entries(items)){
+    const li = document.createElement("li"); li.textContent = `${PRODUCTS.find(p => p.id === k).name} ${v}개`; ul.appendChild(li);
+  }
+  document.getElementById("form").classList.add("hidden");
+  document.getElementById("done").classList.remove("hidden");
+};
+
+document.getElementById("again").onclick = () => {
+  state.date = null; state.time = null; state.qty = {};
+  document.getElementById("cname").value = ""; document.getElementById("cphone").value = "";
+  document.getElementById("done").classList.add("hidden");
+  document.getElementById("form").classList.remove("hidden");
+  render();
+};
+
+render();
+</script>
+</body>
+</html>

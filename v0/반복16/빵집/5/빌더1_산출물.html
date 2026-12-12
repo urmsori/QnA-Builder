@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵 예약 주문</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;padding:20px;background:#fbf7f0;color:#3a2e22}
+  h1{font-size:1.5em;margin-bottom:4px}
+  .sub{color:#7a6a58;margin-top:0}
+  section{background:#fff;border-radius:12px;padding:16px;margin:16px 0;box-shadow:0 1px 3px #0001}
+  h2{font-size:1.1em;margin:0 0 12px}
+  .dates,.times{display:flex;flex-wrap:wrap;gap:8px}
+  .chip{border:1px solid #c9b89f;background:#fff;border-radius:8px;padding:8px 10px;cursor:pointer;font:inherit}
+  .chip.on{background:#8a5a2b;color:#fff;border-color:#8a5a2b}
+  .item{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #eee}
+  .item:last-child{border-bottom:0}
+  .item.closed{opacity:.5}
+  .left small{display:block;color:#7a6a58}
+  .qty{display:flex;align-items:center;gap:8px}
+  .qty button{width:32px;height:32px;border-radius:50%;border:1px solid #c9b89f;background:#fff;font-size:1.1em;cursor:pointer}
+  .qty button:disabled{opacity:.3;cursor:default}
+  label{display:block;margin:8px 0 4px}
+  input{width:100%;box-sizing:border-box;padding:8px;border:1px solid #c9b89f;border-radius:8px;font:inherit}
+  #submit{width:100%;padding:14px;border:0;border-radius:10px;background:#8a5a2b;color:#fff;font-size:1.05em;cursor:pointer}
+  #submit:disabled{background:#c9b89f;cursor:default}
+  #msg{margin-top:10px;color:#a33}
+  #done{display:none}
+  .note{font-size:.9em;color:#7a6a58}
+</style>
+</head>
+<body>
+<h1>빵 예약 주문</h1>
+<p class="sub">미리 골라 두시면 찾으러 오실 때 빵이 기다리고 있어요.</p>
+
+<div id="form">
+  <section>
+    <h2>1. 찾으러 오실 날짜</h2>
+    <div class="dates" id="dates"></div>
+    <p class="note">당일 예약은 받지 않아요. 월요일은 쉽니다.</p>
+  </section>
+
+  <section>
+    <h2>2. 찾으러 오실 시간</h2>
+    <div class="times" id="times"></div>
+    <p class="note">오전 10시~12시, 오후 2시~5시</p>
+  </section>
+
+  <section>
+    <h2>3. 빵 고르기</h2>
+    <div id="items"><p class="note">날짜를 먼저 골라 주세요.</p></div>
+  </section>
+
+  <section>
+    <h2>4. 예약하시는 분</h2>
+    <label for="name">이름</label><input id="name" autocomplete="name">
+    <label for="phone">전화번호</label><input id="phone" type="tel" autocomplete="tel" placeholder="010-0000-0000">
+  </section>
+
+  <button id="submit" disabled>예약하기</button>
+  <div id="msg"></div>
+</div>
+
+<section id="done">
+  <h2>예약이 완료됐어요</h2>
+  <div id="summary"></div>
+  <button class="chip" id="again">새 예약하기</button>
+</section>
+
+<script>
+const PRODUCTS = [
+  {id:'salt', name:'소금빵', daily:60},
+  {id:'bread', name:'식빵', daily:20},
+  {id:'croissant', name:'크루아상', daily:30},
+  {id:'baguette', name:'바게트', daily:15},
+];
+PRODUCTS.forEach(p => p.cap = Math.floor(p.daily / 2)); // 소금빵30 식빵10 크루아상15 바게트7
+
+const TIMES = ['10:00','10:30','11:00','11:30','12:00','14:00','14:30','15:00','15:30','16:00','16:30','17:00'];
+const DAYS_AHEAD = 14;
+const KEY = 'bakery-reservations';
+const WD = ['일','월','화','수','목','금','토'];
+
+const state = {date:null, time:null, qty:{}};
+
+function load(){ try{ return JSON.parse(localStorage.getItem(KEY)) || []; }catch(e){ return []; } }
+function save(list){ localStorage.setItem(KEY, JSON.stringify(list)); }
+function ymd(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+
+function remaining(date, pid){
+  const used = load().filter(r => r.date === date).reduce((s,r) => s + (r.items[pid]||0), 0);
+  const cap = PRODUCTS.find(p => p.id === pid).cap;
+  return Math.max(0, cap - used);
+}
+
+function availableDates(){
+  const out = [];
+  const t = new Date(); t.setHours(0,0,0,0);
+  for(let i=1;i<=DAYS_AHEAD;i++){ // 당일 제외
+    const d = new Date(t); d.setDate(t.getDate()+i);
+    if(d.getDay() === 1) continue; // 월요일 휴무
+    out.push(d);
+  }
+  return out;
+}
+
+function renderDates(){
+  const box = document.getElementById('dates'); box.innerHTML = '';
+  availableDates().forEach(d => {
+    const v = ymd(d);
+    const b = document.createElement('button');
+    b.className = 'chip' + (state.date === v ? ' on' : '');
+    b.textContent = (d.getMonth()+1)+'/'+d.getDate()+' ('+WD[d.getDay()]+')';
+    b.onclick = () => { state.date = v; state.qty = {}; render(); };
+    box.appendChild(b);
+  });
+}
+
+function renderTimes(){
+  const box = document.getElementById('times'); box.innerHTML = '';
+  TIMES.forEach(t => {
+    const b = document.createElement('button');
+    b.className = 'chip' + (state.time === t ? ' on' : '');
+    b.textContent = t;
+    b.onclick = () => { state.time = t; render(); };
+    box.appendChild(b);
+  });
+}
+
+function renderItems(){
+  const box = document.getElementById('items');
+  if(!state.date){ box.innerHTML = '<p class="note">날짜를 먼저 골라 주세요.</p>'; return; }
+  box.innerHTML = '';
+  PRODUCTS.forEach(p => {
+    const rem = remaining(state.date, p.id);
+    const q = Math.min(state.qty[p.id]||0, rem);
+    state.qty[p.id] = q;
+    const row = document.createElement('div');
+    row.className = 'item' + (rem === 0 ? ' closed' : '');
+    const left = document.createElement('div'); left.className = 'left';
+    left.innerHTML = '<strong>'+p.name+'</strong><small>'+(rem === 0 ? '예약 마감' : '예약 가능 '+rem+'개')+'</small>';
+    const qty = document.createElement('div'); qty.className = 'qty';
+    const minus = document.createElement('button'); minus.textContent = '−'; minus.disabled = q <= 0;
+    const num = document.createElement('span'); num.textContent = q;
+    const plus = document.createElement('button'); plus.textContent = '+'; plus.disabled = q >= rem;
+    minus.onclick = () => { state.qty[p.id] = q-1; render(); };
+    plus.onclick = () => { state.qty[p.id] = q+1; render(); };
+    qty.append(minus, num, plus);
+    row.append(left, qty);
+    box.appendChild(row);
+  });
+}
+
+function validate(){
+  const total = Object.values(state.qty).reduce((a,b)=>a+b,0);
+  const name = document.getElementById('name').value.trim();
+  const phone = document.getElementById('phone').value.replace(/\D/g,'');
+  const ok = state.date && state.time && total > 0 && name && phone.length >= 9;
+  document.getElementById('submit').disabled = !ok;
+}
+
+function render(){ renderDates(); renderTimes(); renderItems(); validate(); }
+
+document.getElementById('name').oninput = validate;
+document.getElementById('phone').oninput = validate;
+
+document.getElementById('submit').onclick = () => {
+  const msg = document.getElementById('msg'); msg.textContent = '';
+  // 제출 직전 재확인
+  const d = new Date(state.date + 'T00:00:00');
+  const today = new Date(); today.setHours(0,0,0,0);
+  if(d <= today || d.getDay() === 1){ msg.textContent = '고를 수 없는 날짜예요.'; state.date = null; render(); return; }
+  for(const p of PRODUCTS){
+    if((state.qty[p.id]||0) > remaining(state.date, p.id)){
+      msg.textContent = p.name + ' 예약 가능 개수가 바뀌었어요. 다시 골라 주세요.'; render(); return;
+    }
+  }
+  const items = {};
+  PRODUCTS.forEach(p => { if(state.qty[p.id] > 0) items[p.id] = state.qty[p.id]; });
+  const rec = {
+    date: state.date, time: state.time, items,
+    name: document.getElementById('name').value.trim(),
+    phone: document.getElementById('phone').value.trim(),
+    at: new Date().toISOString()
+  };
+  const list = load(); list.push(rec); save(list);
+
+  const dd = new Date(rec.date + 'T00:00:00');
+  document.getElementById('summary').innerHTML =
+    '<p><strong>'+(dd.getMonth()+1)+'월 '+dd.getDate()+'일 ('+WD[dd.getDay()]+') '+rec.time+'</strong>에 찾으러 오세요.</p><ul>' +
+    PRODUCTS.filter(p => items[p.id]).map(p => '<li>'+p.name+' '+items[p.id]+'개</li>').join('') +
+    '</ul><p class="note">'+rec.name.replace(/[<>&]/g,'')+'님 이름으로 예약해 두었어요.</p>';
+  document.getElementById('form').style.display = 'none';
+  document.getElementById('done').style.display = 'block';
+};
+
+document.getElementById('again').onclick = () => {
+  state.date = null; state.time = null; state.qty = {};
+  document.getElementById('name').value = ''; document.getElementById('phone').value = '';
+  document.getElementById('done').style.display = 'none';
+  document.getElementById('form').style.display = 'block';
+  render();
+};
+
+render();
+</script>
+</body>
+</html>

@@ -106,10 +106,18 @@ def 만드는쪽글(a, 정리, 자료들, 문답, 들어온말):
                        else ("이 문답에는 빌더를 맡은 쪽이 없다. " if a.평가자포함 else "이 문답에는 빌더와 평가자를 맡은 쪽이 없다. ") + "답변자가 멈추자고 했을 때만 '멈춤'이라고만 쓴다"))
 
 
+처음정리파일 = None  # main에서 --처음정리로 채운다
+
+
 def 참고붙이기(시나리오):
-    """시나리오의 '참고 노트: `경로`' 줄마다 그 파일을 붙인다. 경로는 저장소 맨 위에서 본 것이다."""
+    """시나리오의 '참고 노트: `경로`' 줄마다 그 파일을 붙인다. 경로는 저장소 맨 위에서 본 것이다.
+    `(처음 정리)`라고 적으면 --처음정리로 준 노트, 곧 이번에 고칠 노트를 붙인다."""
     뿌리 = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    붙임 = [f"\n\n[참고 노트: {p}]\n" + 읽기(os.path.join(뿌리, p)) for p in re.findall(r"^참고 노트:\s*`(.+?)`", 시나리오, re.M)]
+    붙임 = []
+    for p in re.findall(r"^참고 노트:\s*`(.+?)`", 시나리오, re.M):
+        f = 처음정리파일 if p == "(처음 정리)" else os.path.join(뿌리, p)
+        if f:
+            붙임.append("\n\n[참고 노트]\n" + 읽기(f))
     return 시나리오 + "".join(붙임)
 
 
@@ -220,6 +228,8 @@ def main():
     ap.add_argument("--빌더있음", action="store_true", help="만드는 쪽이 '빌더로 넘김'으로 문답을 끝낼 수 있다. 없으면 빌더를 맡은 쪽이 없다고 알린다")
     ap.add_argument("--평가자포함", action="store_true", help="만드는 쪽이 평가자도 함께 맡는다")
     a = ap.parse_args()
+    global 처음정리파일
+    처음정리파일 = a.처음정리
     assert bool(a.프롬프트) != bool(a.통짜)
     out = a.출력
     os.makedirs(os.path.join(out, "정리_이력"), exist_ok=True)

@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:#faf6ef;color:#3b2f24}
+  header{background:#7a4e2d;color:#fff;padding:16px 20px}
+  header h1{margin:0;font-size:1.3rem}
+  nav{display:flex;gap:4px;padding:0 20px;background:#7a4e2d}
+  nav button{background:#a5754f;color:#fff;border:0;padding:10px 16px;border-radius:8px 8px 0 0;cursor:pointer;font-size:1rem}
+  nav button.on{background:#faf6ef;color:#3b2f24;font-weight:bold}
+  main{max-width:720px;margin:0 auto;padding:20px}
+  section.card{background:#fff;border-radius:12px;padding:18px;margin-bottom:16px;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  h2{font-size:1.05rem;margin:0 0 12px}
+  select,input[type=text],input[type=tel]{font-size:1rem;padding:8px;border:1px solid #ccb8a3;border-radius:8px}
+  table{width:100%;border-collapse:collapse}
+  td,th{padding:8px 6px;border-bottom:1px solid #eee3d6;text-align:left}
+  td.num,th.num{text-align:right}
+  .slots label{display:inline-flex;align-items:center;gap:6px;margin-right:16px;padding:8px 12px;border:1px solid #ccb8a3;border-radius:8px;cursor:pointer}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  .row label{min-width:70px}
+  button.primary{background:#7a4e2d;color:#fff;border:0;padding:12px 20px;font-size:1rem;border-radius:10px;cursor:pointer}
+  button.primary:disabled{background:#bfae9c;cursor:not-allowed}
+  .muted{color:#8a7766;font-size:.9rem}
+  .err{color:#b3261e;margin-top:8px}
+  .ok{background:#e8f4e5;border:1px solid #9cc79a;border-radius:10px;padding:14px}
+  .total{font-size:1.1rem;font-weight:bold;text-align:right;margin-top:10px}
+  .resv{border:1px solid #eee3d6;border-radius:10px;padding:12px;margin-bottom:10px}
+  .resv.paid{background:#f1f1f1;color:#888}
+  .resv .top{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .tag{display:inline-block;padding:2px 8px;border-radius:999px;background:#f3e3cf;font-size:.85rem;margin-right:6px}
+  .resv button{border:1px solid #7a4e2d;background:#fff;color:#7a4e2d;padding:6px 12px;border-radius:8px;cursor:pointer}
+  .resv.paid button{border-color:#999;color:#666}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<header><h1>🥐 빵집 예약 주문</h1></header>
+<nav>
+  <button id="tabCustomer" class="on">예약하기</button>
+  <button id="tabAdmin">운영자</button>
+</nav>
+<main>
+  <!-- 손님 화면 -->
+  <div id="customerView">
+    <section class="card">
+      <h2>1. 받으실 날짜</h2>
+      <select id="dateSel"></select>
+      <p class="muted">월요일은 예약을 받지 않습니다. 결제는 빵을 받으러 오실 때 가게에서 합니다.</p>
+    </section>
+    <section class="card">
+      <h2>2. 받으러 오실 시간대</h2>
+      <div class="slots" id="slotBox"></div>
+    </section>
+    <section class="card">
+      <h2>3. 빵 고르기</h2>
+      <table>
+        <thead><tr><th>빵</th><th class="num">가격</th><th class="num">예약 가능</th><th class="num">개수</th></tr></thead>
+        <tbody id="menuBody"></tbody>
+      </table>
+      <div class="total" id="sumBox">합계 0원</div>
+    </section>
+    <section class="card">
+      <h2>4. 예약자 정보</h2>
+      <div class="row"><label for="nameIn">이름</label><input type="text" id="nameIn" autocomplete="name"></div>
+      <div class="row"><label for="phoneIn">연락처</label><input type="tel" id="phoneIn" placeholder="010-0000-0000" autocomplete="tel"></div>
+      <button class="primary" id="submitBtn">예약 남기기</button>
+      <div class="err" id="errBox"></div>
+    </section>
+    <section class="card hidden" id="doneBox"></section>
+  </div>
+
+  <!-- 운영자 화면 -->
+  <div id="adminView" class="hidden">
+    <section class="card">
+      <h2>날짜별 예약</h2>
+      <div class="row">
+        <select id="adminDate"></select>
+        <input type="text" id="searchIn" placeholder="이름·연락처 검색">
+      </div>
+      <div id="adminSummary" class="muted"></div>
+    </section>
+    <section class="card">
+      <div id="adminList"></div>
+    </section>
+  </div>
+</main>
+
+<script>
+const MENU = [
+  {id:'salt', name:'소금빵', price:3200, cap:30},
+  {id:'bread', name:'식빵', price:5500, cap:10},
+  {id:'croissant', name:'크루아상', price:4000, cap:15},
+  {id:'baguette', name:'바게트', price:4500, cap:7},
+];
+const SLOTS = [
+  {id:'am', label:'오전 10시~12시'},
+  {id:'pm', label:'오후 2시~5시'},
+];
+const DAYS_AHEAD = 14;
+const KEY = 'bakery-reservations-v1';
+const DOW = ['일','월','화','수','목','금','토'];
+
+const won = n => n.toLocaleString('ko-KR') + '원';
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parseYmd = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y, m-1, d); };
+const dateLabel = s => { const d = parseYmd(s); return `${d.getMonth()+1}월 ${d.getDate()}일 (${DOW[d.getDay()]})`; };
+const slotLabel = id => (SLOTS.find(s => s.id === id) || {}).label || id;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch(e){ return []; } }
+function save(list){ localStorage.setItem(KEY, JSON.stringify(list)); }
+
+function reservedCount(date){
+  const used = {}; MENU.forEach(m => used[m.id] = 0);
+  load().filter(r => r.date === date).forEach(r => {
+    MENU.forEach(m => used[m.id] += (r.items[m.id] || 0));
+  });
+  return used;
+}
+function remaining(date){
+  const used = reservedCount(date), rem = {};
+  MENU.forEach(m => rem[m.id] = Math.max(0, m.cap - used[m.id]));
+  return rem;
+}
+function totalOf(items){ return MENU.reduce((s,m) => s + (items[m.id]||0) * m.price, 0); }
+
+function bookableDates(){
+  const out = [], t = new Date(); t.setHours(0,0,0,0);
+  for (let i = 1; i <= DAYS_AHEAD; i++){
+    const d = new Date(t); d.setDate(t.getDate() + i);
+    if (d.getDay() !== 1) out.push(ymd(d)); // 월요일 제외
+  }
+  return out;
+}
+
+/* ---------- 손님 화면 ---------- */
+const dateSel = document.getElementById('dateSel');
+const menuBody = document.getElementById('menuBody');
+const errBox = document.getElementById('errBox');
+
+function initCustomer(){
+  dateSel.innerHTML = '<option value="">날짜를 고르세요</option>' +
+    bookableDates().map(d => `<option value="${d}">${dateLabel(d)}</option>`).join('');
+  document.getElementById('slotBox').innerHTML = SLOTS.map(s =>
+    `<label><input type="radio" name="slot" value="${s.id}"> ${s.label}</label>`).join('');
+  renderMenu();
+}
+
+function renderMenu(){
+  const date = dateSel.value;
+  const rem = date ? remaining(date) : null;
+  const prev = currentItems();
+  menuBody.innerHTML = MENU.map(m => {
+    const r = rem ? rem[m.id] : 0;
+    const keep = Math.min(prev[m.id] || 0, r);
+    let opts = '';
+    for (let i = 0; i <= r; i++) opts += `<option value="${i}" ${i===keep?'selected':''}>${i}</option>`;
+    return `<tr>
+      <td>${m.name}</td>
+      <td class="num">${won(m.price)}</td>
+      <td class="num">${rem ? (r > 0 ? r + '개 남음' : '마감') : '-'}</td>
+      <td class="num"><select data-id="${m.id}" ${!rem || r===0 ? 'disabled' : ''}>${opts || '<option value="0">0</option>'}</select></td>
+    </tr>`;
+  }).join('');
+  updateSum();
+}
+
+function currentItems(){
+  const items = {};
+  menuBody.querySelectorAll('select[data-id]').forEach(s => { const n = +s.value; if (n > 0) items[s.dataset.id] = n; });
+  return items;
+}
+function updateSum(){ document.getElementById('sumBox').textContent = '합계 ' + won(totalOf(currentItems())) + ' (가게에서 계산)'; }
+
+dateSel.addEventListener('change', renderMenu);
+menuBody.addEventListener('change', updateSum);
+
+document.getElementById('submitBtn').addEventListener('click', () => {
+  errBox.textContent = '';
+  const date = dateSel.value;
+  const slotEl = document.querySelector('input[name=slot]:checked');
+  const items = currentItems();
+  const name = document.getElementById('nameIn').value.trim();
+  const phone = document.getElementById('phoneIn').value.trim();
+
+  if (!date) return errBox.textContent = '받으실 날짜를 골라 주세요.';
+  if (parseYmd(date).getDay() === 1) return errBox.textContent = '월요일은 예약을 받지 않습니다.';
+  if (!slotEl) return errBox.textContent = '받으러 오실 시간대를 골라 주세요.';
+  if (Object.keys(items).length === 0) return errBox.textContent = '빵을 한 개 이상 골라 주세요.';
+  if (!name) return errBox.textContent = '이름을 적어 주세요.';
+  if (!/^[0-9\-\s+]{9,}$/.test(phone)) return errBox.textContent = '연락처를 바르게 적어 주세요.';
+
+  // 저장 직전 남은 개수 다시 확인
+  const rem = remaining(date);
+  const over = MENU.filter(m => (items[m.id]||0) > rem[m.id]);
+  if (over.length){
+    renderMenu();
+    return errBox.textContent = over.map(m => `${m.name}은(는) ${rem[m.id]}개까지 예약할 수 있습니다.`).join(' ');
+  }
+
+  const list = load();
+  const r = { id: Date.now().toString(36) + Math.random().toString(36).slice(2,6),
+              date, slot: slotEl.value, name, phone, items, paid:false, createdAt: new Date().toISOString() };
+  list.push(r); save(list);
+
+  const done = document.getElementById('doneBox');
+  done.classList.remove('hidden');
+  done.innerHTML = `<div class="ok"><strong>예약이 접수되었습니다.</strong><br>
+    ${dateLabel(date)} · ${slotLabel(r.slot)}<br>
+    ${MENU.filter(m => items[m.id]).map(m => `${m.name} ${items[m.id]}개`).join(', ')}<br>
+    합계 ${won(totalOf(items))} — 받으러 오실 때 가게에서 계산해 주세요.</div>`;
+  menuBody.querySelectorAll('select').forEach(s => s.value = '0');
+  document.querySelectorAll('input[name=slot]').forEach(i => i.checked = false);
+  document.getElementById('nameIn').value = '';
+  document.getElementById('phoneIn').value = '';
+  renderMenu();
+  done.scrollIntoView({behavior:'smooth'});
+});
+
+/* ---------- 운영자 화면 ---------- */
+const adminDate = document.getElementById('adminDate');
+const searchIn = document.getElementById('searchIn');
+
+function initAdmin(){
+  const keep = adminDate.value;
+  const dates = new Set(bookableDates());
+  load().forEach(r => dates.add(r.date));
+  const today = ymd(new Date()); dates.add(today);
+  const sorted = [...dates].sort();
+  const counts = {}; load().forEach(r => counts[r.date] = (counts[r.date]||0) + 1);
+  adminDate.innerHTML = sorted.map(d =>
+    `<option value="${d}">${dateLabel(d)}${d===today?' · 오늘':''} — ${counts[d]||0}건</option>`).join('');
+  adminDate.value = keep && sorted.includes(keep) ? keep : today;
+  renderAdmin();
+}
+
+function renderAdmin(){
+  const date = adminDate.value;
+  const q = searchIn.value.trim().toLowerCase().replace(/[-\s]/g,'');
+  const all = load().filter(r => r.date === date);
+  const used = reservedCount(date);
+  document.getElementById('adminSummary').innerHTML =
+    `예약 ${all.length}건 · ` + MENU.map(m => `${m.name} ${used[m.id]}/${m.cap}`).join(' · ');
+
+  const slotOrder = SLOTS.map(s => s.id);
+  const list = all.filter(r => !q ||
+      r.name.toLowerCase().includes(q) || r.phone.replace(/[-\s]/g,'').includes(q))
+    .sort((a,b) => slotOrder.indexOf(a.slot) - slotOrder.indexOf(b.slot) || a.createdAt.localeCompare(b.createdAt));
+
+  const box = document.getElementById('adminList');
+  if (!list.length){ box.innerHTML = '<p class="muted">해당하는 예약이 없습니다.</p>'; return; }
+  box.innerHTML = list.map(r => `
+    <div class="resv ${r.paid?'paid':''}">
+      <div class="top">
+        <div><span class="tag">${slotLabel(r.slot)}</span><strong>${esc(r.name)}</strong> <span class="muted">${esc(r.phone)}</span></div>
+        <button data-pay="${r.id}">${r.paid ? '계산 완료 ✓ (되돌리기)' : '계산 완료'}</button>
+      </div>
+      <table>
+        ${MENU.filter(m => r.items[m.id]).map(m =>
+          `<tr><td>${m.name}</td><td class="num">${r.items[m.id]}개</td><td class="num">${won(m.price * r.items[m.id])}</td></tr>`).join('')}
+        <tr><th>합계</th><th></th><th class="num">${won(totalOf(r.items))}</th></tr>
+      </table>
+    </div>`).join('');
+}
+
+adminDate.addEventListener('change', renderAdmin);
+searchIn.addEventListener('input', renderAdmin);
+document.getElementById('adminList').addEventListener('click', e => {
+  const id = e.target.dataset.pay; if (!id) return;
+  const list = load(); const r = list.find(x => x.id === id);
+  if (r){ r.paid = !r.paid; save(list); renderAdmin(); }
+});
+
+/* ---------- 탭 ---------- */
+const tabC = document.getElementById('tabCustomer'), tabA = document.getElementById('tabAdmin');
+tabC.onclick = () => { tabC.classList.add('on'); tabA.classList.remove('on');
+  document.getElementById('customerView').classList.remove('hidden'); document.getElementById('adminView').classList.add('hidden'); renderMenu(); };
+tabA.onclick = () => { tabA.classList.add('on'); tabC.classList.remove('on');
+  document.getElementById('adminView').classList.remove('hidden'); document.getElementById('customerView').classList.add('hidden'); initAdmin(); };
+window.addEventListener('storage', () => { renderMenu(); if (!document.getElementById('adminView').classList.contains('hidden')) initAdmin(); });
+
+initCustomer();
+</script>
+</body>
+</html>

@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;padding:16px;background:#fbf7f0;color:#333}
+  h1{font-size:1.4em} h2{font-size:1.1em;margin-top:0}
+  .card{background:#fff;border-radius:10px;padding:16px;margin:12px 0;box-shadow:0 1px 3px #0002}
+  label{display:block;margin:8px 0 4px}
+  select,input{font-size:1em;padding:6px;width:100%;box-sizing:border-box}
+  .row{display:flex;justify-content:space-between;align-items:center;margin:8px 0;gap:8px}
+  .row input{width:80px}
+  button{font-size:1em;padding:10px 16px;border:0;border-radius:8px;background:#b5651d;color:#fff;cursor:pointer;margin-top:12px}
+  button.sub{background:#999}
+  button:disabled{background:#ccc;cursor:default}
+  .muted{color:#888;font-size:.9em} .err{color:#c00}
+  .hidden{display:none}
+  table{width:100%;border-collapse:collapse;font-size:.9em} td,th{border-bottom:1px solid #eee;padding:4px;text-align:left}
+</style>
+</head>
+<body>
+<h1>🥐 빵 예약 주문</h1>
+<p class="muted">결제는 가게에서 빵을 찾아가실 때 합니다. 월요일은 휴무입니다.</p>
+
+<div id="step1" class="card">
+  <h2>1. 날짜와 시간</h2>
+  <label for="date">찾으러 오실 날짜</label>
+  <select id="date"></select>
+  <p class="muted">다음 날부터 예약할 수 있고, 주문은 찾으러 오시는 날의 전날 저녁 8시까지 받습니다.</p>
+  <label for="slot">찾으러 오실 시간대</label>
+  <select id="slot">
+    <option value="오전 10시~12시">오전 10시~12시</option>
+    <option value="오후 2시~5시">오후 2시~5시</option>
+  </select>
+  <button id="toStep2">다음</button>
+</div>
+
+<div id="step2" class="card hidden">
+  <h2>2. 빵 고르기</h2>
+  <div id="breadList"></div>
+  <p id="err2" class="err"></p>
+  <button class="sub" data-back="step1">이전</button>
+  <button id="toStep3">다음</button>
+</div>
+
+<div id="step3" class="card hidden">
+  <h2>3. 주문하시는 분</h2>
+  <label for="name">이름</label><input id="name" autocomplete="name">
+  <label for="phone">전화번호</label><input id="phone" type="tel" autocomplete="tel" placeholder="010-0000-0000">
+  <p id="err3" class="err"></p>
+  <button class="sub" data-back="step2">이전</button>
+  <button id="toStep4">다음</button>
+</div>
+
+<div id="step4" class="card hidden">
+  <h2>4. 주문 확인</h2>
+  <div id="summary"></div>
+  <p id="err4" class="err"></p>
+  <button class="sub" data-back="step3">이전</button>
+  <button id="submit">예약 주문하기</button>
+</div>
+
+<div id="done" class="card hidden">
+  <h2>예약이 접수되었습니다</h2>
+  <div id="doneSummary"></div>
+  <p>정한 날짜와 시간대에 가게에 오셔서 결제하고 찾아가세요.</p>
+  <button id="again">새 주문</button>
+</div>
+
+<details class="card">
+  <summary><b>가게용: 예약 현황</b></summary>
+  <label for="adminDate">날짜</label>
+  <input id="adminDate" type="date">
+  <div id="adminView"></div>
+</details>
+
+<script>
+// ===== 가게에서 직접 고치는 값: 빵별 하루 만드는 양 =====
+const DAILY_MAKE = { "소금빵": 60, "식빵": 20, "크루아상": 30, "바게트": 15 };
+// ==========================================================
+const LIMIT = Object.fromEntries(Object.entries(DAILY_MAKE).map(([k,v]) => [k, Math.floor(v/2)]));
+const KEY = "bakery-orders";
+const DAYS = ["일","월","화","수","목","금","토"];
+const ORDER_DEADLINE_HOUR = 20, MAX_DAYS_AHEAD = 30;
+
+const $ = id => document.getElementById(id);
+const load = () => JSON.parse(localStorage.getItem(KEY) || "[]");
+const save = a => localStorage.setItem(KEY, JSON.stringify(a));
+
+// 한국 시간 기준 현재
+function kstNow(){ return new Date(Date.now() + 9*3600e3); } // UTC getter로 읽음
+function ymd(d){ return d.toISOString().slice(0,10); }
+function addDays(base, n){ return new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), base.getUTCDate()+n)); }
+function label(s){ const d=new Date(s+"T00:00:00Z"); return `${d.getUTCMonth()+1}월 ${d.getUTCDate()}일 (${DAYS[d.getUTCDay()]})`; }
+
+function availableDates(){
+  const now = kstNow(), out = [];
+  for(let i=1;i<=MAX_DAYS_AHEAD;i++){
+    const d = addDays(now,i);
+    if(d.getUTCDay()===1) continue;                        // 월요일 휴무
+    if(i===1 && now.getUTCHours() >= ORDER_DEADLINE_HOUR) continue; // 전날 20시 마감
+    out.push(ymd(d));
+  }
+  return out;
+}
+function isOrderable(date){ return availableDates().includes(date); }
+
+function reserved(date){
+  const r = Object.fromEntries(Object.keys(DAILY_MAKE).map(k=>[k,0]));
+  for(const o of load()) if(o.date===date) for(const [k,q] of Object.entries(o.items)) r[k]=(r[k]||0)+q;
+  return r;
+}
+function remaining(date){
+  const r = reserved(date);
+  return Object.fromEntries(Object.keys(DAILY_MAKE).map(k=>[k, Math.max(0, LIMIT[k]-r[k])]));
+}
+
+const state = { date:null, slot:null, items:{}, name:"", phone:"" };
+function show(id){ ["step1","step2","step3","step4","done"].forEach(s=>$(s).classList.toggle("hidden", s!==id)); }
+
+function renderDates(){
+  const sel=$("date"), ds=availableDates();
+  sel.innerHTML = ds.map(d=>`<option value="${d}">${label(d)}</option>`).join("");
+  $("toStep2").disabled = ds.length===0;
+}
+
+function renderBreads(){
+  const rem = remaining(state.date);
+  $("breadList").innerHTML = `<p class="muted">${label(state.date)} · ${state.slot}</p>` +
+    Object.keys(DAILY_MAKE).map(k=>{
+      const left=rem[k], cur=Math.min(state.items[k]||0,left);
+      return `<div class="row"><span>${k} <span class="muted">${left>0?`(남은 예약 ${left}개)`:"(예약 마감)"}</span></span>
+        <input type="number" min="0" max="${left}" value="${cur}" data-bread="${k}" ${left===0?"disabled":""}></div>`;
+    }).join("");
+}
+
+function readItems(){
+  const items={}, rem=remaining(state.date);
+  for(const inp of document.querySelectorAll("[data-bread]")){
+    const k=inp.dataset.bread, q=Math.floor(Number(inp.value)||0);
+    if(q<0) return {error:"개수를 확인해 주세요."};
+    if(q>rem[k]) return {error:`${k}은(는) ${rem[k]}개까지 예약할 수 있습니다.`};
+    if(q>0) items[k]=q;
+  }
+  if(!Object.keys(items).length) return {error:"빵을 하나 이상 골라 주세요."};
+  return {items};
+}
+
+function summaryHTML(o){
+  return `<p><b>${label(o.date)}</b> · ${o.slot}</p><ul>` +
+    Object.entries(o.items).map(([k,q])=>`<li>${k} ${q}개</li>`).join("") +
+    `</ul><p>${esc(o.name)} · ${esc(o.phone)}</p>` + (o.id?`<p>주문번호: <b>${o.id}</b></p>`:"");
+}
+function esc(s){ return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+$("toStep2").onclick=()=>{
+  state.date=$("date").value; state.slot=$("slot").value;
+  if(!isOrderable(state.date)){ renderDates(); return; }
+  renderBreads(); $("err2").textContent=""; show("step2");
+};
+$("toStep3").onclick=()=>{
+  const r=readItems(); if(r.error){ $("err2").textContent=r.error; return; }
+  state.items=r.items; $("err3").textContent=""; show("step3");
+};
+$("toStep4").onclick=()=>{
+  state.name=$("name").value.trim(); state.phone=$("phone").value.trim();
+  if(!state.name){ $("err3").textContent="이름을 적어 주세요."; return; }
+  if(!/^[0-9\-\s]{9,14}$/.test(state.phone)){ $("err3").textContent="전화번호를 확인해 주세요."; return; }
+  $("summary").innerHTML=summaryHTML(state); $("err4").textContent=""; show("step4");
+};
+$("submit").onclick=()=>{
+  if(!isOrderable(state.date)){ $("err4").textContent="이 날짜는 주문 마감되었습니다. 날짜를 다시 골라 주세요."; renderDates(); return; }
+  const rem=remaining(state.date);
+  for(const [k,q] of Object.entries(state.items))
+    if(q>rem[k]){ $("err4").textContent=`${k} 남은 예약이 ${rem[k]}개로 줄었습니다. 다시 골라 주세요.`; return; }
+  const orders=load();
+  const o={ id: state.date.replace(/-/g,"").slice(2)+"-"+String(orders.filter(x=>x.date===state.date).length+1).padStart(3,"0"),
+            date:state.date, slot:state.slot, items:state.items, name:state.name, phone:state.phone,
+            createdAt:new Date().toISOString() };
+  orders.push(o); save(orders);
+  $("doneSummary").innerHTML=summaryHTML(o); show("done"); renderAdmin();
+};
+$("again").onclick=()=>{ Object.assign(state,{date:null,slot:null,items:{},name:"",phone:""}); $("name").value=$("phone").value=""; renderDates(); show("step1"); };
+document.querySelectorAll("[data-back]").forEach(b=>b.onclick=()=>show(b.dataset.back));
+
+function renderAdmin(){
+  const d=$("adminDate").value; if(!d){ $("adminView").innerHTML=""; return; }
+  const r=reserved(d), list=load().filter(o=>o.date===d);
+  $("adminView").innerHTML =
+    `<table><tr><th>빵</th><th>하루 만드는 양</th><th>예약 한도</th><th>예약됨</th><th>남음</th></tr>` +
+    Object.keys(DAILY_MAKE).map(k=>`<tr><td>${k}</td><td>${DAILY_MAKE[k]}</td><td>${LIMIT[k]}</td><td>${r[k]}</td><td>${LIMIT[k]-r[k]}</td></tr>`).join("") +
+    `</table><h3>주문 ${list.length}건</h3>` +
+    (list.length? `<table><tr><th>번호</th><th>시간대</th><th>이름</th><th>전화</th><th>빵</th></tr>` +
+      list.map(o=>`<tr><td>${o.id}</td><td>${o.slot}</td><td>${esc(o.name)}</td><td>${esc(o.phone)}</td><td>${Object.entries(o.items).map(([k,q])=>k+" "+q).join(", ")}</td></tr>`).join("")+`</table>` : `<p class="muted">없음</p>`);
+}
+$("adminDate").onchange=renderAdmin;
+$("adminDate").value = availableDates()[0] || ymd(addDays(kstNow(),1));
+
+renderDates(); renderAdmin();
+</script>
+</body>
+</html>

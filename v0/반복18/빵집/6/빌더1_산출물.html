@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body{font-family:system-ui,sans-serif;max-width:760px;margin:0 auto;padding:16px;background:#fbf7f1;color:#333}
+  h1{font-size:1.5em;margin:.2em 0 .6em}
+  .tabs button{padding:8px 16px;border:1px solid #b98a55;background:#fff;cursor:pointer;border-radius:6px 6px 0 0}
+  .tabs button.on{background:#b98a55;color:#fff}
+  section{background:#fff;border:1px solid #e3d4c0;border-radius:0 8px 8px 8px;padding:16px}
+  .dates{display:flex;flex-wrap:wrap;gap:6px}
+  .dates button,.slots label{padding:6px 10px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer}
+  .dates button.on{background:#b98a55;color:#fff;border-color:#b98a55}
+  .slots{display:flex;gap:8px;flex-wrap:wrap}
+  table{width:100%;border-collapse:collapse;margin:8px 0}
+  td,th{padding:6px;border-bottom:1px solid #eee;text-align:left}
+  .muted{color:#888;font-size:.9em}
+  .total{font-weight:bold;margin:8px 0}
+  .btn{padding:10px 18px;background:#b98a55;color:#fff;border:none;border-radius:6px;cursor:pointer;font-size:1em}
+  .btn:disabled{background:#ccc;cursor:default}
+  .msg{margin-top:10px}
+  .err{color:#c0392b}.ok{color:#27794a}
+  .card{border:1px solid #e3d4c0;border-radius:8px;padding:10px;margin:8px 0}
+  .card.done{opacity:.55}
+  input[type=text],input[type=tel]{padding:6px;width:220px}
+  h3{margin:1.2em 0 .4em}
+</style>
+</head>
+<body>
+<h1>🥐 빵집 예약 주문</h1>
+<div class="tabs">
+  <button id="tabC" class="on">예약하기</button>
+  <button id="tabO">운영자</button>
+</div>
+
+<section id="customer">
+  <h3>1. 날짜</h3>
+  <div class="muted">월요일은 예약을 받지 않습니다.</div>
+  <div class="dates" id="dates"></div>
+
+  <div id="afterDate" style="display:none">
+    <h3>2. 받으러 올 시간대</h3>
+    <div class="slots" id="slots"></div>
+
+    <h3>3. 빵 고르기</h3>
+    <table id="menu"></table>
+    <div class="total" id="total"></div>
+    <div class="muted">결제는 받으러 오셔서 가게에서 하시면 됩니다.</div>
+
+    <h3>4. 예약자</h3>
+    <p>이름 <input type="text" id="name"></p>
+    <p>전화번호 <input type="tel" id="phone" placeholder="010-0000-0000"></p>
+    <button class="btn" id="submit">예약하기</button>
+  </div>
+  <div class="msg" id="msg"></div>
+</section>
+
+<section id="owner" style="display:none">
+  <h3>날짜별 예약</h3>
+  <p>
+    <select id="oDate"></select>
+    <input type="text" id="oSearch" placeholder="이름·전화번호로 찾기">
+  </p>
+  <div id="oSummary" class="muted"></div>
+  <div id="oList"></div>
+</section>
+
+<script>
+const BREADS=[
+  {id:'salt',name:'소금빵',price:3200,cap:30},
+  {id:'bread',name:'식빵',price:5500,cap:10},
+  {id:'crois',name:'크루아상',price:4000,cap:15},
+  {id:'bag',name:'바게트',price:4500,cap:7}
+];
+const SLOTS=['오전 10시~12시','오후 2시~5시'];
+const DAYS_AHEAD=14;
+const KEY='bakery_reservations_v1';
+const WD=['일','월','화','수','목','금','토'];
+
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}};
+const save=r=>localStorage.setItem(KEY,JSON.stringify(r));
+const won=n=>n.toLocaleString('ko-KR')+'원';
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const label=s=>{const d=new Date(s+'T00:00');return (d.getMonth()+1)+'/'+d.getDate()+' ('+WD[d.getDay()]+')'};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+function openDates(){
+  const out=[],t=new Date();t.setHours(0,0,0,0);
+  for(let i=1;i<=DAYS_AHEAD;i++){
+    const d=new Date(t);d.setDate(t.getDate()+i);
+    if(d.getDay()!==1)out.push(ymd(d));
+  }
+  return out;
+}
+function remaining(date){
+  const rem={};BREADS.forEach(b=>rem[b.id]=b.cap);
+  load().filter(r=>r.date===date).forEach(r=>{for(const k in r.items)rem[k]-=r.items[k]});
+  return rem;
+}
+const sumOf=items=>BREADS.reduce((s,b)=>s+(items[b.id]||0)*b.price,0);
+
+/* ---------- 손님 ---------- */
+let selDate=null;
+function renderDates(){
+  const box=document.getElementById('dates');box.innerHTML='';
+  openDates().forEach(d=>{
+    const b=document.createElement('button');
+    b.textContent=label(d);if(d===selDate)b.className='on';
+    b.onclick=()=>{selDate=d;document.getElementById('msg').innerHTML='';renderDates();renderForm()};
+    box.appendChild(b);
+  });
+}
+function renderForm(){
+  document.getElementById('afterDate').style.display=selDate?'':'none';
+  if(!selDate)return;
+  const slotBox=document.getElementById('slots');
+  const cur=(document.querySelector('input[name=slot]:checked')||{}).value;
+  slotBox.innerHTML=SLOTS.map(s=>`<label><input type="radio" name="slot" value="${s}" ${s===cur?'checked':''}> ${s}</label>`).join('');
+  const rem=remaining(selDate);
+  document.getElementById('menu').innerHTML='<tr><th>빵</th><th>가격</th><th>예약 가능 남은 개수</th><th>개수</th></tr>'+
+    BREADS.map(b=>{
+      const r=Math.max(0,rem[b.id]);
+      let opts='';for(let i=0;i<=r;i++)opts+=`<option value="${i}">${i}</option>`;
+      return `<tr><td>${b.name}</td><td>${won(b.price)}</td><td>${r}개</td>
+        <td><select data-id="${b.id}" ${r===0?'disabled':''}>${opts}</select></td></tr>`;
+    }).join('');
+  document.querySelectorAll('#menu select').forEach(s=>s.onchange=updateTotal);
+  updateTotal();
+}
+function chosen(){
+  const items={};
+  document.querySelectorAll('#menu select').forEach(s=>{const n=+s.value;if(n>0)items[s.dataset.id]=n});
+  return items;
+}
+function updateTotal(){document.getElementById('total').textContent='합계(가게에서 계산): '+won(sumOf(chosen()))}
+
+document.getElementById('submit').onclick=()=>{
+  const msg=document.getElementById('msg');
+  const slot=(document.querySelector('input[name=slot]:checked')||{}).value;
+  const items=chosen();
+  const name=document.getElementById('name').value.trim();
+  const phone=document.getElementById('phone').value.trim();
+  const errs=[];
+  if(!slot)errs.push('시간대를 골라 주세요.');
+  if(!Object.keys(items).length)errs.push('빵을 하나 이상 골라 주세요.');
+  if(!name)errs.push('이름을 적어 주세요.');
+  if(!phone)errs.push('전화번호를 적어 주세요.');
+  if(!openDates().includes(selDate))errs.push('예약할 수 없는 날짜입니다.');
+  const rem=remaining(selDate);
+  BREADS.forEach(b=>{if((items[b.id]||0)>rem[b.id])errs.push(`${b.name}은(는) 남은 개수가 ${Math.max(0,rem[b.id])}개입니다.`)});
+  if(errs.length){msg.innerHTML='<div class="err">'+errs.map(esc).join('<br>')+'</div>';renderForm();return}
+  const all=load();
+  const res={id:Date.now().toString(36),date:selDate,slot,items,name,phone,paid:false,createdAt:new Date().toISOString()};
+  all.push(res);save(all);
+  msg.innerHTML=`<div class="ok">예약되었습니다. ${esc(label(selDate))} ${esc(slot)}에 받으러 오세요.<br>
+    ${BREADS.filter(b=>items[b.id]).map(b=>esc(b.name)+' '+items[b.id]+'개').join(', ')} · 합계 ${won(sumOf(items))} (가게에서 계산)</div>`;
+  document.getElementById('name').value='';document.getElementById('phone').value='';
+  renderForm();renderOwner();
+};
+
+/* ---------- 운영자 ---------- */
+function renderOwnerDates(){
+  const sel=document.getElementById('oDate'),cur=sel.value;
+  const ds=new Set(openDates());load().forEach(r=>ds.add(r.date));
+  const list=[...ds].sort();
+  sel.innerHTML=list.map(d=>{
+    const n=load().filter(r=>r.date===d).length;
+    return `<option value="${d}">${label(d)} — ${n}건</option>`}).join('');
+  if(list.includes(cur))sel.value=cur;
+}
+function renderOwner(){
+  renderOwnerDates();
+  const d=document.getElementById('oDate').value;
+  const q=document.getElementById('oSearch').value.trim().replace(/-/g,'');
+  let rs=load().filter(r=>r.date===d);
+  const rem=remaining(d);
+  document.getElementById('oSummary').textContent='남은 예약 가능 개수: '+BREADS.map(b=>b.name+' '+rem[b.id]).join(', ');
+  if(q)rs=rs.filter(r=>r.name.includes(q)||r.phone.replace(/-/g,'').includes(q));
+  rs.sort((a,b)=>SLOTS.indexOf(a.slot)-SLOTS.indexOf(b.slot)||a.createdAt.localeCompare(b.createdAt));
+  const box=document.getElementById('oList');
+  if(!rs.length){box.innerHTML='<p class="muted">예약이 없습니다.</p>';return}
+  box.innerHTML=rs.map(r=>`<div class="card ${r.paid?'done':''}">
+    <b>${esc(r.slot)}</b> · ${esc(r.name)} (${esc(r.phone)})
+    <table>${BREADS.filter(b=>r.items[b.id]).map(b=>`<tr><td>${b.name}</td><td>${r.items[b.id]}개</td><td>${won(r.items[b.id]*b.price)}</td></tr>`).join('')}</table>
+    <div class="total">합계 ${won(sumOf(r.items))}</div>
+    <button class="btn" data-pay="${r.id}">${r.paid?'계산 완료 취소':'계산 완료'}</button>
+  </div>`).join('');
+  box.querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
+    const all=load(),x=all.find(r=>r.id===b.dataset.pay);x.paid=!x.paid;save(all);renderOwner();
+  });
+}
+document.getElementById('oDate').onchange=renderOwner;
+document.getElementById('oSearch').oninput=renderOwner;
+window.addEventListener('storage',()=>{renderOwner();if(selDate)renderForm()});
+
+/* ---------- 탭 ---------- */
+const tC=document.getElementById('tabC'),tO=document.getElementById('tabO');
+tC.onclick=()=>{tC.className='on';tO.className='';customer.style.display='';owner.style.display='none';if(selDate)renderForm()};
+tO.onclick=()=>{tO.className='on';tC.className='';owner.style.display='';customer.style.display='none';renderOwner()};
+
+renderDates();renderOwner();
+</script>
+</body>
+</html>

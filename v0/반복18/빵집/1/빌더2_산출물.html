@@ -1,0 +1,184 @@
+`/tmp/틀_ztq0h6rt/bakery.html` 파일 하나로 만들었다. 다른 파일 없이 브라우저에서 바로 열린다.
+
+```html
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:560px;margin:0 auto;padding:16px;color:#3a2a1a;background:#fffaf2}
+nav{display:flex;gap:8px;margin-bottom:16px}
+nav button{flex:1;padding:10px;border:1px solid #c9a77c;background:#fff;border-radius:8px;cursor:pointer}
+nav button.on{background:#c9a77c;color:#fff}
+h2{font-size:1.05em;margin:20px 0 8px}
+.cal-head{display:flex;justify-content:space-between;align-items:center}
+.cal-head button{border:none;background:none;font-size:1.2em;cursor:pointer}
+.grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}
+.grid .wd{font-size:.8em;color:#8a7055}
+.grid button{padding:8px 0;border:1px solid #e3d3bd;background:#fff;border-radius:6px;cursor:pointer}
+.grid button:disabled{color:#ccc;background:#f5f0e8;cursor:not-allowed;text-decoration:line-through}
+.grid button.sel{background:#8b5a2b;color:#fff}
+label.slot{display:block;padding:8px;border:1px solid #e3d3bd;border-radius:6px;margin-bottom:6px;background:#fff}
+.bread{display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid #e3d3bd;border-radius:6px;margin-bottom:6px;background:#fff}
+.bread.closed{opacity:.55}
+.bread small{color:#8a7055}
+.tag{color:#b00020;font-weight:bold}
+.bread input{width:64px;padding:4px}
+input[type=text]{width:100%;padding:8px;box-sizing:border-box}
+.primary{width:100%;padding:12px;margin-top:16px;background:#8b5a2b;color:#fff;border:none;border-radius:8px;font-size:1em;cursor:pointer}
+#err{color:#b00020}
+table{width:100%;border-collapse:collapse;background:#fff}
+td,th{border-bottom:1px solid #e3d3bd;padding:8px;text-align:left}
+</style>
+</head>
+<body>
+<nav><button id="tabC" class="on">예약 주문</button><button id="tabO">주인용 주문 목록</button></nav>
+
+<section id="cust">
+  <h2>1. 받으러 오는 날짜</h2>
+  <div class="cal-head"><button id="prev">‹</button><b id="calTitle"></b><button id="next">›</button></div>
+  <div class="grid" id="cal"></div>
+  <h2>2. 받으러 오는 시간</h2>
+  <label class="slot"><input type="radio" name="slot" value="am"> 오전 10시~12시</label>
+  <label class="slot"><input type="radio" name="slot" value="pm"> 오후 2시~5시</label>
+  <h2>3. 빵 고르기</h2>
+  <div id="breads"></div>
+  <h2>4. 이름</h2>
+  <input type="text" id="name" placeholder="받으실 분 이름">
+  <button class="primary" id="submit">예약 주문하기</button>
+  <p id="err"></p>
+  <p><small>결제는 빵을 받으실 때 매장에서 합니다.</small></p>
+</section>
+
+<section id="done" hidden>
+  <h2>예약 주문이 접수되었습니다</h2>
+  <div id="doneBody"></div>
+  <p><small>결제는 빵을 받으실 때 매장에서 합니다.</small></p>
+  <button class="primary" id="again">새 주문 하기</button>
+</section>
+
+<section id="owner" hidden>
+  <h2>받으러 오는 날짜</h2>
+  <input type="date" id="odate">
+  <div id="olist"></div>
+</section>
+
+<script>
+const BREADS=[{id:'salt',name:'소금빵',make:60},{id:'bread',name:'식빵',make:20},{id:'crois',name:'크루아상',make:30},{id:'bag',name:'바게트',make:15}]
+  .map(b=>({...b,limit:Math.floor(b.make/2)}));
+const SLOTS={am:'오전 10시~12시',pm:'오후 2시~5시'};
+const WD=['일','월','화','수','목','금','토'];
+const KEY='bakery_orders';
+const $=id=>document.getElementById(id);
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch(e){return[]}};
+const save=a=>localStorage.setItem(KEY,JSON.stringify(a));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const deadline=s=>{const d=parse(s);d.setHours(6,0,0,0);return d};
+const label=s=>{const d=parse(s);return `${d.getFullYear()}년 ${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`};
+const MAX_DAYS=13;
+
+function selectable(d){
+  const today=new Date();today.setHours(0,0,0,0);
+  const last=new Date(today);last.setDate(last.getDate()+MAX_DAYS);
+  return d.getDay()!==1 && new Date()<deadline(ymd(d)) && d<=last;
+}
+function used(date,id){return load().filter(o=>o.date===date).reduce((s,o)=>s+(o.items[id]||0),0)}
+
+let selDate=null;
+let view=new Date();view.setDate(1);
+
+function renderCal(){
+  $('calTitle').textContent=`${view.getFullYear()}년 ${view.getMonth()+1}월`;
+  const g=$('cal');g.innerHTML='';
+  WD.forEach(w=>{const e=document.createElement('div');e.className='wd';e.textContent=w;g.appendChild(e)});
+  for(let i=0;i<view.getDay();i++)g.appendChild(document.createElement('div'));
+  const days=new Date(view.getFullYear(),view.getMonth()+1,0).getDate();
+  for(let day=1;day<=days;day++){
+    const d=new Date(view.getFullYear(),view.getMonth(),day);
+    const b=document.createElement('button');b.textContent=day;
+    const s=ymd(d);
+    b.disabled=!selectable(d);
+    if(s===selDate)b.classList.add('sel');
+    b.onclick=()=>{selDate=s;renderCal();renderBreads()};
+    g.appendChild(b);
+  }
+}
+
+function renderBreads(){
+  const box=$('breads');box.innerHTML='';
+  if(!selDate){box.innerHTML='<p><small>날짜를 먼저 고르면 남은 수량이 보입니다.</small></p>'}
+  BREADS.forEach(b=>{
+    const row=document.createElement('div');row.className='bread';
+    if(!selDate){row.innerHTML=`<span>${b.name}</span>`;box.appendChild(row);return}
+    const left=b.limit-used(selDate,b.id);
+    if(left<=0){
+      row.classList.add('closed');
+      row.innerHTML=`<span>${b.name}</span><span class="tag">마감</span>`;
+    }else{
+      row.innerHTML=`<span>${b.name} <small>남은 ${left}개</small></span><input type="number" min="0" max="${left}" value="0" data-id="${b.id}">`;
+    }
+    box.appendChild(row);
+  });
+}
+
+$('prev').onclick=()=>{view.setMonth(view.getMonth()-1);renderCal()};
+$('next').onclick=()=>{view.setMonth(view.getMonth()+1);renderCal()};
+
+$('submit').onclick=()=>{
+  const err=$('err');err.textContent='';
+  const slot=document.querySelector('input[name=slot]:checked');
+  const name=$('name').value.trim();
+  if(!selDate)return err.textContent='날짜를 골라 주세요.';
+  if(!selectable(parse(selDate))){selDate=null;renderCal();renderBreads();return err.textContent='이 날짜는 예약이 마감되었습니다. 다른 날짜를 골라 주세요.'}
+  if(!slot)return err.textContent='받으러 오는 시간을 골라 주세요.';
+  const items={};
+  for(const inp of document.querySelectorAll('#breads input')){
+    const q=Math.floor(Number(inp.value)||0);
+    if(q<0)return err.textContent='수량을 다시 확인해 주세요.';
+    if(q>0)items[inp.dataset.id]=q;
+  }
+  if(!Object.keys(items).length)return err.textContent='빵을 하나 이상 골라 주세요.';
+  for(const b of BREADS){
+    if(!items[b.id])continue;
+    const left=b.limit-used(selDate,b.id);
+    if(items[b.id]>left){renderBreads();return err.textContent=left<=0?`${b.name}은(는) 마감되었습니다.`:`${b.name}은(는) ${left}개까지만 예약할 수 있습니다.`}
+  }
+  if(!name)return err.textContent='이름을 적어 주세요.';
+  const order={id:Date.now(),name,date:selDate,slot:slot.value,items,createdAt:new Date().toISOString()};
+  const all=load();all.push(order);save(all);
+  $('doneBody').innerHTML=`<p><b>${esc(name)}</b>님의 예약입니다.</p>
+    <p>받으러 오는 날짜: <b>${label(order.date)}</b><br>받으러 오는 시간: <b>${SLOTS[order.slot]}</b></p>
+    <p>주문한 빵: ${itemsText(items)}</p>`;
+  $('cust').hidden=true;$('done').hidden=false;
+};
+
+$('again').onclick=()=>{
+  selDate=null;$('name').value='';document.querySelectorAll('input[name=slot]').forEach(r=>r.checked=false);
+  $('done').hidden=true;$('cust').hidden=false;renderCal();renderBreads();
+};
+
+function esc(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+function itemsText(items){return BREADS.filter(b=>items[b.id]).map(b=>`${b.name} ${items[b.id]}개`).join(', ')}
+
+function renderOwner(){
+  const s=$('odate').value;const box=$('olist');
+  if(!s){box.innerHTML='';return}
+  if(new Date()<deadline(s)){box.innerHTML=`<p>${label(s)} 주문 목록은 그날 아침 6시에 열립니다.</p>`;return}
+  const list=load().filter(o=>o.date===s).sort((a,b)=>a.slot===b.slot?a.createdAt.localeCompare(b.createdAt):(a.slot==='am'?-1:1));
+  if(!list.length){box.innerHTML=`<p>${label(s)}에 받으러 오는 주문이 없습니다.</p>`;return}
+  box.innerHTML=`<h2>${label(s)} 주문 ${list.length}건</h2><table><tr><th>손님</th><th>빵과 수량</th><th>예약 시간</th></tr>`+
+    list.map(o=>`<tr><td>${esc(o.name)}</td><td>${itemsText(o.items)}</td><td>${SLOTS[o.slot]}</td></tr>`).join('')+'</table>';
+}
+$('odate').onchange=renderOwner;
+
+$('tabC').onclick=()=>{$('tabC').classList.add('on');$('tabO').classList.remove('on');$('owner').hidden=true;$('cust').hidden=false;$('done').hidden=true;renderCal();renderBreads()};
+$('tabO').onclick=()=>{$('tabO').classList.add('on');$('tabC').classList.remove('on');$('cust').hidden=true;$('done').hidden=true;$('owner').hidden=false;if(!$('odate').value)$('odate').value=ymd(new Date());renderOwner()};
+
+renderCal();renderBreads();
+</script>
+</body>
+</html>

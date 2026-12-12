@@ -1,0 +1,227 @@
+파일: `/tmp/틀_51rxvtoy/bakery-preorder.html`
+
+```html
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>빵집 예약 주문</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;margin:0;background:#faf6ef;color:#3a2e22}
+  header{background:#8b5a2b;color:#fff;padding:16px 20px}
+  header h1{margin:0;font-size:1.3rem}
+  header p{margin:4px 0 0;font-size:.85rem;opacity:.9}
+  nav{display:flex;gap:4px;padding:8px 12px;background:#f0e4d0}
+  nav button{flex:1;padding:10px;border:0;border-radius:6px;background:#fff;cursor:pointer;font-size:.95rem}
+  nav button.on{background:#8b5a2b;color:#fff}
+  main{max-width:640px;margin:0 auto;padding:16px}
+  section{display:none}section.on{display:block}
+  .card{background:#fff;border-radius:10px;padding:16px;margin-bottom:14px;box-shadow:0 1px 3px #0001}
+  .row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #eee}
+  .row:last-child{border-bottom:0}
+  label{display:block;margin:10px 0 4px;font-weight:600;font-size:.9rem}
+  input,select{width:100%;box-sizing:border-box;padding:9px;border:1px solid #ccc;border-radius:6px;font-size:1rem}
+  .qty{width:70px;text-align:center}
+  .btn{width:100%;padding:12px;margin-top:14px;border:0;border-radius:8px;background:#8b5a2b;color:#fff;font-size:1rem;cursor:pointer}
+  .btn.sub{background:#b23a3a}
+  .note{font-size:.82rem;color:#7a6a58}
+  .msg{padding:10px;border-radius:6px;margin-top:12px;display:none}
+  .msg.ok{display:block;background:#e5f4e3;color:#25592a}
+  .msg.err{display:block;background:#fbe4e4;color:#8a2323}
+  table{width:100%;border-collapse:collapse;font-size:.9rem}
+  th,td{text-align:left;padding:6px;border-bottom:1px solid #eee;vertical-align:top}
+  .total{font-weight:700;text-align:right;margin-top:8px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🥐 빵집 예약 주문</h1>
+  <p>결제는 빵을 받을 때 가게에서 합니다 · 전화 주문/취소는 받지 않습니다</p>
+</header>
+<nav>
+  <button data-tab="order" class="on">예약 주문</button>
+  <button data-tab="cancel">주문 취소</button>
+  <button data-tab="owner">주인 화면</button>
+</nav>
+<main>
+  <!-- 주문 -->
+  <section id="order" class="on">
+    <div class="card">
+      <strong>빵 고르기</strong>
+      <div id="productList"></div>
+      <div class="total" id="sum">합계 0원</div>
+    </div>
+    <div class="card">
+      <label for="date">수령 날짜</label>
+      <select id="date"></select>
+      <label for="time">수령 시간</label>
+      <select id="time"></select>
+      <p class="note">수령일 전날 저녁 8시까지 주문할 수 있습니다. 일요일은 휴무입니다.</p>
+      <label for="name">이름</label>
+      <input id="name" autocomplete="name">
+      <label for="phone">전화번호</label>
+      <input id="phone" inputmode="tel" placeholder="010-1234-5678" autocomplete="tel">
+      <button class="btn" id="submit">예약 주문하기</button>
+      <div class="msg" id="orderMsg"></div>
+    </div>
+  </section>
+
+  <!-- 취소 -->
+  <section id="cancel">
+    <div class="card">
+      <p class="note">주문을 바꾸려면 취소한 뒤 다시 주문해 주세요. 취소는 수령일 전날 저녁 8시까지 가능합니다.</p>
+      <label for="cNo">주문번호</label>
+      <input id="cNo">
+      <label for="cPhone">전화번호</label>
+      <input id="cPhone" inputmode="tel">
+      <button class="btn" id="find">주문 찾기</button>
+      <div id="found"></div>
+      <div class="msg" id="cancelMsg"></div>
+    </div>
+  </section>
+
+  <!-- 주인 -->
+  <section id="owner">
+    <div class="card">
+      <label for="oDate">수령 날짜</label>
+      <input type="date" id="oDate">
+      <div id="ownerSummary" style="margin-top:12px"></div>
+    </div>
+    <div class="card"><div id="ownerList"></div></div>
+  </section>
+</main>
+
+<script>
+const PRODUCTS=[
+  {id:'shokupan',name:'우유식빵',price:4500},
+  {id:'baguette',name:'바게트',price:4000},
+  {id:'croissant',name:'크루아상',price:3000},
+  {id:'saltbread',name:'소금빵',price:2500},
+  {id:'redbean',name:'단팥빵',price:2000},
+  {id:'scone',name:'스콘',price:3500}
+];
+const MAX_QTY=30, MAX_DAYS=14, OPEN='08:00', CLOSE='19:00', STEP=30, CUTOFF_HOUR=20;
+const KEY='bakery-preorders-v1';
+const $=id=>document.getElementById(id);
+const won=n=>n.toLocaleString('ko-KR')+'원';
+const WD=['일','월','화','수','목','금','토'];
+
+const load=()=>{try{return JSON.parse(localStorage.getItem(KEY))||[]}catch{return[]}};
+const save=o=>localStorage.setItem(KEY,JSON.stringify(o));
+const ymd=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parseYmd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const deadline=s=>{const d=parseYmd(s);d.setDate(d.getDate()-1);d.setHours(CUTOFF_HOUR,0,0,0);return d};
+const isOpenFor=s=>new Date()<deadline(s);
+const pretty=s=>{const d=parseYmd(s);return `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`};
+
+function pickupDates(){
+  const out=[],t=new Date();t.setHours(0,0,0,0);
+  for(let i=1;i<=MAX_DAYS;i++){
+    const d=new Date(t);d.setDate(t.getDate()+i);
+    if(d.getDay()===0)continue;
+    const s=ymd(d); if(isOpenFor(s))out.push(s);
+  }
+  return out;
+}
+function times(){
+  const out=[];let [h,m]=OPEN.split(':').map(Number);const [eh,em]=CLOSE.split(':').map(Number);
+  while(h*60+m<=eh*60+em){out.push(`${String(h).padStart(2,'0')}:${String(m).padStart(2,'0')}`);m+=STEP;h+=Math.floor(m/60);m%=60}
+  return out;
+}
+
+/* 탭 */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id===b.dataset.tab));
+  if(b.dataset.tab==='order')fillDates();
+  if(b.dataset.tab==='owner')renderOwner();
+});
+
+/* 주문 */
+$('productList').innerHTML=PRODUCTS.map(p=>`
+  <div class="row"><span>${p.name} <span class="note">${won(p.price)}</span></span>
+  <input type="number" class="qty" min="0" max="${MAX_QTY}" value="0" data-id="${p.id}"></div>`).join('');
+const qtyInputs=()=>[...document.querySelectorAll('.qty')];
+function readItems(){
+  return qtyInputs().map(i=>({id:i.dataset.id,qty:Math.floor(Number(i.value)||0)})).filter(x=>x.qty>0);
+}
+function updateSum(){
+  const s=readItems().reduce((a,x)=>a+PRODUCTS.find(p=>p.id===x.id).price*x.qty,0);
+  $('sum').textContent='합계 '+won(s)+' (가게에서 결제)';
+}
+qtyInputs().forEach(i=>i.oninput=updateSum);
+function fillDates(){
+  const cur=$('date').value,ds=pickupDates();
+  $('date').innerHTML=ds.map(s=>`<option value="${s}">${pretty(s)}</option>`).join('');
+  if(ds.includes(cur))$('date').value=cur;
+}
+$('time').innerHTML=times().map(t=>`<option>${t}</option>`).join('');
+fillDates();
+
+function msg(el,text,ok){el.className='msg '+(ok?'ok':'err');el.innerHTML=text}
+const normPhone=p=>p.replace(/[\s-]/g,'');
+const validPhone=p=>/^0\d{9,10}$/.test(normPhone(p));
+const esc=s=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+$('submit').onclick=()=>{
+  const items=readItems(),date=$('date').value,time=$('time').value,name=$('name').value.trim(),phone=$('phone').value.trim();
+  const m=$('orderMsg');
+  if(!items.length)return msg(m,'빵을 한 개 이상 골라 주세요.');
+  if(items.some(x=>x.qty>MAX_QTY))return msg(m,`한 품목은 최대 ${MAX_QTY}개까지 주문할 수 있습니다.`);
+  if(!date)return msg(m,'고를 수 있는 수령 날짜가 없습니다.');
+  if(!isOpenFor(date)){fillDates();return msg(m,'이 날짜는 주문 마감(전날 저녁 8시)이 지났습니다. 다른 날짜를 골라 주세요.')}
+  if(parseYmd(date).getDay()===0)return msg(m,'일요일은 휴무입니다.');
+  if(!name)return msg(m,'이름을 입력해 주세요.');
+  if(!validPhone(phone))return msg(m,'전화번호를 바르게 입력해 주세요.');
+  const orders=load();
+  const no=String(Date.now()).slice(-6)+Math.floor(Math.random()*10);
+  orders.push({no,date,time,name,phone:normPhone(phone),items,status:'active',createdAt:new Date().toISOString()});
+  save(orders);
+  msg(m,`주문이 접수되었습니다.<br>주문번호 <strong>${no}</strong> · ${pretty(date)} ${time} 수령<br>취소할 때 주문번호와 전화번호가 필요합니다.`,true);
+  qtyInputs().forEach(i=>i.value=0);updateSum();
+};
+
+/* 취소 */
+$('find').onclick=()=>{
+  const no=$('cNo').value.trim(),ph=normPhone($('cPhone').value.trim()),m=$('cancelMsg');
+  $('found').innerHTML='';m.className='msg';
+  const o=load().find(x=>x.no===no&&x.phone===ph);
+  if(!o)return msg(m,'주문을 찾을 수 없습니다. 주문번호와 전화번호를 확인해 주세요.');
+  const list=o.items.map(x=>`${PRODUCTS.find(p=>p.id===x.id).name} ${x.qty}개`).join(', ');
+  let html=`<div class="card" style="background:#fdf9f3;margin-top:12px">${pretty(o.date)} ${o.time} 수령<br>${list}<br>상태: ${o.status==='active'?'접수됨':'취소됨'}`;
+  if(o.status==='active'){
+    html+=isOpenFor(o.date)?`<button class="btn sub" id="doCancel">이 주문 취소하기</button>`:`<p class="note">취소 마감(수령 전날 저녁 8시)이 지나 취소할 수 없습니다.</p>`;
+  }
+  $('found').innerHTML=html+'</div>';
+  const b=$('doCancel');
+  if(b)b.onclick=()=>{
+    const orders=load(),t=orders.find(x=>x.no===o.no);
+    if(!isOpenFor(t.date))return msg(m,'취소 마감이 지났습니다.');
+    t.status='cancelled';t.cancelledAt=new Date().toISOString();save(orders);
+    $('found').innerHTML='';msg(m,'주문이 취소되었습니다.',true);
+  };
+};
+
+/* 주인 화면 */
+$('oDate').value=ymd(new Date());
+$('oDate').onchange=renderOwner;
+function renderOwner(){
+  const d=$('oDate').value;
+  const all=load().filter(o=>o.date===d);
+  const act=all.filter(o=>o.status==='active').sort((a,b)=>a.time.localeCompare(b.time));
+  const cancelled=all.length-act.length;
+  const tot={};act.forEach(o=>o.items.forEach(x=>tot[x.id]=(tot[x.id]||0)+x.qty));
+  $('ownerSummary').innerHTML=`<strong>${d?pretty(d):''} 수령 주문 ${act.length}건</strong>`+
+    (cancelled?` <span class="note">(취소 ${cancelled}건 제외)</span>`:'')+
+    (act.length?'<table style="margin-top:8px"><tr><th>품목</th><th>합계 수량</th></tr>'+
+      PRODUCTS.filter(p=>tot[p.id]).map(p=>`<tr><td>${p.name}</td><td>${tot[p.id]}개</td></tr>`).join('')+'</table>':'');
+  $('ownerList').innerHTML=act.length?'<table><tr><th>시간</th><th>손님</th><th>품목</th><th>금액</th></tr>'+
+    act.map(o=>{
+      const amt=o.items.reduce((a,x)=>a+PRODUCTS.find(p=>p.id===x.id).price*x.qty,0);
+      return `<tr><td>${o.time}</td><td>${esc(o.name)}<br><span class="note">${o.phone}<br>#${o.no}</span></td><td>${o.items.map(x=>`${PRODUCTS.find(p=>p.id===x.id).name} ${x.qty}`).join('<br>')}</td><td>${won(amt)}</td></tr>`;
+    }).join('')+'</table>':'<p class="note">이 날짜에 받은 주문이 없습니다.</p>';
+}
+</script>
+</body>
+</html>

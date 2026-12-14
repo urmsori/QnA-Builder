@@ -25,11 +25,15 @@ SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT = "진행", "정의 트
 OUTPUT_SECTIONS = [SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT]
 
 
-def call(prompt, model=None, timeout=900, retries=8):
+def call(prompt, model=None, timeout=900, retries=8, thinking=True):
+    env = os.environ.copy()
+    if not thinking:
+        env["CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"] = "1"
+        env["CLAUDE_CODE_EXTRA_BODY"] = '{"thinking":{"type":"disabled"}}'
     for n in range(retries):
         try:
-            r = subprocess.run(["claude", "-p", "--tools", ""] + (["--model", model] if model else []),
-                               input=prompt, text=True, capture_output=True, timeout=timeout, cwd=WORKDIR)
+            r = subprocess.run(["claude", "-p", "--tools", "", "--strict-mcp-config"] + (["--model", model] if model else []),
+                               input=prompt, text=True, capture_output=True, timeout=timeout, cwd=WORKDIR, env=env)
             out = r.stdout.strip()
             if r.returncode == 0 and out:
                 return out
@@ -224,7 +228,7 @@ def cmd_run(a):
 
     while True:
         t0 = time.time()
-        r = split_sections(call(maker_input(prompt, doc, materials, turns, incoming, a.window), model=a.model), OUTPUT_SECTIONS)
+        r = split_sections(call(maker_input(prompt, doc, materials, turns, incoming, a.window), model=a.model, thinking=not a.no_thinking), OUTPUT_SECTIONS)
         turn += 1
         missing = [k for k, v in r.items() if v is None]
         if missing:
@@ -359,6 +363,7 @@ def main():
     r.add_argument("--init-material", action="append", default=[], help="처음부터 있는 자료")
     r.add_argument("--reference-note", help="답변자에게 붙여 줄 참고 노트")
     r.add_argument("--no-grade", action="store_true")
+    r.add_argument("--no-thinking", action="store_true", help="만드는 쪽의 추론을 끈다. 끌 수 있는 모델(haiku)에서만 된다")
     r.add_argument("--window", type=int, default=0, help="만드는 쪽에 주는 문답을 최근 N개 말로 줄임. 0이면 전부")
     r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
     r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")

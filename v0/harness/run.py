@@ -8,9 +8,10 @@
 하네스가 정하는 것은 되도록 없게 한다.
 - 만드는 쪽 AI가 받는 것: 생성된 프롬프트, 그리고 노트의 용어로 이름 붙인 정의 트리, 남은 일, 기록, 자료, 문답, 들어온 말.
 - 만드는 쪽 출력은 노트의 출력 포맷대로 읽는다. 포맷을 어긴 출력은 고쳐 주지 않고 편집_오류.md에 남긴다.
-- 하네스 쪽에 고정된 글은 harness/요청/ 의 세 파일뿐이다.
-  빌더.md   프롬프트를 처음 만들 때 빌더에게 주는 요청 (빌더의 프롬프트가 아직 없으므로)
-  답변자.md 시나리오 속 사람을 맡기는 요청 (테스트 장치)
+- 프롬프트는 노트의 산출물 정의대로, 역할을 맡는 AI마다 하나씩 만든다 (vX.Y.Z/프롬프트/AI이름.md).
+- 답변자 AI도 생성된 답변자 프롬프트를 쓰고, 그 사람의 사정은 시나리오에서 받는다.
+- 하네스 쪽에 고정된 글은 harness/요청/ 의 두 파일뿐이다.
+  빌더.md   프롬프트를 만들 때 빌더에게 주는 요청
   채점.md   채점 요청 (테스트 장치)
 """
 import argparse, os, re, subprocess, sys, tempfile, time
@@ -148,17 +149,23 @@ def apply_edits(tree, edits, errors, turn):
 # ---------- prompt ----------
 
 def cmd_prompt(a):
-    raw = call(fill("빌더.md", 역할=a.roles, 노트=read(a.note)), model=a.model, timeout=1800)
-    s = split_sections(raw, ["되물음", "짐작", "산출물"])
-    if s["산출물"] is None:
+    participants = "\n".join(f"- {x.strip()}" for x in a.participants.split(";"))
+    raw = call(fill("빌더.md", 참여=participants, 노트=read(a.note)), model=a.model, timeout=1800)
+    heads = [(m.start(), m.end(), m.group(1).strip()) for m in re.finditer(r"^===\s*(.+?)\s*===\s*$", raw, re.M)]
+    made = []
+    for i, (_, e, name) in enumerate(heads):
+        body = raw[e:heads[i + 1][0] if i + 1 < len(heads) else len(raw)].strip()
+        m = re.match(r"프롬프트\s*:\s*(.+)", name)
+        if m:
+            fname = m.group(1).strip()
+            write(os.path.join(a.out, "프롬프트", fname + ".md"), re.sub(r"^```\w*\n|\n```$", "", body) + "\n")
+            made.append(fname)
+        elif name in ("되물음", "짐작"):
+            append(os.path.join(a.out, "프롬프트_되물음_짐작.md"), f"## {name}\n{body}\n\n")
+    if not made:
         write(os.path.join(a.out, "프롬프트_원문.md"), raw)
-        sys.exit("[harness] 빌더 출력에 산출물 섹션이 없다. 프롬프트_원문.md를 볼 것")
-    body = re.sub(r"^```\w*\n|\n```$", "", s["산출물"].strip())
-    write(os.path.join(a.out, "프롬프트.md"), body + "\n")
-    write(os.path.join(a.out, "프롬프트_되물음_짐작.md"),
-          f"## 되물음\n{s['되물음'] or ''}\n\n## 짐작\n{s['짐작'] or ''}\n")
-    missing = [n for n in OUTPUT_SECTIONS if f"==={n}===" not in body]
-    print(f"[harness] 프롬프트 {len(body.splitlines())}줄" + (f", 출력 포맷 섹션이 빠짐: {missing}" if missing else ""))
+        sys.exit("[harness] 빌더 출력에 프롬프트 섹션이 없다. 프롬프트_원문.md를 볼 것")
+    print(f"[harness] 프롬프트: {made}")
 
 
 # ---------- run ----------
@@ -171,11 +178,16 @@ def maker_input(prompt, doc, materials, turns, incoming):
                         block("자료", "\n\n".join(materials)), block("문답", "\n".join(turns)), block("들어온 말", incoming)]) + "\n"
 
 
+def answerer_input(prompt, scenario, turns, said):
+    return "\n\n".join([prompt, "---", f"[시나리오]\n{scenario}", f"[문답]\n" + "\n".join(turns), f"[들어온 말]\n만드는 쪽: {said}"]) + "\n"
+
+
 def cmd_run(a):
     out = a.out
     os.makedirs(os.path.join(out, "정리_이력"), exist_ok=True)
     start = time.time()
-    prompt = read(a.prompt)
+    prompt = read(a.maker_prompt)
+    answerer = read(a.answerer_prompt)
     scenario = read(a.scenario)
     if a.reference_note:
         scenario += "\n\n[참고 노트]\n" + read(a.reference_note)
@@ -215,7 +227,7 @@ def cmd_run(a):
         if answers >= a.max_answers:
             reason = f"최대 답변 수({a.max_answers})에 도달"; break
         turns.append(f"[{turn}] 만드는 쪽: {said}")
-        ans = call(fill("답변자.md", 시나리오=scenario, 문답="\n".join(turns), 말=said, n=str(answers + 1)), model=a.answerer_model)
+        ans = call(answerer_input(answerer, scenario, turns, said), model=a.answerer_model)
         answers += 1
         turn += 1
         turns.append(f"[{turn}] 답변자: {ans}")
@@ -237,7 +249,7 @@ def cmd_run(a):
     c = {k: v or "" for k, v in c.items()}
     write(os.path.join(out, "결과.md"), f"""# 결과
 
-- 프롬프트: {a.prompt}
+- 프롬프트: {a.maker_prompt}, {a.answerer_prompt}
 - 모델: 만드는 쪽 {a.model}, 답변자 {a.answerer_model}, 채점 {GRADER_MODEL or "기본"}
 - 시나리오: {a.scenario}
 - 종료 이유: {reason}
@@ -268,11 +280,12 @@ def main():
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("prompt", help="정리노트로 프롬프트를 만든다")
     p.add_argument("--note", required=True)
-    p.add_argument("--roles", required=True, help="프롬프트를 받을 AI가 맡는 역할, 예: '진행자, 정리자, 질문자, 제안자, 평가자'")
+    p.add_argument("--participants", required=True, help="참여 AI와 역할, ';'로 나눔. 예: '만드는 쪽: 진행자, 정리자, 질문자, 제안자, 평가자; 답변자: 답변자; 빌더: 빌더'")
     p.add_argument("--out", required=True)
     p.add_argument("--model", default="haiku")
     r = sub.add_parser("run", help="프롬프트로 시나리오 문답을 돌린다")
-    r.add_argument("--prompt", required=True)
+    r.add_argument("--maker-prompt", required=True, help="만드는 쪽 AI의 프롬프트")
+    r.add_argument("--answerer-prompt", required=True, help="답변자 AI의 프롬프트")
     r.add_argument("--scenario", required=True)
     r.add_argument("--out", required=True)
     r.add_argument("--max-answers", type=int, default=60)

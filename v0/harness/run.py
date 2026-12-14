@@ -132,13 +132,21 @@ def apply_edits(tree, edits, errors, turn):
                 errors.append(f"[{turn}] {head}: 항목을 하나로 찾지 못함 또는 항목 하나가 아님"); continue
             items[i:i + 1] = new
         elif op == "추가":
+            # 편집_포맷.md: <path>는 새 항목 자신의 path. 위 항목은 마지막 이름을 뺀 path.
+            names = [x.strip() for x in path.split(">")]
             if not new:
                 errors.append(f"[{turn}] {head}: 아래에 항목이 없음"); continue
+            if new[0][1].strip() != names[-1]:
+                errors.append(f"[{turn}] {head}: path 끝 이름과 항목 제목이 다름"); continue
             if not items:
                 items = new; continue
-            i = find_item(items, path)
+            if len(names) < 2:
+                errors.append(f"[{turn}] {head}: 위 항목이 없는 path"); continue
+            i = find_item(items, " > ".join(names[:-1]))
             if i is None:
                 errors.append(f"[{turn}] {head}: 위 항목을 하나로 찾지 못함"); continue
+            if find_item(items, path) is not None:
+                errors.append(f"[{turn}] {head}: 이미 있는 항목"); continue
             j = subtree_end(items, i)
             items[j:j] = new
         else:
@@ -148,7 +156,15 @@ def apply_edits(tree, edits, errors, turn):
 
 # ---------- prompt ----------
 
+def check_edit_format(note):
+    want = [l for l in read(os.path.join(HERE, "편집_포맷.md")).splitlines() if l.startswith("- ")]
+    missing = [l for l in want if l not in note]
+    if missing:
+        sys.exit("[harness] 노트의 정의 트리 수정 포맷이 하네스가 따르는 포맷(harness/편집_포맷.md)과 다르다. 하네스를 노트에 맞춘 뒤 돌릴 것:\n" + "\n".join(missing))
+
+
 def cmd_prompt(a):
+    check_edit_format(read(a.note))
     participants = "\n".join(f"- {x.strip()}" for x in a.participants.split(";"))
     raw = call(fill("빌더.md", 참여=participants, 노트=read(a.note)), model=a.model, timeout=1800)
     heads = [(m.start(), m.end(), m.group(1).strip()) for m in re.finditer(r"^===\s*(.+?)\s*===\s*$", raw, re.M)]

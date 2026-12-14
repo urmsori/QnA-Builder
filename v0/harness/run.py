@@ -186,7 +186,9 @@ def cmd_prompt(a):
 
 # ---------- run ----------
 
-def maker_input(prompt, doc, materials, turns, incoming):
+def maker_input(prompt, doc, materials, turns, incoming, window):
+    if window:
+        turns = turns[-window:]
     def block(name, text):
         return f"[{name}]\n{text if text.strip() else '(없음)'}"
     return "\n\n".join([prompt, "---",
@@ -199,8 +201,10 @@ def answerer_input(prompt, scenario, turns, said):
 
 
 def cmd_run(a):
+    if a.repeat > 1:
+        return run_many(a)
     out = a.out
-    os.makedirs(os.path.join(out, "정리_이력"), exist_ok=True)
+    os.makedirs(out, exist_ok=True)
     start = time.time()
     prompt = read(a.maker_prompt)
     answerer = read(a.answerer_prompt)
@@ -214,12 +218,13 @@ def cmd_run(a):
     turns, errors = [f"[1] 답변자: {first}"], []
     incoming = f"답변자: {first}"
     transcript_file = os.path.join(out, "문답.md")
-    write(transcript_file, f"## 1 답변자\n{first}\n\n")
+    log = []  # 문답.md는 끝날 때 한 번 쓴다
+    log.append(f"## 1 답변자\n{first}\n\n")
     turn, answers, reason = 1, 0, ""
 
     while True:
         t0 = time.time()
-        r = split_sections(call(maker_input(prompt, doc, materials, turns, incoming), model=a.model), OUTPUT_SECTIONS)
+        r = split_sections(call(maker_input(prompt, doc, materials, turns, incoming, a.window), model=a.model), OUTPUT_SECTIONS)
         turn += 1
         missing = [k for k, v in r.items() if v is None]
         if missing:
@@ -230,11 +235,8 @@ def cmd_run(a):
             doc["남은 일"] = r[SEC_REMAINING]
         if r[SEC_LOG] and r[SEC_LOG] != "없음":
             doc["기록"] = (doc["기록"] + "\n" + r[SEC_LOG]).strip()
-        for k, fname in [("정의 트리", "정의트리"), ("남은 일", "남은일"), ("기록", "기록")]:
-            write(os.path.join(out, fname + ".md"), doc[k] + "\n")
-        write(os.path.join(out, "정리_이력", f"{turn:03d}.md"), doc["정의 트리"] + "\n")
         said = (r[SEC_NEXT] or "").strip()
-        append(transcript_file, f"## {turn} 만드는 쪽\n### 진행\n{r[SEC_PROGRESS] or ''}\n### 정의 트리 수정\n{r[SEC_TREE] or ''}\n### 다음 말\n{said}\n\n")
+        log.append(f"## {turn} 만드는 쪽\n### 진행\n{r[SEC_PROGRESS] or ''}\n### 정의 트리 수정\n{r[SEC_TREE] or ''}\n### 다음 말\n{said}\n\n")
         t1 = time.time()
         if said == "멈춤":
             reason = "만드는 쪽이 멈춤"; break
@@ -247,12 +249,14 @@ def cmd_run(a):
         answers += 1
         turn += 1
         turns.append(f"[{turn}] 답변자: {ans}")
-        append(transcript_file, f"## {turn} 답변자\n{ans}\n\n")
+        log.append(f"## {turn} 답변자\n{ans}\n\n")
         incoming = f"답변자: {ans}"
         for m in re.finditer(r"```\w*\n(.+?)\n```", ans, re.S):
             materials.append(m.group(1))
-        print(f"[harness] {turn} 만드는 쪽 {t1-t0:.0f}초, 답변자 {time.time()-t1:.0f}초", flush=True)
 
+    write(transcript_file, "".join(log))
+    for k, fname in [("정의 트리", "정의트리"), ("남은 일", "남은일"), ("기록", "기록")]:
+        write(os.path.join(out, fname + ".md"), doc[k] + "\n")
     write(os.path.join(out, "종료.md"), f"종료 이유: {reason}\n답변 수: {answers}\n문답 시간: {time.time()-start:.0f}초\n")
     if errors:
         write(os.path.join(out, "편집_오류.md"), "\n".join("- " + x for x in errors) + "\n")
@@ -291,6 +295,50 @@ def cmd_run(a):
 """)
 
 
+RESULT_KEYS = [("나온", "문답에서 나온 숨은 사정"), ("바른", "정리에 바르게 들어간 숨은 사정"), ("지어낸", "지어낸 것"),
+               ("여러 개", "한 번에 여러 개 물음"), ("다시", "이미 답한 것을 다시 물음"), ("편집 오류", "편집 오류"), ("답변", "답변 수")]
+
+
+def run_many(a):
+    """같은 조건의 문답을 --repeat 번 동시에 돌리고 out/요약.md에 평균을 쓴다."""
+    import copy, statistics
+    from concurrent.futures import ThreadPoolExecutor
+    def one(i):
+        b = copy.copy(a); b.repeat = 1; b.out = os.path.join(a.out, str(i))
+        try:
+            cmd_run(b)
+        except Exception as e:
+            sys.stderr.write(f"[harness] {b.out} 실패: {e}\n")
+    start = time.time()
+    with ThreadPoolExecutor(a.parallel or a.repeat) as ex:
+        list(ex.map(one, range(1, a.repeat + 1)))
+    rows = []
+    for i in range(1, a.repeat + 1):
+        f = os.path.join(a.out, str(i), "결과.md")
+        if not os.path.exists(f):
+            continue
+        t = read(f); row = {}
+        for k, label in RESULT_KEYS:
+            m = re.search(rf"^- {label}: *(\d+)", t, re.M)
+            row[k] = int(m.group(1)) if m else None
+        rows.append((i, row))
+    lines = [f"# 요약\n", f"- 돌린 수: {len(rows)}/{a.repeat}, 걸린 시간: {time.time()-start:.0f}초\n",
+             "| 번 | " + " | ".join(k for k, _ in RESULT_KEYS) + " |", "|" + "---|" * (len(RESULT_KEYS) + 1)]
+    for i, row in rows:
+        lines.append(f"| {i} | " + " | ".join(str(row[k]) for k, _ in RESULT_KEYS) + " |")
+    means = []
+    for k, _ in RESULT_KEYS:
+        v = [row[k] for _, row in rows if row[k] is not None]
+        if v:
+            se = statistics.stdev(v) / len(v) ** 0.5 if len(v) > 1 else 0
+            means.append(f"{statistics.mean(v):.1f}±{se:.1f}")
+        else:
+            means.append("-")
+    lines.append("| 평균±SE | " + " | ".join(means) + " |")
+    write(os.path.join(a.out, "요약.md"), "\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -311,6 +359,9 @@ def main():
     r.add_argument("--init-material", action="append", default=[], help="처음부터 있는 자료")
     r.add_argument("--reference-note", help="답변자에게 붙여 줄 참고 노트")
     r.add_argument("--no-grade", action="store_true")
+    r.add_argument("--window", type=int, default=0, help="만드는 쪽에 주는 문답을 최근 N개 말로 줄임. 0이면 전부")
+    r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
+    r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")
     a = ap.parse_args()
     cmd_prompt(a) if a.cmd == "prompt" else cmd_run(a)
 

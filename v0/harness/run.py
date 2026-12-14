@@ -26,14 +26,21 @@ SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT = "진행", "정의 트
 OUTPUT_SECTIONS = [SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT]
 
 
-def call(prompt, model=None, timeout=900, retries=8, thinking=True):
+def call(prompt, model=None, timeout=900, retries=8, thinking=True, system=None):
+    """system을 주면 claude 기본 시스템 프롬프트 대신 그 글을 시스템 프롬프트로 쓴다."""
     env = os.environ.copy()
+    extra = []
+    if system is not None:
+        fd, path = tempfile.mkstemp(suffix=".md", dir=WORKDIR)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(system)
+        extra = ["--system-prompt-file", path]
     if not thinking:
         env["CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"] = "1"
         env["CLAUDE_CODE_EXTRA_BODY"] = '{"thinking":{"type":"disabled"}}'
     for n in range(retries):
         try:
-            r = subprocess.run(["claude", "-p", "--tools", "", "--strict-mcp-config"] + (["--model", model] if model else []),
+            r = subprocess.run(["claude", "-p", "--tools", "", "--strict-mcp-config"] + extra + (["--model", model] if model else []),
                                input=prompt, text=True, capture_output=True, timeout=timeout, cwd=WORKDIR, env=env)
             out = r.stdout.strip()
             if r.returncode == 0 and out:
@@ -196,13 +203,14 @@ def cmd_prompt(a):
 # - 빌더는 정의 트리만 본다. 나머지 역할은 정리, 자료, 산출물, 문답을 본다. 답변자는 시나리오도 받는다.
 
 def block(name, text):
-    return f"[{name}]\n{text if text and text.strip() else '(없음)'}"
+    # 입력도 노트의 섹션 꼴("===이름===")로 준다
+    return f"==={name}===\n{text if text and text.strip() else '(없음)'}"
 
 
-def role_input(prompt, doc, materials, turns, incoming, window, extra=()):
+def role_input(doc, materials, turns, incoming, window, extra=()):
     if window:
         turns = turns[-window:]
-    return "\n\n".join([prompt, "---", *extra,
+    return "\n\n".join([*extra,
                         block("정의 트리", doc["정의 트리"]), block("남은 일", doc["남은 일"]), block("기록", doc["기록"]),
                         block("자료", "\n\n".join(materials)), block("산출물", doc["산출물"]),
                         block("문답", "\n".join(turns)), block("들어온 말", incoming)]) + "\n"
@@ -258,7 +266,7 @@ def cmd_run(a):
     while True:
         if calls >= max_calls:
             reason = f"최대 호출 수({max_calls})에 도달"; break
-        raw = call(role_input(prompts[a.lead], doc, materials, turns, incoming, a.window), model=a.model, thinking=think)
+        raw = call(role_input(doc, materials, turns, incoming, a.window), model=a.model, thinking=think, system=prompts[a.lead])
         r = split_sections(raw, OUTPUT_SECTIONS)
         calls += 1
         apply_output(doc, r, errors, turn, a.lead, raw)
@@ -272,8 +280,8 @@ def cmd_run(a):
         if route == a.answerer:
             if answers >= a.max_answers:
                 reason = f"최대 답변 수({a.max_answers})에 도달"; break
-            ans = call(role_input(prompts[a.answerer], doc, materials, turns, incoming, a.window, extra=[block("시나리오", scenario)]),
-                       model=a.answerer_model, thinking=think)
+            ans = call(role_input(doc, materials, turns, incoming, a.window, extra=[block("시나리오", scenario)]),
+                       model=a.answerer_model, thinking=think, system=prompts[a.answerer])
             calls += 1; answers += 1; turn += 1
             turns.append(f"[{turn}] {a.answerer}: {ans}")
             log.append(f"## {turn} {a.answerer}\n{ans}\n\n")
@@ -281,21 +289,21 @@ def cmd_run(a):
             for m in re.finditer(r"```\w*\n(.+?)\n```", ans, re.S):
                 materials.append(m.group(1))
         elif route == a.builder:
-            made = call(prompts[a.builder] + "\n\n---\n\n" + block("정의 트리", doc["정의 트리"]) + "\n", model=a.builder_model)
+            made = call(block("정의 트리", doc["정의 트리"]) + "\n", model=a.builder_model, system=prompts[a.builder])
             calls += 1; turn += 1
             doc["산출물"] = made
             log.append(f"## {turn} {a.builder}\n{made}\n\n")
             incoming = f"{a.builder}: {made}"
         else:
-            raw = call(role_input(prompts[route], doc, materials, turns, incoming, a.window), model=a.model, thinking=think)
+            raw = call(role_input(doc, materials, turns, incoming, a.window), model=a.model, thinking=think, system=prompts[route])
             r2 = split_sections(raw, OUTPUT_SECTIONS)
             calls += 1; turn += 1
             apply_output(doc, r2, errors, turn, route, raw)
             said = (r2[SEC_NEXT] or "").strip()
             log.append(f"## {turn} {route}\n### 진행\n{r2[SEC_PROGRESS] or ''}\n### 정의 트리 수정\n{r2[SEC_TREE] or ''}\n### 다음 말\n{said}\n\n")
-            if said and said != "멈춤":
+            if said:
                 turns.append(f"[{turn}] {route}: {said}")
-            incoming = f"{route}: {said}"
+            incoming = f"{route}:\n{raw.strip()}"  # 그 역할이 낸 출력 전체가 진행자에게 들어온 말이 된다
 
     write(os.path.join(out, "문답.md"), "".join(log))
     for k, fname in [("정의 트리", "정의트리"), ("남은 일", "남은일"), ("기록", "기록"), ("산출물", "산출물")]:

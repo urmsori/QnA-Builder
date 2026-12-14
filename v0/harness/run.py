@@ -209,9 +209,11 @@ def role_input(prompt, doc, materials, turns, incoming, window, extra=()):
 
 
 def apply_output(doc, r, errors, turn, role, raw=""):
-    missing = [k for k, v in r.items() if v is None]
-    if missing:
-        errors.append(f"[{turn} {role}] 출력 포맷 섹션이 빠짐: {missing} 출력 앞부분: {raw[:300]!r}")
+    # 노트의 출력 포맷: 역할마다 내는 섹션이 다르다. 하네스는 낸 섹션만 반영하고, 섹션이 하나도 없거나 섹션 밖에 글이 있으면 오류로 남긴다.
+    if all(v is None for v in r.values()):
+        errors.append(f"[{turn} {role}] 출력 포맷 섹션이 없음. 출력 앞부분: {raw[:300]!r}")
+    elif raw.strip() and not raw.lstrip().startswith("==="):
+        errors.append(f"[{turn} {role}] 섹션 밖의 글: {raw.strip()[:80]!r}")
     if r[SEC_TREE] is not None:
         doc["정의 트리"] = apply_edits(doc["정의 트리"], r[SEC_TREE], errors, f"{turn} {role}")
     if r[SEC_REMAINING] is not None and r[SEC_REMAINING] != "그대로":
@@ -262,7 +264,7 @@ def cmd_run(a):
         apply_output(doc, r, errors, turn, a.lead, raw)
         route = routed_role(r[SEC_PROGRESS], roles, a.lead)
         log.append(f"### {a.lead}: {(r[SEC_PROGRESS] or '').strip()}\n\n")
-        if (r[SEC_NEXT] or "").strip() == "멈춤":
+        if route is None and "멈춤" in (r[SEC_PROGRESS] or ""):
             reason = f"{a.lead}가 멈춤"; break
         if route is None:
             reason = f"{a.lead}가 건넬 역할을 적지 않음"; errors.append(f"[{turn}] {reason}: {r[SEC_PROGRESS]!r}"); break

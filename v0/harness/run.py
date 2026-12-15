@@ -266,7 +266,7 @@ def cmd_run(a):
     while True:
         if calls >= max_calls:
             reason = f"최대 호출 수({max_calls})에 도달"; break
-        raw = call(role_input(doc, materials, turns, incoming, a.window), model=a.model, thinking=think, system=prompts[a.lead])
+        raw = call(role_input(doc, materials, turns, incoming, a.window), model=a.model, thinking=think or a.lead_thinking, system=prompts[a.lead])
         r = split_sections(raw, OUTPUT_SECTIONS)
         calls += 1
         apply_output(doc, r, errors, turn, a.lead, raw)
@@ -422,6 +422,7 @@ def main():
     r.add_argument("--reference-note", help="답변자에게 붙여 줄 참고 노트")
     r.add_argument("--no-grade", action="store_true")
     r.add_argument("--no-thinking", action="store_true", help="빌더를 뺀 역할의 추론을 끈다. 끌 수 있는 모델(haiku)에서만 된다")
+    r.add_argument("--lead-thinking", action="store_true", help="--no-thinking이어도 진행자만 추론을 켠다")
     r.add_argument("--window", type=int, default=0, help="만드는 쪽에 주는 문답을 최근 N개 말로 줄임. 0이면 전부")
     r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
     r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")

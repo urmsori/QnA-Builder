@@ -155,7 +155,9 @@ def apply_edits(tree, edits, errors, turn):
                 items[i] = (d, n, f"{'#' * d} {n}\n{body}")
                 continue
             if not items:
-                items = [(1, names[-1], f"# {names[-1]}\n{body}".strip())]; continue
+                # 편집_포맷.md: 새 항목의 위 항목이 없으면 위 항목도 이름만 있는 항목으로 선다. 빈 정의 트리에서는 path의 맨 앞 이름이 맨 위 항목이다
+                items = [(k + 1, nm, f"{'#' * (k + 1)} {nm}" + (f"\n{body}" if k == len(names) - 1 and body else "")) for k, nm in enumerate(names)]
+                continue
             # 편집_포맷.md: 새 항목의 위 항목이 없으면 위 항목도 이름만 있는 항목으로 선다
             k0 = next((k for k in range(len(names) - 1, 0, -1) if find_item(items, " > ".join(names[:k])) is not None), None)
             if k0 is None:

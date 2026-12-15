@@ -226,8 +226,8 @@ def note_item(items, name):
     return found[0]
 
 
-def arrow_line(item, left):
-    m = re.search(rf"^- {re.escape(left)} → (.+)$", item["own"], re.M)
+def arrow_line(item, left, part="own"):
+    m = re.search(rf"^- {re.escape(left)} → (.+)$", item[part], re.M)
     return m.group(1).strip() if m else None
 
 
@@ -290,7 +290,7 @@ def role_input(names, values):
 
 
 def input_sections(nitems, who):
-    return re.findall(r'"([^"]+)"', arrow_line(note_item(nitems, "입력 포맷"), f"{who} 받는 섹션") or "")
+    return re.findall(r'"([^"]+)"', arrow_line(note_item(nitems, "입력 포맷"), f"{who} 받는 섹션", "sub") or "")
 
 
 def drop_unlisted(r, allowed, errors, turn, role):
@@ -340,7 +340,7 @@ def cmd_run(a):
         if x not in prompts:
             sys.exit(f"[harness] {a.prompts}에 {x} 프롬프트가 없다")
     # 노트의 "정해진 건넴" 항목: 낸 역할과 낸 것만으로 받을 역할이 정해지는 건넴은 하네스가 따른다
-    fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["own"], re.M))
+    fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["sub"], re.M))
     stuck = "건넬 수 없음"
     sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
     sec_other = input_sections(nitems, "다른 역할이")

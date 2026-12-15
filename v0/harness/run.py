@@ -364,6 +364,10 @@ def cmd_run(a):
     while True:
         # 도는 동안 밖에서 볼 수 있게 한 줄씩 남긴다
         append(os.path.join(out, "진행.md"), f"- 호출 {calls}, 답변 {answers}, 오류 {len(errors)}, 트리 {len(parse_items(doc['정의 트리']))}항목 {len(re.findall(r'^- ', doc['정의 트리'], re.M))}줄, 시간 {time.time()-start:.0f}초, 다음 {route}\n")
+        # 도는 동안 문답 기록도 남겨, 중간에 끝내도 볼 수 있게 한다
+        write(os.path.join(out, "문답.md"), "".join(log))
+        if errors:
+            write(os.path.join(out, "편집_오류.md"), "\n".join("- " + x for x in errors) + "\n")
         if calls >= max_calls:
             reason = f"최대 호출 수({max_calls})에 도달"; break
         if route == a.lead:

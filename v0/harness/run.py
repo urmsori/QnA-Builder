@@ -20,6 +20,8 @@ import argparse, os, re, subprocess, sys, tempfile, time
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORKDIR = tempfile.mkdtemp(prefix="harness_")
 GRADER_MODEL = os.environ.get("GRADER_MODEL")
+LEAK_ENV = {"CLAUDE_CODE_USER_EMAIL", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_REMOTE_SESSION_ID", "CLAUDE_CODE_REMOTE",
+            "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_OWNER"}
 
 # 노트의 출력 포맷에 정의된 섹션 이름. 하네스는 이 이름으로만 읽는다.
 SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT = "진행", "정의 트리 수정", "남은 일 수정", "기록 추가", "다음 말"
@@ -28,7 +30,8 @@ OUTPUT_SECTIONS = [SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT]
 
 def call(prompt, model=None, timeout=900, retries=8, thinking=True, system=None):
     """system을 주면 claude 기본 시스템 프롬프트 대신 그 글을 시스템 프롬프트로 쓴다."""
-    env = os.environ.copy()
+    # 이 세션의 환경 변수를 물려받으면 claude가 입력에 세션 안내 글을 덧붙인다. 역할 AI가 그 글을 보지 않게 뺀다.
+    env = {k: v for k, v in os.environ.items() if k not in LEAK_ENV}
     extra = []
     if system is not None:
         fd, path = tempfile.mkstemp(suffix=".md", dir=WORKDIR)
@@ -132,7 +135,11 @@ def apply_edits(tree, edits, errors, turn):
         head, body = parts[k].strip(), parts[k + 1].strip()
         m = re.match(r"@(\S+)\s*(.*)", head)
         op, path = m.group(1), m.group(2).strip()
-        new = parse_items(body)
+        names = [x.strip() for x in path.split(">")]
+        # 편집_포맷.md: 제목 줄은 적지 않는다. path 끝의 이름이 제목이 된다.
+        body = re.sub(r"\A#+[^\n]*\n?", "", body).strip()
+        if re.search(r"^#+ ", body, re.M):
+            errors.append(f"[{turn}] {head}: 아래에 항목이 하나가 아님"); continue
         if op == "삭제":
             i = find_item(items, path)
             if i is None or body:
@@ -140,18 +147,16 @@ def apply_edits(tree, edits, errors, turn):
             del items[i:subtree_end(items, i)]
         elif op == "수정":
             i = find_item(items, path)
-            if i is None or len(new) != 1:
-                errors.append(f"[{turn}] {head}: 항목을 하나로 찾지 못함 또는 항목 하나가 아님"); continue
-            items[i:i + 1] = new
+            if i is None or not body:
+                errors.append(f"[{turn}] {head}: 항목을 하나로 찾지 못함 또는 아래에 글이 없음"); continue
+            d, n, _ = items[i]
+            items[i] = (d, n, f"{'#' * d} {n}\n{body}")
         elif op == "추가":
             # 편집_포맷.md: <path>는 새 항목 자신의 path. 위 항목은 마지막 이름을 뺀 path.
-            names = [x.strip() for x in path.split(">")]
-            if not new:
-                errors.append(f"[{turn}] {head}: 아래에 항목이 없음"); continue
-            if new[0][1].strip() != names[-1]:
-                errors.append(f"[{turn}] {head}: path 끝 이름과 항목 제목이 다름"); continue
+            if not body:
+                errors.append(f"[{turn}] {head}: 아래에 글이 없음"); continue
             if not items:
-                items = new; continue
+                items = [(1, names[-1], f"# {names[-1]}\n{body}")]; continue
             if len(names) < 2:
                 errors.append(f"[{turn}] {head}: 위 항목이 없는 path"); continue
             i = find_item(items, " > ".join(names[:-1]))
@@ -159,6 +164,7 @@ def apply_edits(tree, edits, errors, turn):
                 errors.append(f"[{turn}] {head}: 위 항목을 하나로 찾지 못함"); continue
             if find_item(items, path) is not None:
                 errors.append(f"[{turn}] {head}: 이미 있는 항목"); continue
+            new = [(items[i][0] + 1, names[-1], f"{'#' * (items[i][0] + 1)} {names[-1]}\n{body}")]
             j = subtree_end(items, i)
             items[j:j] = new
         else:
@@ -278,13 +284,13 @@ def block(name, text):
     return f"==={name}===\n{text if text and text.strip() else '(없음)'}"
 
 
-def role_input(doc, materials, turns, incoming, window, extra=()):
-    if window:
-        turns = turns[-window:]
-    return "\n\n".join([*extra,
-                        block("정의 트리", doc["정의 트리"]), block("남은 일", doc["남은 일"]), block("기록", doc["기록"]),
-                        block("자료", "\n\n".join(materials)), block("산출물", doc["산출물"]),
-                        block("문답", "\n".join(turns)), block("들어온 말", incoming)]) + "\n"
+def role_input(names, values):
+    """노트의 입력 포맷: 받는 쪽마다 "받는 섹션 →" 줄에 적힌 섹션을 그 차례로 준다."""
+    return "\n\n".join(block(n, values.get(n, "")) for n in names) + "\n"
+
+
+def input_sections(nitems, who):
+    return re.findall(r'"([^"]+)"', arrow_line(note_item(nitems, "입력 포맷"), f"{who} 받는 섹션") or "")
 
 
 def drop_unlisted(r, allowed, errors, turn, role):
@@ -328,13 +334,16 @@ def cmd_run(a):
     start = time.time()
     prompts = {f[:-3]: read(os.path.join(a.prompts, f)) for f in sorted(os.listdir(a.prompts)) if f.endswith(".md")}
     roles = list(prompts)
-    allowed = {}
-    if a.note:
-        nitems = note_items(read(a.note))
-        allowed = {x: role_sections(nitems, x) for x in roles}
+    nitems = note_items(read(a.note))
+    allowed = {x: role_sections(nitems, x) for x in roles}
     for x in (a.lead, a.answerer, a.builder):
         if x not in prompts:
             sys.exit(f"[harness] {a.prompts}에 {x} 프롬프트가 없다")
+    # 노트의 "정해진 건넴" 항목: 낸 역할과 낸 것만으로 받을 역할이 정해지는 건넴은 하네스가 따른다
+    fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["own"], re.M))
+    stuck = "건넬 수 없음"
+    sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
+    sec_other = input_sections(nitems, "다른 역할이")
     scenario = read(a.scenario)
     if a.reference_note:
         scenario += "\n\n[참고 노트]\n" + read(a.reference_note)
@@ -343,62 +352,67 @@ def cmd_run(a):
     doc = {"정의 트리": read(a.init_tree) if a.init_tree else "", "남은 일": "", "기록": "", "산출물": ""}
     materials = [read(f) for f in a.init_material]
     turns, errors, log = [f"[1] {a.answerer}: {first}"], [], [f"## 1 {a.answerer}\n{first}\n\n"]
-    incoming = f"{a.answerer}: {first}"
-    turn, answers, calls, reason, pending = 1, 0, 0, "", ""
-    max_calls = a.max_calls or 20 * a.max_answers
+    incoming, route = f"{a.answerer}: {first}", fixed[f"{a.answerer}의 답변"]
+    turn, answers, calls, reason = 1, 0, 0, ""
+    max_calls = a.max_calls or 10 * a.max_answers
     think = not a.no_thinking
+
+    def given(role):
+        values = dict(doc, 자료="\n\n".join(materials), 문답="\n".join(turns[-a.window:] if a.window else turns), 시나리오=scenario)
+        values["들어온 말"] = incoming
+        return role_input(sec_in.get(role, sec_other), values)
 
     while True:
         if calls >= max_calls:
             reason = f"최대 호출 수({max_calls})에 도달"; break
-        raw = call(role_input(doc, materials, turns, incoming, a.window), model=a.model, thinking=think or a.lead_thinking, system=prompts[a.lead])
-        r = split_sections(raw, OUTPUT_SECTIONS)
-        calls += 1
-        drop_unlisted(r, allowed.get(a.lead), errors, turn, a.lead)
-        apply_output(doc, r, errors, turn, a.lead, raw)
-        route = routed_role(r[SEC_PROGRESS], roles, a.lead)
-        log.append(f"### {a.lead}: {(r[SEC_PROGRESS] or '').strip()}\n\n")
-        if route is None and "멈춤" in (r[SEC_PROGRESS] or ""):
-            reason = f"{a.lead}가 멈춤"; break
-        if route is None:
-            # 노트의 진행 항목: 건넬 수 없으면 그 까닭이 들어온 말로 돌아온다
-            errors.append(f"[{turn}] {a.lead}가 건넬 역할을 적지 않음: {r[SEC_PROGRESS]!r}")
-            incoming = "건넬 수 없음: 진행에 건넬 역할이 없음"; continue
-
-        if route == a.answerer:
+        if route == a.lead:
+            raw = call(given(a.lead), model=a.model, thinking=think or a.lead_thinking, system=prompts[a.lead])
+            r = split_sections(raw, OUTPUT_SECTIONS)
+            calls += 1
+            drop_unlisted(r, allowed.get(a.lead), errors, turn, a.lead)
+            apply_output(doc, r, errors, turn, a.lead, raw)
+            said = (r[SEC_PROGRESS] or "").strip()
+            nxt = routed_role(said, roles, a.lead)
+            log.append(f"### {a.lead}: {said}\n\n")
+            if nxt is None or nxt in (a.lead, a.answerer):
+                # 노트의 진행 항목: 적힌 역할이 없거나 그 역할에게 건넬 것이 없으면 "건넬 수 없음: 까닭"이 들어온 말이 된다
+                why = "진행에 건넬 역할이 없음" if nxt != a.answerer else f"{a.answerer}에게 건넬 다음 말이 없음"
+                errors.append(f"[{turn} {a.lead}] {why}: {said[:80]!r}")
+                incoming, route = f"{stuck}: {why}", fixed[stuck]
+            else:
+                incoming, route = f"{a.lead}: {said}", nxt
+        elif route == a.answerer:
             if answers >= a.max_answers:
                 reason = f"최대 답변 수({a.max_answers})에 도달"; break
-            # 노트의 출력 포맷: 답변자에게는 다음 말을 그대로 건넨다
-            if not pending:
-                errors.append(f"[{turn}] {a.lead}가 {a.answerer}에게 건넸지만 건넬 다음 말이 없음")
-                incoming = f"건넬 수 없음: {a.answerer}에게 건넬 다음 말이 없음"; continue
-            said_to, pending = pending, ""
-            ans = call(role_input(doc, materials, turns, said_to, a.window, extra=[block("시나리오", scenario)]),
-                       model=a.answerer_model, thinking=think, system=prompts[a.answerer])
+            ans = call(given(a.answerer), model=a.answerer_model, thinking=think or a.answerer_thinking, system=prompts[a.answerer])
             calls += 1; answers += 1; turn += 1
             turns.append(f"[{turn}] {a.answerer}: {ans}")
             log.append(f"## {turn} {a.answerer}\n{ans}\n\n")
-            incoming = f"{a.answerer}: {ans}"
-            for m in re.finditer(r"```\w*\n(.+?)\n```", ans, re.S):
-                materials.append(m.group(1))
+            found = re.findall(r"```\w*\n(.+?)\n```", ans, re.S)
+            materials.extend(found)
+            incoming, route = f"{a.answerer}: {ans}", fixed[f"{a.answerer}의 자료" if found else f"{a.answerer}의 답변"]
         elif route == a.builder:
-            made = call(block("정의 트리", doc["정의 트리"]) + "\n", model=a.builder_model, system=prompts[a.builder])
+            made = call(given(a.builder), model=a.builder_model, system=prompts[a.builder])
             calls += 1; turn += 1
             doc["산출물"] = made
             log.append(f"## {turn} {a.builder}\n{made}\n\n")
-            incoming = f"{a.builder}: {made}"
+            incoming, route = f"{a.builder}: {made}", fixed[f"{a.builder}의 산출물"]
         else:
-            raw = call(role_input(doc, materials, turns, incoming, a.window), model=a.model, thinking=think, system=prompts[route])
+            role = route
+            raw = call(given(role), model=a.model, thinking=think, system=prompts[role])
             r2 = split_sections(raw, OUTPUT_SECTIONS)
             calls += 1; turn += 1
-            drop_unlisted(r2, allowed.get(route), errors, turn, route)
-            apply_output(doc, r2, errors, turn, route, raw)
+            drop_unlisted(r2, allowed.get(role), errors, turn, role)
+            apply_output(doc, r2, errors, turn, role, raw)
             said = (r2[SEC_NEXT] or "").strip()
-            log.append(f"## {turn} {route}\n### 진행\n{r2[SEC_PROGRESS] or ''}\n### 정의 트리 수정\n{r2[SEC_TREE] or ''}\n### 다음 말\n{said}\n\n")
+            log.append(f"## {turn} {role}\n{raw.strip()}\n\n")
             if said:
-                turns.append(f"[{turn}] {route}: {said}")
-                pending = f"{route}: {said}"
-            incoming = f"{route}:\n{raw.strip()}"  # 그 역할이 낸 출력 전체가 진행자에게 들어온 말이 된다
+                turns.append(f"[{turn}] {role}: {said}")
+                incoming, route = f"{role}: {said}", fixed[f"{role}의 다음 말"]
+            elif f"{role}의 다음 말" in fixed:
+                incoming, route = f"{stuck}: {role}가 다음 말을 내지 않음", fixed[stuck]
+            else:
+                incoming, route = f"{role}:\n{raw.strip()}", a.lead  # 가려야 하는 건넴은 진행자 AI가 받는다
 
     write(os.path.join(out, "문답.md"), "".join(log))
     for k, fname in [("정의 트리", "정의트리"), ("남은 일", "남은일"), ("기록", "기록"), ("산출물", "산출물")]:
@@ -417,7 +431,7 @@ def cmd_run(a):
     write(os.path.join(out, "결과.md"), f"""# 결과
 
 - 프롬프트: {a.prompts}
-- 모델: 역할 {a.model}{" (추론 끔)" if a.no_thinking else ""}, 답변자 {a.answerer_model}, 빌더 {a.builder_model}, 채점 {GRADER_MODEL or "기본"}
+- 모델: 역할 {a.model}{" (추론 끔)" if a.no_thinking else ""}, 답변자 {a.answerer_model}{" (추론 켬)" if a.answerer_thinking else ""}, 빌더 {a.builder_model}, 채점 {GRADER_MODEL or "기본"}
 - 시나리오: {a.scenario}
 - 종료 이유: {reason}
 - 답변 수: {answers}
@@ -499,7 +513,7 @@ def main():
     q.add_argument("--note", required=True)
     q.add_argument("--out", required=True)
     r = sub.add_parser("run", help="프롬프트로 시나리오 문답을 돌린다")
-    r.add_argument("--note", help="프롬프트를 만든 노트. 역할마다 내는 섹션을 여기서 읽는다")
+    r.add_argument("--note", required=True, help="프롬프트를 만든 노트. 역할마다 내는 섹션을 여기서 읽는다")
     r.add_argument("--prompts", required=True, help="역할별 프롬프트 폴더 (역할이름.md)")
     r.add_argument("--lead", default="진행자", help="들어온 말을 받아 건네는 역할")
     r.add_argument("--answerer", default="답변자")
@@ -510,13 +524,14 @@ def main():
     r.add_argument("--model", default="haiku", help="빌더를 뺀 역할의 모델")
     r.add_argument("--answerer-model", default="haiku")
     r.add_argument("--builder-model", default="sonnet")
-    r.add_argument("--max-calls", type=int, default=0, help="0이면 최대 답변 수의 20배")
+    r.add_argument("--max-calls", type=int, default=0, help="0이면 최대 답변 수의 10배")
     r.add_argument("--init-tree", help="처음 정의 트리")
     r.add_argument("--init-material", action="append", default=[], help="처음부터 있는 자료")
     r.add_argument("--reference-note", help="답변자에게 붙여 줄 참고 노트")
     r.add_argument("--no-grade", action="store_true")
     r.add_argument("--no-thinking", action="store_true", help="빌더를 뺀 역할의 추론을 끈다. 끌 수 있는 모델(haiku)에서만 된다")
     r.add_argument("--lead-thinking", action="store_true", help="--no-thinking이어도 진행자만 추론을 켠다")
+    r.add_argument("--answerer-thinking", action="store_true", help="--no-thinking이어도 답변자만 추론을 켠다")
     r.add_argument("--window", type=int, default=0, help="만드는 쪽에 주는 문답을 최근 N개 말로 줄임. 0이면 전부")
     r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
     r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")

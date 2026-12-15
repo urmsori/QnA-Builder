@@ -196,6 +196,77 @@ def cmd_prompt(a):
     print(f"[harness] 프롬프트: {made}")
 
 
+# ---------- assemble ----------
+# 노트의 "프롬프트" 항목이 정한 다섯 부분을 노트에서 그대로 옮겨 프롬프트를 만든다.
+# 무엇을 옮길지는 노트의 역할 항목에 있는 "출력 →", "프롬프트에 담는 항목 →" 줄에서 읽는다.
+
+def note_items(note):
+    lines = note.splitlines()
+    heads = [(i, len(m.group(1)), m.group(2).strip()) for i, l in enumerate(lines) for m in [re.match(r"^(#+) (.+)$", l)] if m]
+    items = []
+    for k, (i, lv, name) in enumerate(heads):
+        own_end = heads[k + 1][0] if k + 1 < len(heads) else len(lines)
+        sub_end = next((heads[j][0] for j in range(k + 1, len(heads)) if heads[j][1] <= lv), len(lines))
+        parent = next((heads[j][2] for j in range(k - 1, -1, -1) if heads[j][1] < lv), None)
+        items.append({"name": name, "level": lv, "start": i, "parent": parent,
+                      "own": "\n".join(lines[i:own_end]).strip(), "sub": "\n".join(lines[i:sub_end]).strip(), "sub_end": sub_end})
+    return items
+
+
+def note_item(items, name):
+    found = [x for x in items if x["name"] == name]
+    if len(found) != 1:
+        sys.exit(f"[harness] 노트에서 항목 {name!r}을 하나로 찾지 못함 ({len(found)}개)")
+    return found[0]
+
+
+def arrow_line(item, left):
+    m = re.search(rf"^- {re.escape(left)} → (.+)$", item["own"], re.M)
+    return m.group(1).strip() if m else None
+
+
+def role_sections(items, role):
+    """그 역할의 "출력 →" 줄에 적힌 섹션 이름들."""
+    return re.findall(r'"([^"]+)"', arrow_line(note_item(items, role), "출력") or "")
+
+
+def cmd_assemble(a):
+    note = read(a.note)
+    check_edit_format(note)
+    items = note_items(note)
+    roles = [x["name"] for x in items if x["parent"] == "역할"]
+    notice = re.search(r'"(.+)"라고 적는다', note_item(items, "알림 문장")["own"]).group(1)
+    first = re.search(r'"(.+)"라고 적고', note_item(items, "첫 문장")["own"]).group(1)
+    asked = []
+    for role in roles:
+        it = note_item(items, role)
+        secs = role_sections(items, role)
+        out_children = [x for x in items if x["parent"] == "출력 포맷"]
+        unknown = [x for x in secs if x not in [c["name"] for c in out_children]]
+        if unknown:
+            asked.append(f"{role}: 출력 줄의 섹션 {unknown}이 출력 포맷 아래에 없다")
+        fmt = [note_item(items, "입력 포맷")["own"], note_item(items, "출력 포맷")["own"]] + [c["sub"] for c in out_children if c["name"] in secs]
+        listed = arrow_line(it, "프롬프트에 담는 항목")
+        if listed is None:
+            asked.append(f"{role}: \"프롬프트에 담는 항목 →\" 줄이 없다"); listed = ""
+        picks = []
+        for name in [x.strip() for x in listed.split(",") if x.strip()]:
+            only = name.endswith("(항목만)")
+            x = note_item(items, name[:-5].strip() if only else name)
+            picks.append((x["start"], x["start"] + 1 if only else x["sub_end"], x["own"] if only else x["sub"]))
+        picks.sort()
+        ref, covered = [], -1
+        for st, en, text in picks:
+            if st < covered:
+                continue  # 이미 옮긴 항목의 아래 항목
+            ref.append(text); covered = en
+        others = "## 다른 역할\n" + "\n".join(f"- {r}: {note_item(items, r)['own'].splitlines()[1]}" for r in roles if r != role)
+        parts = [first.replace("○○", role), it["sub"], "\n\n".join(fmt), notice, "\n\n".join(ref + [others])]
+        write(os.path.join(a.out, "프롬프트", role + ".md"), "\n\n".join(parts) + "\n")
+    write(os.path.join(a.out, "프롬프트_되물음_짐작.md"), "## 되물음\n" + ("\n".join("- " + x for x in asked) if asked else "없음") + "\n\n## 짐작\n없음\n")
+    print(f"[harness] 프롬프트: {roles}, 되물음 {len(asked)}")
+
+
 # ---------- run ----------
 # 노트의 역할 정의를 따른다.
 # - 역할마다 AI 하나, 프롬프트 하나 (--prompts 폴더의 "역할이름.md").
@@ -214,6 +285,16 @@ def role_input(doc, materials, turns, incoming, window, extra=()):
                         block("정의 트리", doc["정의 트리"]), block("남은 일", doc["남은 일"]), block("기록", doc["기록"]),
                         block("자료", "\n\n".join(materials)), block("산출물", doc["산출물"]),
                         block("문답", "\n".join(turns)), block("들어온 말", incoming)]) + "\n"
+
+
+def drop_unlisted(r, allowed, errors, turn, role):
+    """노트의 출력 포맷: 그 역할의 "출력 →" 줄에 적힌 섹션만 받는다."""
+    if allowed is None:
+        return
+    for k in r:
+        if r[k] is not None and k not in allowed:
+            errors.append(f"[{turn} {role}] 그 역할이 내지 않는 섹션을 버림: {k}")
+            r[k] = None
 
 
 def apply_output(doc, r, errors, turn, role, raw=""):
@@ -247,6 +328,10 @@ def cmd_run(a):
     start = time.time()
     prompts = {f[:-3]: read(os.path.join(a.prompts, f)) for f in sorted(os.listdir(a.prompts)) if f.endswith(".md")}
     roles = list(prompts)
+    allowed = {}
+    if a.note:
+        nitems = note_items(read(a.note))
+        allowed = {x: role_sections(nitems, x) for x in roles}
     for x in (a.lead, a.answerer, a.builder):
         if x not in prompts:
             sys.exit(f"[harness] {a.prompts}에 {x} 프롬프트가 없다")
@@ -269,6 +354,7 @@ def cmd_run(a):
         raw = call(role_input(doc, materials, turns, incoming, a.window), model=a.model, thinking=think or a.lead_thinking, system=prompts[a.lead])
         r = split_sections(raw, OUTPUT_SECTIONS)
         calls += 1
+        drop_unlisted(r, allowed.get(a.lead), errors, turn, a.lead)
         apply_output(doc, r, errors, turn, a.lead, raw)
         route = routed_role(r[SEC_PROGRESS], roles, a.lead)
         log.append(f"### {a.lead}: {(r[SEC_PROGRESS] or '').strip()}\n\n")
@@ -302,6 +388,7 @@ def cmd_run(a):
             raw = call(role_input(doc, materials, turns, incoming, a.window), model=a.model, thinking=think, system=prompts[route])
             r2 = split_sections(raw, OUTPUT_SECTIONS)
             calls += 1; turn += 1
+            drop_unlisted(r2, allowed.get(route), errors, turn, route)
             apply_output(doc, r2, errors, turn, route, raw)
             said = (r2[SEC_NEXT] or "").strip()
             log.append(f"## {turn} {route}\n### 진행\n{r2[SEC_PROGRESS] or ''}\n### 정의 트리 수정\n{r2[SEC_TREE] or ''}\n### 다음 말\n{said}\n\n")
@@ -405,7 +492,11 @@ def main():
     p.add_argument("--participants", required=True, help="참여 AI와 역할, ';'로 나눔. 예: '진행자: 진행자; 질문자: 질문자; ...'")
     p.add_argument("--out", required=True)
     p.add_argument("--model", default="haiku")
+    q = sub.add_parser("assemble", help="노트의 프롬프트 항목대로 노트에서 옮겨 프롬프트를 만든다")
+    q.add_argument("--note", required=True)
+    q.add_argument("--out", required=True)
     r = sub.add_parser("run", help="프롬프트로 시나리오 문답을 돌린다")
+    r.add_argument("--note", help="프롬프트를 만든 노트. 역할마다 내는 섹션을 여기서 읽는다")
     r.add_argument("--prompts", required=True, help="역할별 프롬프트 폴더 (역할이름.md)")
     r.add_argument("--lead", default="진행자", help="들어온 말을 받아 건네는 역할")
     r.add_argument("--answerer", default="답변자")
@@ -427,7 +518,7 @@ def main():
     r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
     r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")
     a = ap.parse_args()
-    cmd_prompt(a) if a.cmd == "prompt" else cmd_run(a)
+    {"prompt": cmd_prompt, "assemble": cmd_assemble, "run": cmd_run}[a.cmd](a)
 
 
 if __name__ == "__main__":

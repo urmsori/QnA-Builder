@@ -340,6 +340,7 @@ def cmd_run(a):
         if x not in prompts:
             sys.exit(f"[harness] {a.prompts}에 {x} 프롬프트가 없다")
     # 노트의 "정해진 건넴" 항목: 낸 역할과 낸 것만으로 받을 역할이 정해지는 건넴은 하네스가 따른다
+    missed = None
     fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["sub"], re.M))
     stuck = "건넬 수 없음"
     sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
@@ -415,12 +416,16 @@ def cmd_run(a):
                 said = ""  # 노트의 빈 표시
             log.append(f"## {turn} {role}\n{raw.strip()}\n\n")
             if said:
+                missed = None
                 turns.append(f"[{turn}] {role}: {said}")
                 incoming, route = f"{role}: {said}", fixed[f"{role}의 다음 말"]
             elif f"{role}의 다음 말" in fixed:
                 errors.append(f"[{turn} {role}] 다음 말을 내지 않음")
-                if fixed.get("다음 말을 내지 않음") == "같은 역할":
-                    pass  # 노트의 정해진 건넴: 같은 들어온 말로 같은 역할에게 다시 건넨다
+                again = fixed.get("다시 받아도 다음 말을 내지 않음")
+                if fixed.get("다음 말을 내지 않음") == "같은 역할" and not (again and missed == role):
+                    missed = role  # 노트의 정해진 건넴: 같은 들어온 말로 같은 역할에게 다시 건넨다
+                elif again:
+                    missed, route = None, again  # 노트의 정해진 건넴: 다시 받아도 내지 않으면 적힌 역할에게 건넨다
                 else:
                     incoming, route = f"{stuck}: {role}가 다음 말을 내지 않음", fixed[stuck]
             else:

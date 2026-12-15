@@ -22,7 +22,7 @@ WORKDIR = tempfile.mkdtemp(prefix="harness_")
 GRADER_MODEL = os.environ.get("GRADER_MODEL")
 
 # 노트의 출력 포맷에 정의된 섹션 이름. 하네스는 이 이름으로만 읽는다.
-SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT = "진행", "정의 트리 수정", "남은 일", "기록 추가", "다음 말"
+SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT = "진행", "정의 트리 수정", "남은 일 수정", "기록 추가", "다음 말"
 OUTPUT_SECTIONS = [SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT]
 
 

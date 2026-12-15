@@ -122,7 +122,7 @@ def subtree_end(items, i):
 
 def apply_edits(tree, edits, errors, turn):
     edits = edits.strip()
-    if edits == "없음":
+    if edits == "(없음)":
         return tree
     items = parse_items(tree)
     parts = re.split(r"^(@\S+[^\n]*)$", edits, flags=re.M)
@@ -307,7 +307,7 @@ def apply_output(doc, r, errors, turn, role, raw=""):
         doc["정의 트리"] = apply_edits(doc["정의 트리"], r[SEC_TREE], errors, f"{turn} {role}")
     if r[SEC_REMAINING] is not None and r[SEC_REMAINING] != "그대로":
         doc["남은 일"] = r[SEC_REMAINING]
-    if r[SEC_LOG] and r[SEC_LOG] != "없음":
+    if r[SEC_LOG] and r[SEC_LOG] != "(없음)":
         doc["기록"] = (doc["기록"] + "\n" + r[SEC_LOG]).strip()
 
 
@@ -361,14 +361,17 @@ def cmd_run(a):
         if route is None and "멈춤" in (r[SEC_PROGRESS] or ""):
             reason = f"{a.lead}가 멈춤"; break
         if route is None:
-            reason = f"{a.lead}가 건넬 역할을 적지 않음"; errors.append(f"[{turn}] {reason}: {r[SEC_PROGRESS]!r}"); break
+            # 노트의 진행 항목: 건넬 수 없으면 그 까닭이 들어온 말로 돌아온다
+            errors.append(f"[{turn}] {a.lead}가 건넬 역할을 적지 않음: {r[SEC_PROGRESS]!r}")
+            incoming = "건넬 수 없음: 진행에 건넬 역할이 없음"; continue
 
         if route == a.answerer:
             if answers >= a.max_answers:
                 reason = f"최대 답변 수({a.max_answers})에 도달"; break
             # 노트의 출력 포맷: 답변자에게는 다음 말을 그대로 건넨다
             if not pending:
-                reason = f"{a.lead}가 {a.answerer}에게 건넸지만 건넬 다음 말이 없음"; errors.append(f"[{turn}] {reason}"); break
+                errors.append(f"[{turn}] {a.lead}가 {a.answerer}에게 건넸지만 건넬 다음 말이 없음")
+                incoming = f"건넬 수 없음: {a.answerer}에게 건넬 다음 말이 없음"; continue
             said_to, pending = pending, ""
             ans = call(role_input(doc, materials, turns, said_to, a.window, extra=[block("시나리오", scenario)]),
                        model=a.answerer_model, thinking=think, system=prompts[a.answerer])

@@ -153,10 +153,9 @@ def apply_edits(tree, edits, errors, turn):
             items[i] = (d, n, f"{'#' * d} {n}\n{body}")
         elif op == "추가":
             # 편집_포맷.md: <path>는 새 항목 자신의 path. 위 항목은 마지막 이름을 뺀 path.
-            if not body:
-                errors.append(f"[{turn}] {head}: 아래에 글이 없음"); continue
+            # 편집_포맷.md: 이름만 있는 항목은 아래에 아무것도 적지 않는다
             if not items:
-                items = [(1, names[-1], f"# {names[-1]}\n{body}")]; continue
+                items = [(1, names[-1], f"# {names[-1]}\n{body}".strip())]; continue
             if len(names) < 2:
                 errors.append(f"[{turn}] {head}: 위 항목이 없는 path"); continue
             i = find_item(items, " > ".join(names[:-1]))
@@ -164,7 +163,7 @@ def apply_edits(tree, edits, errors, turn):
                 errors.append(f"[{turn}] {head}: 위 항목을 하나로 찾지 못함"); continue
             if find_item(items, path) is not None:
                 errors.append(f"[{turn}] {head}: 이미 있는 항목"); continue
-            new = [(items[i][0] + 1, names[-1], f"{'#' * (items[i][0] + 1)} {names[-1]}\n{body}")]
+            new = [(items[i][0] + 1, names[-1], f"{'#' * (items[i][0] + 1)} {names[-1]}\n{body}".strip())]
             j = subtree_end(items, i)
             items[j:j] = new
         else:
@@ -382,7 +381,7 @@ def cmd_run(a):
                 errors.append(f"[{turn} {a.lead}] {why}: {said[:80]!r}")
                 incoming, route = f"{stuck}: {why}", fixed[stuck]
             else:
-                incoming, route = f"{a.lead}: {said}", nxt
+                route = nxt  # 노트의 입력 포맷: 들어온 말은 바로 앞 역할이 낸 것 그대로다
         elif route == a.answerer:
             if answers >= a.max_answers:
                 reason = f"최대 답변 수({a.max_answers})에 도달"; break

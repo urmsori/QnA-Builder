@@ -259,7 +259,7 @@ def cmd_run(a):
     materials = [read(f) for f in a.init_material]
     turns, errors, log = [f"[1] {a.answerer}: {first}"], [], [f"## 1 {a.answerer}\n{first}\n\n"]
     incoming = f"{a.answerer}: {first}"
-    turn, answers, calls, reason = 1, 0, 0, ""
+    turn, answers, calls, reason, pending = 1, 0, 0, "", ""
     max_calls = a.max_calls or 20 * a.max_answers
     think = not a.no_thinking
 
@@ -280,7 +280,11 @@ def cmd_run(a):
         if route == a.answerer:
             if answers >= a.max_answers:
                 reason = f"최대 답변 수({a.max_answers})에 도달"; break
-            ans = call(role_input(doc, materials, turns, incoming, a.window, extra=[block("시나리오", scenario)]),
+            # 노트의 출력 포맷: 답변자에게는 다음 말을 그대로 건넨다
+            if not pending:
+                reason = f"{a.lead}가 {a.answerer}에게 건넸지만 건넬 다음 말이 없음"; errors.append(f"[{turn}] {reason}"); break
+            said_to, pending = pending, ""
+            ans = call(role_input(doc, materials, turns, said_to, a.window, extra=[block("시나리오", scenario)]),
                        model=a.answerer_model, thinking=think, system=prompts[a.answerer])
             calls += 1; answers += 1; turn += 1
             turns.append(f"[{turn}] {a.answerer}: {ans}")
@@ -303,6 +307,7 @@ def cmd_run(a):
             log.append(f"## {turn} {route}\n### 진행\n{r2[SEC_PROGRESS] or ''}\n### 정의 트리 수정\n{r2[SEC_TREE] or ''}\n### 다음 말\n{said}\n\n")
             if said:
                 turns.append(f"[{turn}] {route}: {said}")
+                pending = f"{route}: {said}"
             incoming = f"{route}:\n{raw.strip()}"  # 그 역할이 낸 출력 전체가 진행자에게 들어온 말이 된다
 
     write(os.path.join(out, "문답.md"), "".join(log))

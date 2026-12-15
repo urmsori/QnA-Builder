@@ -381,7 +381,7 @@ def cmd_run(a):
                 errors.append(f"[{turn} {a.lead}] {why}: {said[:80]!r}")
                 incoming, route = f"{stuck}: {why}", fixed[stuck]
             else:
-                route = nxt  # 노트의 입력 포맷: 들어온 말은 바로 앞 역할이 낸 것 그대로다
+                incoming, route = f"{a.lead}: {said}", nxt
         elif route == a.answerer:
             if answers >= a.max_answers:
                 reason = f"최대 답변 수({a.max_answers})에 도달"; break
@@ -400,12 +400,14 @@ def cmd_run(a):
             incoming, route = f"{a.builder}: {made}", fixed[f"{a.builder}의 산출물"]
         else:
             role = route
-            raw = call(given(role), model=a.model, thinking=think, system=prompts[role])
+            raw = call(given(role), model=a.model, thinking=think or role in a.think_roles.split(","), system=prompts[role])
             r2 = split_sections(raw, OUTPUT_SECTIONS)
             calls += 1; turn += 1
             drop_unlisted(r2, allowed.get(role), errors, turn, role)
             apply_output(doc, r2, errors, turn, role, raw)
             said = (r2[SEC_NEXT] or "").strip()
+            if said == "(없음)":
+                said = ""  # 노트의 빈 표시
             log.append(f"## {turn} {role}\n{raw.strip()}\n\n")
             if said:
                 turns.append(f"[{turn}] {role}: {said}")
@@ -533,6 +535,7 @@ def main():
     r.add_argument("--no-thinking", action="store_true", help="빌더를 뺀 역할의 추론을 끈다. 끌 수 있는 모델(haiku)에서만 된다")
     r.add_argument("--lead-thinking", action="store_true", help="--no-thinking이어도 진행자만 추론을 켠다")
     r.add_argument("--answerer-thinking", action="store_true", help="--no-thinking이어도 답변자만 추론을 켠다")
+    r.add_argument("--think-roles", default="", help="--no-thinking이어도 추론을 켤 역할들 (쉼표로 나눔)")
     r.add_argument("--window", type=int, default=0, help="만드는 쪽에 주는 문답을 최근 N개 말로 줄임. 0이면 전부")
     r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
     r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")

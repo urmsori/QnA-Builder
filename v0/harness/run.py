@@ -145,27 +145,28 @@ def apply_edits(tree, edits, errors, turn):
             if i is None or body:
                 errors.append(f"[{turn}] {head}: 항목을 하나로 찾지 못함 또는 아래에 글이 있음"); continue
             del items[i:subtree_end(items, i)]
-        elif op == "수정":
+        elif op == "적음":
+            # 편집_포맷.md: 그 항목이 있으면 정의와 줄이 바뀌고, 없으면 그 path에 새 항목이 선다
             i = find_item(items, path)
-            if i is None or not body:
-                errors.append(f"[{turn}] {head}: 항목을 하나로 찾지 못함 또는 아래에 글이 없음"); continue
-            d, n, _ = items[i]
-            items[i] = (d, n, f"{'#' * d} {n}\n{body}")
-        elif op == "추가":
-            # 편집_포맷.md: <path>는 새 항목 자신의 path. 위 항목은 마지막 이름을 뺀 path.
-            # 편집_포맷.md: 이름만 있는 항목은 아래에 아무것도 적지 않는다
+            if i is not None:
+                if not body:
+                    errors.append(f"[{turn}] {head}: 있는 항목인데 아래에 글이 없음"); continue
+                d, n, _ = items[i]
+                items[i] = (d, n, f"{'#' * d} {n}\n{body}")
+                continue
             if not items:
                 items = [(1, names[-1], f"# {names[-1]}\n{body}".strip())]; continue
-            if len(names) < 2:
-                errors.append(f"[{turn}] {head}: 위 항목이 없는 path"); continue
-            i = find_item(items, " > ".join(names[:-1]))
-            if i is None:
-                errors.append(f"[{turn}] {head}: 위 항목을 하나로 찾지 못함"); continue
-            if find_item(items, path) is not None:
-                errors.append(f"[{turn}] {head}: 이미 있는 항목"); continue
-            new = [(items[i][0] + 1, names[-1], f"{'#' * (items[i][0] + 1)} {names[-1]}\n{body}".strip())]
-            j = subtree_end(items, i)
-            items[j:j] = new
+            # 편집_포맷.md: 새 항목의 위 항목이 없으면 위 항목도 이름만 있는 항목으로 선다
+            k0 = next((k for k in range(len(names) - 1, 0, -1) if find_item(items, " > ".join(names[:k])) is not None), None)
+            if k0 is None:
+                errors.append(f"[{turn}] {head}: 정의 트리에 닿는 위 항목이 없는 path"); continue
+            i = find_item(items, " > ".join(names[:k0]))
+            for k in range(k0, len(names)):
+                d = items[i][0] + 1
+                text = f"{'#' * d} {names[k]}" + (f"\n{body}" if k == len(names) - 1 and body else "")
+                j = subtree_end(items, i)
+                items[j:j] = [(d, names[k], text)]
+                i = j
         else:
             errors.append(f"[{turn}] {head}: 노트에 없는 편집"); continue
     return "\n\n".join(t for _, _, t in items)
@@ -417,7 +418,11 @@ def cmd_run(a):
                 turns.append(f"[{turn}] {role}: {said}")
                 incoming, route = f"{role}: {said}", fixed[f"{role}의 다음 말"]
             elif f"{role}의 다음 말" in fixed:
-                incoming, route = f"{stuck}: {role}가 다음 말을 내지 않음", fixed[stuck]
+                errors.append(f"[{turn} {role}] 다음 말을 내지 않음")
+                if fixed.get("다음 말을 내지 않음") == "같은 역할":
+                    pass  # 노트의 정해진 건넴: 같은 들어온 말로 같은 역할에게 다시 건넨다
+                else:
+                    incoming, route = f"{stuck}: {role}가 다음 말을 내지 않음", fixed[stuck]
             else:
                 incoming, route = f"{role}:\n{raw.strip()}", a.lead  # 가려야 하는 건넴은 진행자 AI가 받는다
 

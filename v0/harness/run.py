@@ -164,7 +164,7 @@ def apply_edits(tree, edits, errors, turn):
         body = re.sub(r"\A#+[^\n]*\n?", "", body).strip()
         if re.search(r"^#+ ", body, re.M):
             errors.append(f"[{turn}] {head}: 아래에 항목이 하나가 아님"); continue
-        if op == "적음" and body == "(없음)":
+        if op in ("적음", "더함") and body == "(없음)":
             # 편집_포맷.md: "@적음" 아래의 "(없음)"은 적을 것이 없다는 말이라 그 항목을 바꾸지 않는다
             if find_item(items, path) is not None:
                 continue
@@ -174,7 +174,15 @@ def apply_edits(tree, edits, errors, turn):
             if i is None or body:
                 errors.append(f"[{turn}] {head}: 항목을 하나로 찾지 못함 또는 아래에 글이 있음"); continue
             del items[i:subtree_end(items, i)]
-        elif op == "적음":
+        elif op == "더함" and find_item(items, path) is not None:
+            # 편집_포맷.md: "@더함"은 이미 적힌 정의와 줄을 그대로 두고 그 아래에 줄을 더한다
+            if not body:
+                errors.append(f"[{turn}] {head}: 더할 글이 없음"); continue
+            i = find_item(items, path)
+            d, n, old = items[i]
+            have = set(old.splitlines())
+            items[i] = (d, n, old + "".join("\n" + x for x in body.splitlines() if x.strip() and x not in have))
+        elif op in ("적음", "더함"):
             # 편집_포맷.md: 그 항목이 있으면 정의와 줄이 바뀌고, 없으면 그 path에 새 항목이 선다
             i = find_item(items, path)
             if i is not None:

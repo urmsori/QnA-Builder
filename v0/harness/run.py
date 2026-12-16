@@ -414,6 +414,12 @@ def cmd_run(a):
             elif bare:
                 asked.add(bare); cur_item = bare
                 incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
+            elif left and "물었는데도 이름만 있고 아직 제안하지 않은 항목이 있음" in order_to:  # v0.24.0의 차례: 다 물은 뒤 펼치기 전에 제안
+                proposed.add(left); cur_item = left
+                incoming, route = f"제안할 항목: {left}", order_to["물었는데도 이름만 있고 아직 제안하지 않은 항목이 있음"]
+            elif expanded and "평가자가 방금 세운 것이 없음" in order_to:
+                cur_item = None
+                incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없음"]
             elif expanded and left:
                 proposed.add(left); cur_item = left
                 incoming, route = f"제안할 항목: {left}", order_to["평가자가 방금 세운 것이 없고, 물었는데도 이름만 있는 항목이 있음"]
@@ -518,6 +524,9 @@ def cmd_run(a):
 - 낱말 뜻을 되물음: {c['어려운 말']}
 - 정리 크기: {c['정리 크기']}
 - 편집 오류: {len(errors)}
+- 정의나 줄이 있는 항목: {sum(1 for _, _, x in parse_items(doc['정의 트리']) if chr(10) in x.strip())}
+- 이름만 남은 항목: {sum(1 for _, _, x in parse_items(doc['정의 트리']) if chr(10) not in x.strip())}
+- 제안한 항목: {len(proposed)}
 
 ## 숨은 사정
 {c['숨은 사정']}
@@ -531,7 +540,7 @@ def cmd_run(a):
 
 
 RESULT_KEYS = [("호출", "호출 수"), ("나온", "문답에서 나온 숨은 사정"), ("바른", "정리에 바르게 들어간 숨은 사정"), ("지어낸", "지어낸 것"),
-               ("여러 개", "한 번에 여러 개 물음"), ("다시", "이미 답한 것을 다시 물음"), ("편집 오류", "편집 오류"), ("답변", "답변 수")]
+               ("여러 개", "한 번에 여러 개 물음"), ("다시", "이미 답한 것을 다시 물음"), ("편집 오류", "편집 오류"), ("찬 항목", "정의나 줄이 있는 항목"), ("빈 항목", "이름만 남은 항목"), ("답변", "답변 수")]
 
 
 def run_many(a):

@@ -357,6 +357,7 @@ def cmd_run(a):
     fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["sub"], re.M))
     stuck = "건넬 수 없음"
     asked, proposed, expanded, last_asked, cur_item = set(), set(), False, None, None
+    followed = set()
     order = next((x for x in nitems if x["name"] == "차례 가리기"), None)  # 있으면 진행자 AI 없이 프로그램이 가린다
     order_to = dict(re.findall(r"^- (.+?) → (\S+?)\s*$", order["own"], re.M)) if order else {}
     sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
@@ -411,6 +412,9 @@ def cmd_run(a):
                     incoming, route = "물을 항목: 없음", order_to["평가자가 추린 뒤로 답변이 없었음"]
                 else:
                     route = order_to["그 밖"]
+            elif "방금 물은 항목이 찼고 아직 더 묻지 않음" in order_to and who == "정리자" and cur_item in asked and cur_item not in followed and cur_item not in proposed and next_bare_item(doc["정의 트리"], set(), {cur_item}) is None:
+                followed.add(cur_item)  # v0.29.0의 차례: 답이 나온 항목은 한 번 더 묻는다
+                incoming, route = f"더 물을 항목: {cur_item}", order_to["방금 물은 항목이 찼고 아직 더 묻지 않음"]
             elif "아직 제안하지 않은 이름만 있는 항목이 있음" in order_to:  # v0.26.0의 차례: 먼저 제안하고, 그래도 이름만 있으면 물음
                 redo = next_bare_item(doc["정의 트리"], asked, proposed)
                 if left:

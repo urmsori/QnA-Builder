@@ -164,6 +164,11 @@ def apply_edits(tree, edits, errors, turn):
         body = re.sub(r"\A#+[^\n]*\n?", "", body).strip()
         if re.search(r"^#+ ", body, re.M):
             errors.append(f"[{turn}] {head}: 아래에 항목이 하나가 아님"); continue
+        if op == "적음" and body == "(없음)":
+            # 편집_포맷.md: "@적음" 아래의 "(없음)"은 적을 것이 없다는 말이라 그 항목을 바꾸지 않는다
+            if find_item(items, path) is not None:
+                continue
+            body = ""
         if op == "삭제":
             i = find_item(items, path)
             if i is None or body:
@@ -623,7 +628,7 @@ def cmd_verify(a):
     """노트의 '노트 검증' 항목대로 노트를 노트 자신의 기준에 비추어 본다. 프롬프트는 노트 항목을 그대로 옮긴 것이다."""
     note = read(a.note)
     items = note_items(note)
-    system = "\n\n".join(note_item(items, n)["sub"] for n in ["노트 검증", "정의 트리", "기준"])
+    system = "\n\n".join(note_item(items, n)["sub"] for n in ["정의 트리", "기준"])
     out = call("===정의 트리===\n" + note, model=a.model, system=system)
     write(a.out, out.strip() + "\n")
     print(f"[harness] 검증: {a.out}, {len(re.findall(r'^- ', out, re.M))}줄")

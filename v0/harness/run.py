@@ -481,7 +481,8 @@ def cmd_run(a):
             incoming, route = f"{a.builder}: {made}", fixed[f"{a.builder}의 산출물"]
         else:
             role = route
-            raw = call(given(role), model=a.model, thinking=think or role in a.think_roles.split(","), system=prompts[role])
+            rm = dict(x.split("=") for x in a.role_models.split(",") if x)
+            raw = call(given(role), model=rm.get(role, a.model), thinking=think or role in rm or role in a.think_roles.split(","), system=prompts[role])
             r2 = split_sections(raw, OUTPUT_SECTIONS)
             calls += 1; turn += 1
             drop_unlisted(r2, allowed.get(role), errors, turn, role)
@@ -628,6 +629,7 @@ def main():
     r.add_argument("--lead-thinking", action="store_true", help="--no-thinking이어도 진행자만 추론을 켠다")
     r.add_argument("--answerer-thinking", action="store_true", help="--no-thinking이어도 답변자만 추론을 켠다")
     r.add_argument("--think-roles", default="", help="--no-thinking이어도 추론을 켤 역할들 (쉼표로 나눔)")
+    r.add_argument("--role-models", default="", help="역할마다 다른 모델. 예: 평가자=sonnet")
     r.add_argument("--window", type=int, default=0, help="만드는 쪽에 주는 문답을 최근 N개 말로 줄임. 0이면 전부")
     r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
     r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")

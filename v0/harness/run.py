@@ -127,6 +127,19 @@ def next_bare_item(tree, asked, only=None):
     return min(found)[2] if found else None
 
 
+def filled_tops(tree, done):
+    """맨 위 바로 아래 항목 가운데 정의나 줄이 있고 done에 없는 첫 path를 준다."""
+    items = parse_items(tree)
+    if not items:
+        return None
+    root = items[0][1].strip()
+    for d, n, text in items[1:]:
+        path = root + " > " + n.strip()
+        if d == items[0][0] + 1 and "\n" in text.strip() and path not in done:
+            return path
+    return None
+
+
 def subtree_end(items, i):
     j = i + 1
     while j < len(items) and items[j][0] > items[i][0]:
@@ -357,7 +370,7 @@ def cmd_run(a):
     fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["sub"], re.M))
     stuck = "건넬 수 없음"
     asked, proposed, expanded, last_asked, cur_item = set(), set(), False, None, None
-    followed = set()
+    followed, readback = set(), set()
     order = next((x for x in nitems if x["name"] == "차례 가리기"), None)  # 있으면 진행자 AI 없이 프로그램이 가린다
     order_to = dict(re.findall(r"^- (.+?) → (\S+?)\s*$", order["own"], re.M)) if order else {}
     sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
@@ -434,6 +447,9 @@ def cmd_run(a):
             elif left and "물었는데도 이름만 있고 아직 제안하지 않은 항목이 있음" in order_to:  # v0.24.0의 차례: 다 물은 뒤 펼치기 전에 제안
                 proposed.add(left); cur_item = left
                 incoming, route = f"제안할 항목: {left}", order_to["물었는데도 이름만 있고 아직 제안하지 않은 항목이 있음"]
+            elif "아직 되읽지 않은 찬 항목이 있음" in order_to and filled_tops(doc["정의 트리"], readback):
+                cur_item = filled_tops(doc["정의 트리"], readback); readback.add(cur_item)  # v0.30.0의 차례: 펼치기 전에 되읽는다
+                incoming, route = f"되읽을 항목: {cur_item}", order_to["아직 되읽지 않은 찬 항목이 있음"]
             elif expanded and "평가자가 방금 세운 것이 없음" in order_to:
                 cur_item = None
                 incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없음"]
@@ -445,6 +461,8 @@ def cmd_run(a):
                 incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없고, 그런 항목도 없음"]
             else:
                 route = order_to["그 밖"]
+                if "평가자에게 건넬 것" in order_to:
+                    incoming = "맡긴 항목:\n" + ("\n".join("- " + x for x in sorted(proposed)) or "(없음)")
             log.append(f"### 프로그램: {route}에게 ({incoming.splitlines()[0][:80]})\n\n")
         elif route == a.lead:
             raw = call(given(a.lead), model=a.model, thinking=think or a.lead_thinking, system=prompts[a.lead])
@@ -601,6 +619,16 @@ def run_many(a):
     print("\n".join(lines))
 
 
+def cmd_verify(a):
+    """노트의 '노트 검증' 항목대로 노트를 노트 자신의 기준에 비추어 본다. 프롬프트는 노트 항목을 그대로 옮긴 것이다."""
+    note = read(a.note)
+    items = note_items(note)
+    system = "\n\n".join(note_item(items, n)["sub"] for n in ["노트 검증", "정의 트리", "기준"])
+    out = call("===정의 트리===\n" + note, model=a.model, system=system)
+    write(a.out, out.strip() + "\n")
+    print(f"[harness] 검증: {a.out}, {len(re.findall(r'^- ', out, re.M))}줄")
+
+
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -637,8 +665,12 @@ def main():
     r.add_argument("--window", type=int, default=0, help="만드는 쪽에 주는 문답을 최근 N개 말로 줄임. 0이면 전부")
     r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
     r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")
+    v = sub.add_parser("verify", help="노트를 노트 자신의 기준에 비추어 본다")
+    v.add_argument("--note", required=True)
+    v.add_argument("--out", required=True)
+    v.add_argument("--model", default="sonnet")
     a = ap.parse_args()
-    {"prompt": cmd_prompt, "assemble": cmd_assemble, "run": cmd_run}[a.cmd](a)
+    {"prompt": cmd_prompt, "assemble": cmd_assemble, "run": cmd_run, "verify": cmd_verify}[a.cmd](a)
 
 
 if __name__ == "__main__":

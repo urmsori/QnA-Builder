@@ -356,7 +356,7 @@ def cmd_run(a):
     missed = None
     fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["sub"], re.M))
     stuck = "건넬 수 없음"
-    asked, proposed, expanded, last_asked = set(), set(), False, None
+    asked, proposed, expanded, last_asked, cur_item = set(), set(), False, None, None
     order = next((x for x in nitems if x["name"] == "차례 가리기"), None)  # 있으면 진행자 AI 없이 프로그램이 가린다
     order_to = dict(re.findall(r"^- (.+?) → (\S+?)\s*$", order["own"], re.M)) if order else {}
     sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
@@ -412,12 +412,13 @@ def cmd_run(a):
                 else:
                     route = order_to["그 밖"]
             elif bare:
-                asked.add(bare)
+                asked.add(bare); cur_item = bare
                 incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
             elif expanded and left:
-                proposed.add(left)
+                proposed.add(left); cur_item = left
                 incoming, route = f"제안할 항목: {left}", order_to["평가자가 방금 세운 것이 없고, 물었는데도 이름만 있는 항목이 있음"]
             elif expanded:
+                cur_item = None
                 incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없고, 그런 항목도 없음"]
             else:
                 route = order_to["그 밖"]
@@ -448,7 +449,10 @@ def cmd_run(a):
             log.append(f"## {turn} {a.answerer}\n{ans}\n\n")
             found = re.findall(r"```\w*\n(.+?)\n```", ans, re.S)
             materials.extend(found)
-            before = incoming if f"{a.answerer}의 답변에 붙여 건네는 것" in fixed else ""  # 노트의 정해진 건넴: 바로 앞의 질문이나 제안을 붙인다
+            attach = fixed.get(f"{a.answerer}의 답변에 붙여 건네는 것", "")
+            before = incoming if attach else ""
+            if "다룬 항목" in attach and cur_item:
+                before = f"다룬 항목: {cur_item}\n{before}"  # 노트의 정해진 건넴: 바로 앞의 질문이나 제안을 붙인다
             incoming, route = (before + "\n" if before else "") + f"{a.answerer}: {ans}", fixed[f"{a.answerer}의 자료" if found else f"{a.answerer}의 답변"]
         elif route == a.builder:
             made = call(given(a.builder), model=a.builder_model, system=prompts[a.builder])

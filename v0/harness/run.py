@@ -116,13 +116,13 @@ def find_item(items, path):
     return hits[0] if len(hits) == 1 else None
 
 
-def next_bare_item(tree, asked):
+def next_bare_item(tree, asked, only=None):
     """이름만 있는 항목 가운데 asked에 없는 것을, 얕은 것 먼저 같은 깊이면 위에 있는 것 먼저 골라 path를 준다."""
     stack, found = [], []
     for k, (d, n, text) in enumerate(parse_items(tree)):
         stack = [(dd, nn) for dd, nn in stack if dd < d] + [(d, n.strip())]
         path = " > ".join(nn for _, nn in stack)
-        if "\n" not in text.strip() and path not in asked:
+        if "\n" not in text.strip() and path not in asked and (only is None or path in only):
             found.append((d, k, path))
     return min(found)[2] if found else None
 
@@ -409,6 +409,19 @@ def cmd_run(a):
                     incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
                 elif expanded:
                     incoming, route = "물을 항목: 없음", order_to["평가자가 추린 뒤로 답변이 없었음"]
+                else:
+                    route = order_to["그 밖"]
+            elif "아직 제안하지 않은 이름만 있는 항목이 있음" in order_to:  # v0.26.0의 차례: 먼저 제안하고, 그래도 이름만 있으면 물음
+                redo = next_bare_item(doc["정의 트리"], asked, proposed)
+                if left:
+                    proposed.add(left); cur_item = left
+                    incoming, route = f"제안할 항목: {left}", order_to["아직 제안하지 않은 이름만 있는 항목이 있음"]
+                elif redo:
+                    asked.add(redo); cur_item = redo
+                    incoming, route = f"물을 항목: {redo}", order_to["제안했는데도 이름만 있고 아직 묻지 않은 항목이 있음"]
+                elif expanded:
+                    cur_item = None
+                    incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없음"]
                 else:
                     route = order_to["그 밖"]
             elif bare:

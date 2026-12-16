@@ -361,6 +361,10 @@ def cmd_run(a):
     order_to = dict(re.findall(r"^- (.+?) → (\S+?)\s*$", order["own"], re.M)) if order else {}
     sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
     sec_other = input_sections(nitems, "다른 역할이")
+    for x in roles:
+        got = input_sections(nitems, f"{x}가")
+        if got and x not in sec_in:
+            sec_in[x] = got
     scenario = read(a.scenario)
     if a.reference_note:
         scenario += "\n\n[참고 노트]\n" + read(a.reference_note)
@@ -391,18 +395,30 @@ def cmd_run(a):
         if route == a.lead and order:
             # 노트의 차례 가리기: 정리의 모양만 보고 위에서부터 처음 맞는 줄을 따른다
             bare = next_bare_item(doc["정의 트리"], asked)
-            still = last_asked and last_asked not in proposed and next_bare_item(doc["정의 트리"], asked - {last_asked}) == last_asked
+            left = next_bare_item(doc["정의 트리"], proposed)  # 물었는데도 이름만 있고 아직 제안하지 않은 항목 (bare가 없을 때만 본다)
             who = incoming.split(":", 1)[0]
             if who == "평가자":
                 expanded = True
-            if still:
-                proposed.add(last_asked)
-                incoming, route = f"제안할 항목: {last_asked}", order_to["방금 물은 항목이 답변 뒤에도 이름만 있음"]
+            if "방금 물은 항목이 답변 뒤에도 이름만 있음" in order_to:  # v0.21.0의 차례: 물은 바로 뒤에 제안
+                still = last_asked and last_asked not in proposed and next_bare_item(doc["정의 트리"], asked - {last_asked}) == last_asked
+                if still:
+                    proposed.add(last_asked)
+                    incoming, route = f"제안할 항목: {last_asked}", order_to["방금 물은 항목이 답변 뒤에도 이름만 있음"]
+                elif bare:
+                    asked.add(bare); last_asked = bare
+                    incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
+                elif expanded:
+                    incoming, route = "물을 항목: 없음", order_to["평가자가 추린 뒤로 답변이 없었음"]
+                else:
+                    route = order_to["그 밖"]
             elif bare:
-                asked.add(bare); last_asked = bare
+                asked.add(bare)
                 incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
+            elif expanded and left:
+                proposed.add(left)
+                incoming, route = f"제안할 항목: {left}", order_to["평가자가 방금 세운 것이 없고, 물었는데도 이름만 있는 항목이 있음"]
             elif expanded:
-                incoming, route = "물을 항목: 없음", order_to["평가자가 추린 뒤로 답변이 없었음"]
+                incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없고, 그런 항목도 없음"]
             else:
                 route = order_to["그 밖"]
             log.append(f"### 프로그램: {route}에게 ({incoming.splitlines()[0][:80]})\n\n")
@@ -432,7 +448,8 @@ def cmd_run(a):
             log.append(f"## {turn} {a.answerer}\n{ans}\n\n")
             found = re.findall(r"```\w*\n(.+?)\n```", ans, re.S)
             materials.extend(found)
-            incoming, route = f"{a.answerer}: {ans}", fixed[f"{a.answerer}의 자료" if found else f"{a.answerer}의 답변"]
+            before = incoming if f"{a.answerer}의 답변에 붙여 건네는 것" in fixed else ""  # 노트의 정해진 건넴: 바로 앞의 질문이나 제안을 붙인다
+            incoming, route = (before + "\n" if before else "") + f"{a.answerer}: {ans}", fixed[f"{a.answerer}의 자료" if found else f"{a.answerer}의 답변"]
         elif route == a.builder:
             made = call(given(a.builder), model=a.builder_model, system=prompts[a.builder])
             calls += 1; turn += 1

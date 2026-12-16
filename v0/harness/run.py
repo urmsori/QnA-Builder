@@ -116,6 +116,17 @@ def find_item(items, path):
     return hits[0] if len(hits) == 1 else None
 
 
+def next_bare_item(tree, asked):
+    """이름만 있는 항목 가운데 asked에 없는 것을, 얕은 것 먼저 같은 깊이면 위에 있는 것 먼저 골라 path를 준다."""
+    stack, found = [], []
+    for k, (d, n, text) in enumerate(parse_items(tree)):
+        stack = [(dd, nn) for dd, nn in stack if dd < d] + [(d, n.strip())]
+        path = " > ".join(nn for _, nn in stack)
+        if "\n" not in text.strip() and path not in asked:
+            found.append((d, k, path))
+    return min(found)[2] if found else None
+
+
 def subtree_end(items, i):
     j = i + 1
     while j < len(items) and items[j][0] > items[i][0]:
@@ -345,6 +356,9 @@ def cmd_run(a):
     missed = None
     fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["sub"], re.M))
     stuck = "건넬 수 없음"
+    asked, proposed, expanded, last_asked = set(), set(), False, None
+    order = next((x for x in nitems if x["name"] == "차례 가리기"), None)  # 있으면 진행자 AI 없이 프로그램이 가린다
+    order_to = dict(re.findall(r"^- (.+?) → (\S+?)\s*$", order["own"], re.M)) if order else {}
     sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
     sec_other = input_sections(nitems, "다른 역할이")
     scenario = read(a.scenario)
@@ -374,7 +388,25 @@ def cmd_run(a):
             write(os.path.join(out, "편집_오류.md"), "\n".join("- " + x for x in errors) + "\n")
         if calls >= max_calls:
             reason = f"최대 호출 수({max_calls})에 도달"; break
-        if route == a.lead:
+        if route == a.lead and order:
+            # 노트의 차례 가리기: 정리의 모양만 보고 위에서부터 처음 맞는 줄을 따른다
+            bare = next_bare_item(doc["정의 트리"], asked)
+            still = last_asked and last_asked not in proposed and next_bare_item(doc["정의 트리"], asked - {last_asked}) == last_asked
+            who = incoming.split(":", 1)[0]
+            if who == "평가자":
+                expanded = True
+            if still:
+                proposed.add(last_asked)
+                incoming, route = f"제안할 항목: {last_asked}", order_to["방금 물은 항목이 답변 뒤에도 이름만 있음"]
+            elif bare:
+                asked.add(bare); last_asked = bare
+                incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
+            elif expanded:
+                incoming, route = "물을 항목: 없음", order_to["평가자가 추린 뒤로 답변이 없었음"]
+            else:
+                route = order_to["그 밖"]
+            log.append(f"### 프로그램: {route}에게 ({incoming.splitlines()[0][:80]})\n\n")
+        elif route == a.lead:
             raw = call(given(a.lead), model=a.model, thinking=think or a.lead_thinking, system=prompts[a.lead])
             r = split_sections(raw, OUTPUT_SECTIONS)
             calls += 1
@@ -395,6 +427,7 @@ def cmd_run(a):
                 reason = f"최대 답변 수({a.max_answers})에 도달"; break
             ans = call(given(a.answerer), model=a.answerer_model, thinking=think or a.answerer_thinking, system=prompts[a.answerer])
             calls += 1; answers += 1; turn += 1
+            expanded = False
             turns.append(f"[{turn}] {a.answerer}: {ans}")
             log.append(f"## {turn} {a.answerer}\n{ans}\n\n")
             found = re.findall(r"```\w*\n(.+?)\n```", ans, re.S)

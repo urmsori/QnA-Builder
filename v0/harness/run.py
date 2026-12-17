@@ -1,19 +1,9 @@
-#!/usr/bin/env python3
-"""v0 harness.
+"""문답 빌더 v0 하네스.
 
-두 가지를 한다.
-  prompt  정리노트의 빌더 역할로 산출물 "프롬프트"를 만든다.
-  run     만든 프롬프트로 시나리오 문답을 돌리고, 끝나면 채점한다.
-
-하네스가 정하는 것은 되도록 없게 한다.
-- 노트의 역할마다 AI 하나가 맡는다. 들어온 말은 진행자가 받아 진행 섹션에 적은 역할에게 건넨다.
-- 역할 AI가 받는 것: 생성된 프롬프트, 그리고 노트의 용어로 이름 붙인 정의 트리, 남은 일, 기록, 자료, 산출물, 문답, 들어온 말.
-- 역할 출력은 노트의 출력 포맷대로 읽는다. 포맷을 어긴 출력은 고쳐 주지 않고 편집_오류.md에 남긴다.
-- 프롬프트는 노트의 산출물 정의대로, 역할을 맡는 AI마다 하나씩 만든다 (vX.Y.Z/프롬프트/AI이름.md).
-- 답변자 AI도 생성된 답변자 프롬프트를 쓰고, 그 사람의 사정은 시나리오에서 받는다. 빌더는 정의 트리만 받는다.
-- 하네스 쪽에 고정된 글은 harness/요청/ 의 두 파일뿐이다.
-  빌더.md   프롬프트를 만들 때 빌더에게 주는 요청
-  채점.md   채점 요청 (테스트 장치)
+노트(정리의 꼴로 적은 문답 빌더)에서 역할별 프롬프트를 옮겨 만들고, 노트의 "프로그램" 부분대로 차례를 정해 시나리오 문답을 돌린다.
+  assemble: 노트 → 프롬프트/역할.md
+  run:      프롬프트로 문답을 돌리고 채점한다
+  verify:   노트로 만든 검증자 프롬프트로 노트 자신을 본다
 """
 import argparse, os, re, subprocess, sys, tempfile, time
 
@@ -22,10 +12,6 @@ WORKDIR = tempfile.mkdtemp(prefix="harness_")
 GRADER_MODEL = os.environ.get("GRADER_MODEL")
 LEAK_ENV = {"CLAUDE_CODE_USER_EMAIL", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_REMOTE_SESSION_ID", "CLAUDE_CODE_REMOTE",
             "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_OWNER"}
-
-# 노트의 출력 포맷에 정의된 섹션 이름. 하네스는 이 이름으로만 읽는다.
-SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT = "진행", "정의 트리 수정", "남은 일 수정", "기록 추가", "다음 말"
-OUTPUT_SECTIONS = [SEC_PROGRESS, SEC_TREE, SEC_REMAINING, SEC_LOG, SEC_NEXT]
 
 
 def call(prompt, model=None, timeout=900, retries=8, thinking=True, system=None):
@@ -88,284 +74,151 @@ def split_sections(text, names):
     return {k: found.get(k) for k in names}
 
 
-# ---------- 정의 트리 편집 (노트의 "정의 트리 수정" 포맷) ----------
 
-def parse_items(tree):
-    items, cur = [], None
-    for line in tree.splitlines():
-        m = re.match(r"^(#+)\s+(.+?)\s*$", line)
-        if m:
-            if cur:
-                items.append(cur)
-            cur = [len(m.group(1)), m.group(2), [line]]
-        elif cur:
-            cur[2].append(line)
-    if cur:
-        items.append(cur)
-    return [(d, n, "\n".join(l).strip()) for d, n, l in items]
+KINDS = ["누가", "언제", "어디서", "무엇을", "어떻게", "왜"]
+OPEN, LEFT, NONE = "?", "(맡김)", "(없음)"
+# 하네스가 쓰는 말. 모두 노트에 적혀 있어야 한다.
+WORDS = ["===정리===", "===들어온 말===", "===시나리오===", 
+         "===적을 것===", "===다음 말===", "===산출물===", "===어긋난 곳===", "물을 곳: ", "물을 곳: 없음", "되읽을 일: ", "제안할 곳: ", "확인할 자료:", "맡긴 곳:", "다룬 곳:", "한 일:", "지금까지 한 답변 수:",
+         "@다시", OPEN, LEFT, NONE, "빈 곳 묻기", "되읽기", "자료 확인하기", "제안하기", "남은 일 묻기"] + KINDS
+RESULT_KEYS = [("호출", "호출 수"), ("나온", "문답에서 나온 숨은 사정"), ("바른", "정리에 바르게 들어간 숨은 사정"), ("지어낸", "지어낸 것"),
+               ("여러 개", "한 번에 여러 개 물음"), ("다시", "이미 답한 것을 다시 물음"), ("편집 오류", "편집 오류"), ("일", "일 수"),
+               ("정한 줄", "정한 줄 수"), ("빈 곳", "빈 곳 수"), ("맡긴 곳", "맡긴 곳 수"), ("답변", "답변 수")]
 
 
-def find_item(items, path):
-    """노트의 path: 이름을 " > "로 이은 것. 끝부분만으로 하나로 가려지면 끝부분만 써도 된다."""
-    want = [x.strip() for x in path.split(">")]
-    paths, stack = [], []
-    for d, n, _ in items:
-        stack = [(dd, nn) for dd, nn in stack if dd < d] + [(d, n.strip())]
-        paths.append([nn for _, nn in stack])
-    hits = [i for i, p in enumerate(paths) if p[-len(want):] == want]
-    return hits[0] if len(hits) == 1 else None
+def state(text):
+    """줄의 문장이 빈 곳이면 OPEN, 맡긴 곳이면 LEFT, 정한 것이면 None."""
+    return OPEN if text.startswith(OPEN) else LEFT if text.startswith(LEFT) else None
 
 
-def next_bare_item(tree, asked, only=None):
-    """이름만 있는 항목 가운데 asked에 없는 것을, 얕은 것 먼저 같은 깊이면 위에 있는 것 먼저 골라 path를 준다."""
-    stack, found = [], []
-    for k, (d, n, text) in enumerate(parse_items(tree)):
-        stack = [(dd, nn) for dd, nn in stack if dd < d] + [(d, n.strip())]
-        path = " > ".join(nn for _, nn in stack)
-        if "\n" not in text.strip() and path not in asked and (only is None or path in only):
-            found.append((d, k, path))
-    return min(found)[2] if found else None
+def body(raw):
+    """역할이 낸 글. 섹션 줄을 붙였으면 뺀다."""
+    return "\n".join(x for x in raw.splitlines() if not re.match(r"^===.*===\s*$", x.strip())).strip()
 
 
-def filled_tops(tree, done):
-    """맨 위 바로 아래 항목 가운데 정의나 줄이 있고 done에 없는 첫 path를 준다."""
-    items = parse_items(tree)
-    if not items:
-        return None
-    root = items[0][1].strip()
-    for d, n, text in items[1:]:
-        path = root + " > " + n.strip()
-        if d == items[0][0] + 1 and "\n" in text.strip() and path not in done:
-            return path
-    return None
+def block(name, text):
+    return f"==={name}===\n{text.strip() or NONE}\n"
 
 
-def subtree_end(items, i):
-    j = i + 1
-    while j < len(items) and items[j][0] > items[i][0]:
-        j += 1
-    return j
+# ---------- 정리 ----------
 
+class Doc:
+    """정리. 맨 위(만들 것)와 하는 쪽 > 일마다 (갈래, 문장) 줄을 가진다."""
 
-def apply_edits(tree, edits, errors, turn):
-    edits = edits.strip()
-    if edits == "(없음)":
-        return tree
-    items = parse_items(tree)
-    parts = re.split(r"^(@\S+[^\n]*)$", edits, flags=re.M)
-    if parts[0].strip():
-        errors.append(f"[{turn}] 편집 밖의 글: {parts[0].strip()[:80]!r}")
-    for k in range(1, len(parts), 2):
-        head, body = parts[k].strip(), parts[k + 1].strip()
-        m = re.match(r"@(\S+)\s*(.*)", head)
-        op, path = m.group(1), m.group(2).strip()
-        names = [x.strip() for x in path.split(">")]
-        # 편집_포맷.md: 제목 줄은 적지 않는다. path 끝의 이름이 제목이 된다.
-        body = re.sub(r"\A#+[^\n]*\n?", "", body).strip()
-        if re.search(r"^#+ ", body, re.M):
-            errors.append(f"[{turn}] {head}: 아래에 항목이 하나가 아님"); continue
-        if op in ("적음", "더함") and body == "(없음)":
-            # 편집_포맷.md: "@적음" 아래의 "(없음)"은 적을 것이 없다는 말이라 그 항목을 바꾸지 않는다
-            if find_item(items, path) is not None:
+    def __init__(self):
+        self.asked = set()  # 물은 빈 곳: (그 일의 줄들 id, 갈래, 문장). 다시 세우지 않는다
+        self.name, self.lines, self.parties = "", [], []  # parties: [이름, 줄, [[일, 줄], ...]]
+
+    def tasks(self):
+        """(가리키는 말, key, 줄) 차례로. 맨 위가 먼저다."""
+        yield self.name, (None, None), self.lines
+        for p, _, ts in self.parties:
+            for t, lines in ts:
+                yield f"{p} > {t}", (p, t), lines
+
+    def target(self, segs):
+        segs = [x.strip() for x in segs if x.strip()]
+        if len(segs) > 1 and segs[-1].split(":")[0].strip() in KINDS:
+            segs = segs[:-1]
+        if not self.name and len(segs) == 1:
+            self.name = segs[0]
+        if segs and segs[0] == self.name:
+            segs = segs[1:]
+        if not segs:
+            return self.lines
+        party = next((x for x in self.parties if x[0] == segs[0]), None)
+        if party is None and len(segs) == 1:  # 하는 쪽 없이 일의 이름만 적은 것
+            for _, _, ts in self.parties:
+                for t, lines in ts:
+                    if t == segs[0]:
+                        return lines
+        if party is None:
+            party = [segs[0], [], []]; self.parties.append(party)
+        if len(segs) == 1:
+            return party[1]
+        name = " > ".join(segs[1:])
+        task = next((x for x in party[2] if x[0] == name), None)
+        if task is None:
+            task = [name, []]; party[2].append(task)
+        return task[1]
+
+    @staticmethod
+    def add(lines, kind, text):
+        if (kind, text) not in lines:
+            lines.append((kind, text))
+
+    def apply(self, text, errors, where, may_open=False):
+        """적을 것을 정리에 넣는다 (노트의 "적을 것 반영하기")."""
+        lines, redo = None, False
+        for raw in (text or "").splitlines():
+            s = raw.strip()
+            if not s or s == NONE:
                 continue
-            body = ""
-        if op == "삭제":
-            i = find_item(items, path)
-            if i is None or body:
-                errors.append(f"[{turn}] {head}: 항목을 하나로 찾지 못함 또는 아래에 글이 있음"); continue
-            del items[i:subtree_end(items, i)]
-        elif op == "더함" and find_item(items, path) is not None:
-            # 편집_포맷.md: "@더함"은 이미 적힌 정의와 줄을 그대로 두고 그 아래에 줄을 더한다
-            if not body:
-                errors.append(f"[{turn}] {head}: 더할 글이 없음"); continue
-            i = find_item(items, path)
-            d, n, old = items[i]
-            have = set(old.splitlines())
-            items[i] = (d, n, old + "".join("\n" + x for x in body.splitlines() if x.strip() and x not in have))
-        elif op in ("적음", "더함"):
-            # 편집_포맷.md: 그 항목이 있으면 정의와 줄이 바뀌고, 없으면 그 path에 새 항목이 선다
-            i = find_item(items, path)
-            if i is not None:
-                if not body:
-                    errors.append(f"[{turn}] {head}: 있는 항목인데 아래에 글이 없음"); continue
-                d, n, _ = items[i]
-                items[i] = (d, n, f"{'#' * d} {n}\n{body}")
+            m = re.match(r"^@(다시)?\s*(.+)$", s)
+            if m:
+                lines, redo = self.target(m.group(2).split(">")), bool(m.group(1))
                 continue
-            if not items:
-                # 편집_포맷.md: 새 항목의 위 항목이 없으면 위 항목도 이름만 있는 항목으로 선다. 빈 정의 트리에서는 path의 맨 앞 이름이 맨 위 항목이다
-                items = [(k + 1, nm, f"{'#' * (k + 1)} {nm}" + (f"\n{body}" if k == len(names) - 1 and body else "")) for k, nm in enumerate(names)]
+            m = re.match(r"^- *(\S+?) *: *(.+)$", s)
+            if not m or m.group(1) not in KINDS:
+                errors.append(f"[{where}] 줄의 꼴이 아님: {s[:60]}"); continue
+            if lines is None:
+                errors.append(f"[{where}] @ 줄 없이 적음: {s[:60]}"); continue
+            text = m.group(2).strip()
+            if state(text) and (not may_open or (id(lines), m.group(1), text) in self.asked):
+                continue  # 노트: 정리자는 빈 곳과 맡긴 곳을 적지 않는다
+            if redo:
+                lines[:] = [x for x in lines if state(x[1])]; redo = False
+            self.add(lines, m.group(1), text)
+
+    def render(self, only=None, lines_of=None):
+        """only: 그 하는 쪽의 부분만. lines_of: 그 줄들(일 하나)만 줄을 보이고 나머지는 제목만."""
+        def ls(lines):
+            if lines_of is not None and lines is not lines_of:
+                return ""
+            return "".join(f"- {k}: {t}\n" for k, t in lines)
+        if not self.name and not self.parties:
+            return NONE
+        out = f"# {self.name}\n{ls(self.lines)}"
+        for p, lines, ts in self.parties:
+            if only and p != only:
                 continue
-            # 편집_포맷.md: 새 항목의 위 항목이 없으면 위 항목도 이름만 있는 항목으로 선다
-            k0 = next((k for k in range(len(names) - 1, 0, -1) if find_item(items, " > ".join(names[:k])) is not None), None)
-            if k0 is None:
-                errors.append(f"[{turn}] {head}: 정의 트리에 닿는 위 항목이 없는 path"); continue
-            i = find_item(items, " > ".join(names[:k0]))
-            for k in range(k0, len(names)):
-                d = items[i][0] + 1
-                text = f"{'#' * d} {names[k]}" + (f"\n{body}" if k == len(names) - 1 and body else "")
-                j = subtree_end(items, i)
-                items[j:j] = [(d, names[k], text)]
-                i = j
-        else:
-            errors.append(f"[{turn}] {head}: 노트에 없는 편집"); continue
-    return "\n\n".join(t for _, _, t in items)
+            out += f"\n## {p}\n{ls(lines)}"
+            for t, tl in ts:
+                out += f"\n### {t}\n{ls(tl)}"
+        return out
+
+    def count(self):
+        n = {"일": 0, "정한": 0, "빈": 0, "맡긴": 0}
+        for _, key, lines in self.tasks():
+            n["일"] += key != (None, None)
+            for _, t in lines:
+                n[{OPEN: "빈", LEFT: "맡긴", None: "정한"}[state(t)]] += 1
+        return n
 
 
-# ---------- prompt ----------
+# ---------- 프롬프트 ----------
 
-def check_edit_format(note):
-    want = [l for l in read(os.path.join(HERE, "편집_포맷.md")).splitlines() if l.startswith("- ")]
-    missing = [l for l in want if l not in note]
-    if missing:
-        sys.exit("[harness] 노트의 정의 트리 수정 포맷이 하네스가 따르는 포맷(harness/편집_포맷.md)과 다르다. 하네스를 노트에 맞춘 뒤 돌릴 것:\n" + "\n".join(missing))
-
-
-def cmd_prompt(a):
-    check_edit_format(read(a.note))
-    participants = "\n".join(f"- {x.strip()}" for x in a.participants.split(";"))
-    raw = call(fill("빌더.md", 참여=participants, 노트=read(a.note)), model=a.model, timeout=1800)
-    heads = [(m.start(), m.end(), m.group(1).strip()) for m in re.finditer(r"^===\s*(.+?)\s*===\s*$", raw, re.M)]
-    made = []
-    for i, (_, e, name) in enumerate(heads):
-        body = raw[e:heads[i + 1][0] if i + 1 < len(heads) else len(raw)].strip()
-        m = re.match(r"프롬프트\s*:\s*(.+)", name)
-        if m:
-            fname = m.group(1).strip()
-            write(os.path.join(a.out, "프롬프트", fname + ".md"), re.sub(r"^```\w*\n|\n```$", "", body) + "\n")
-            made.append(fname)
-        elif name in ("되물음", "짐작"):
-            append(os.path.join(a.out, "프롬프트_되물음_짐작.md"), f"## {name}\n{body}\n\n")
-    if not made:
-        write(os.path.join(a.out, "프롬프트_원문.md"), raw)
-        sys.exit("[harness] 빌더 출력에 프롬프트 섹션이 없다. 프롬프트_원문.md를 볼 것")
-    print(f"[harness] 프롬프트: {made}")
-
-
-# ---------- assemble ----------
-# 노트의 "프롬프트" 항목이 정한 다섯 부분을 노트에서 그대로 옮겨 프롬프트를 만든다.
-# 무엇을 옮길지는 노트의 역할 항목에 있는 "출력 →", "프롬프트에 담는 항목 →" 줄에서 읽는다.
-
-def note_items(note):
-    lines = note.splitlines()
-    heads = [(i, len(m.group(1)), m.group(2).strip()) for i, l in enumerate(lines) for m in [re.match(r"^(#+) (.+)$", l)] if m]
-    items = []
-    for k, (i, lv, name) in enumerate(heads):
-        own_end = heads[k + 1][0] if k + 1 < len(heads) else len(lines)
-        sub_end = next((heads[j][0] for j in range(k + 1, len(heads)) if heads[j][1] <= lv), len(lines))
-        parent = next((heads[j][2] for j in range(k - 1, -1, -1) if heads[j][1] < lv), None)
-        items.append({"name": name, "level": lv, "start": i, "parent": parent,
-                      "own": "\n".join(lines[i:own_end]).strip(), "sub": "\n".join(lines[i:sub_end]).strip(), "sub_end": sub_end})
-    return items
-
-
-def note_item(items, name):
-    found = [x for x in items if x["name"] == name]
-    if len(found) != 1:
-        sys.exit(f"[harness] 노트에서 항목 {name!r}을 하나로 찾지 못함 ({len(found)}개)")
-    return found[0]
-
-
-def arrow_line(item, left, part="own"):
-    m = re.search(rf"^- {re.escape(left)} → (.+)$", item[part], re.M)
-    return m.group(1).strip() if m else None
-
-
-def role_sections(items, role):
-    """그 역할의 "출력 →" 줄에 적힌 섹션 이름들."""
-    return re.findall(r'"([^"]+)"', arrow_line(note_item(items, role), "출력") or "")
+def note_parts(note):
+    """노트를 맨 위(제목과 줄)와 둘째 제목별 부분으로 나눈다."""
+    parts = re.split(r"^(?=## )", note, flags=re.M)
+    return parts[0].strip(), {re.match(r"## (.+)", x).group(1).strip(): x.strip() for x in parts[1:]}
 
 
 def cmd_assemble(a):
     note = read(a.note)
-    check_edit_format(note)
-    items = note_items(note)
-    roles = [x["name"] for x in items if x["parent"] == "역할"]
-    notice = re.search(r'"(.+)"라고 적는다', note_item(items, "알림 문장")["own"]).group(1)
-    first = re.search(r'"(.+)"라고 적고', note_item(items, "첫 문장")["own"]).group(1)
-    asked = []
-    for role in roles:
-        it = note_item(items, role)
-        if arrow_line(it, "출력") is None:
-            continue  # 출력 줄이 없는 역할은 프로그램이 맡으므로 프롬프트가 없다
-        secs = role_sections(items, role)
-        out_children = [x for x in items if x["parent"] == "출력 포맷"]
-        unknown = [x for x in secs if x not in [c["name"] for c in out_children]]
-        if unknown:
-            asked.append(f"{role}: 출력 줄의 섹션 {unknown}이 출력 포맷 아래에 없다")
-        fmt = [note_item(items, "입력 포맷")["sub"], note_item(items, "출력 포맷")["own"]] + [c["sub"] for c in out_children if c["name"] in secs]
-        listed = arrow_line(it, "프롬프트에 담는 항목")
-        if listed is None:
-            asked.append(f"{role}: \"프롬프트에 담는 항목 →\" 줄이 없다"); listed = ""
-        picks = []
-        for name in [x.strip() for x in listed.split(",") if x.strip()]:
-            only = name.endswith("(항목만)")
-            x = note_item(items, name[:-5].strip() if only else name)
-            picks.append((x["start"], x["start"] + 1 if only else x["sub_end"], x["own"] if only else x["sub"]))
-        picks.sort()
-        ref, covered = [], -1
-        for st, en, text in picks:
-            if st < covered:
-                continue  # 이미 옮긴 항목의 아래 항목
-            ref.append(text); covered = en
-        others = "## 다른 역할\n" + "\n".join(f"- {r}: {note_item(items, r)['own'].splitlines()[1]}" for r in roles if r != role)
-        parts = [first.replace("○○", role), it["sub"], "\n\n".join(fmt), notice, "\n\n".join(ref + [others])]
-        write(os.path.join(a.out, "프롬프트", role + ".md"), "\n\n".join(parts) + "\n")
-    write(os.path.join(a.out, "프롬프트_되물음_짐작.md"), "## 되물음\n" + ("\n".join("- " + x for x in asked) if asked else "없음") + "\n\n## 짐작\n없음\n")
-    print(f"[harness] 프롬프트: {roles}, 되물음 {len(asked)}")
+    missing = [w for w in WORDS if w not in note]
+    if missing:
+        sys.exit(f"[harness] 하네스가 쓰는 말이 노트에 없다: {missing}")
+    top, parts = note_parts(note)
+    first = re.search(r'"(너는[^"]*○○[^"]*)"', parts["프로그램"]).group(1)  # 노트의 "프롬프트 만들기"에 적힌 첫 줄
+    for role, body in parts.items():
+        if role == "프로그램":
+            continue
+        write(os.path.join(a.out, "프롬프트", role + ".md"), f"{first.replace('○○', role)}\n\n{top}\n\n{body}\n")
+    print(f"[harness] 프롬프트 {len(parts) - 1}개: {os.path.join(a.out, '프롬프트')}")
 
 
-# ---------- run ----------
-# 노트의 역할 정의를 따른다.
-# - 역할마다 AI 하나, 프롬프트 하나 (--prompts 폴더의 "역할이름.md").
-# - 들어온 말은 모두 진행자가 받아, 진행 섹션에 적은 역할 하나에게 건넨다.
-# - 빌더는 정의 트리만 본다. 나머지 역할은 정리, 자료, 산출물, 문답을 본다. 답변자는 시나리오도 받는다.
-
-def block(name, text):
-    # 입력도 노트의 섹션 꼴("===이름===")로 준다
-    return f"==={name}===\n{text if text and text.strip() else '(없음)'}"
-
-
-def role_input(names, values):
-    """노트의 입력 포맷: 받는 쪽마다 "받는 섹션 →" 줄에 적힌 섹션을 그 차례로 준다."""
-    return "\n\n".join(block(n, values.get(n, "")) for n in names) + "\n"
-
-
-def input_sections(nitems, who):
-    return re.findall(r'"([^"]+)"', arrow_line(note_item(nitems, "입력 포맷"), f"{who} 받는 섹션", "sub") or "")
-
-
-def drop_unlisted(r, allowed, errors, turn, role):
-    """노트의 출력 포맷: 그 역할의 "출력 →" 줄에 적힌 섹션만 받는다."""
-    if allowed is None:
-        return
-    for k in r:
-        if r[k] is not None and k not in allowed:
-            errors.append(f"[{turn} {role}] 그 역할이 내지 않는 섹션을 버림: {k}")
-            r[k] = None
-
-
-def apply_output(doc, r, errors, turn, role, raw=""):
-    # 노트의 출력 포맷: 역할마다 내는 섹션이 다르다. 하네스는 낸 섹션만 반영하고, 섹션이 하나도 없거나 섹션 밖에 글이 있으면 오류로 남긴다.
-    if all(v is None for v in r.values()):
-        errors.append(f"[{turn} {role}] 출력 포맷 섹션이 없음. 출력 앞부분: {raw[:300]!r}")
-    elif raw.strip() and not raw.lstrip().startswith("==="):
-        errors.append(f"[{turn} {role}] 섹션 밖의 글: {raw.strip()[:80]!r}")
-    if r[SEC_TREE] is not None:
-        doc["정의 트리"] = apply_edits(doc["정의 트리"], r[SEC_TREE], errors, f"{turn} {role}")
-    if r[SEC_REMAINING] is not None and r[SEC_REMAINING] != "그대로":
-        doc["남은 일"] = r[SEC_REMAINING]
-    if r[SEC_LOG] and r[SEC_LOG] != "(없음)":
-        doc["기록"] = (doc["기록"] + "\n" + r[SEC_LOG]).strip()
-
-
-def routed_role(text, roles, lead):
-    text = text or ""
-    m = re.search("(" + "|".join(map(re.escape, roles)) + ")에게", text)
-    if m:
-        return m.group(1)
-    found = [(text.find(x), x) for x in roles if x != lead and x in text]
-    return min(found)[1] if found else None
-
+# ---------- 문답 ----------
 
 def cmd_run(a):
     if a.repeat > 1:
@@ -374,158 +227,140 @@ def cmd_run(a):
     os.makedirs(out, exist_ok=True)
     start = time.time()
     prompts = {f[:-3]: read(os.path.join(a.prompts, f)) for f in sorted(os.listdir(a.prompts)) if f.endswith(".md")}
-    roles = list(prompts)
-    nitems = note_items(read(a.note))
-    allowed = {x: role_sections(nitems, x) for x in roles}
-    for x in (a.answerer, a.builder):  # 진행자는 노트에 차례 가리기가 있으면 프로그램이 맡아 프롬프트가 없다
-        if x not in prompts:
-            sys.exit(f"[harness] {a.prompts}에 {x} 프롬프트가 없다")
-    # 노트의 "정해진 건넴" 항목: 낸 역할과 낸 것만으로 받을 역할이 정해지는 건넴은 하네스가 따른다
-    missed = None
-    fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["sub"], re.M))
-    stuck = "건넬 수 없음"
-    asked, proposed, readback, expanded, cur_item = set(), set(), set(), False, None
-    order = next((x for x in nitems if x["name"] == "차례 가리기"), None)  # 있으면 진행자 AI 없이 프로그램이 가린다
-    order_to = dict(re.findall(r"^- (.+?) → (\S+?)\s*$", order["sub"], re.M)) if order else {}
-    sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
-    sec_other = input_sections(nitems, "다른 역할이")
-    for x in roles:
-        got = input_sections(nitems, f"{x}가")
-        if got and x not in sec_in:
-            sec_in[x] = got
     scenario = read(a.scenario)
-    if a.reference_note:
-        scenario += "\n\n[참고 노트]\n" + read(a.reference_note)
     first = re.search(r"## 답변자가 처음 하는 말\s*\n\"(.+?)\"", scenario).group(1)
+    think_roles = a.think_roles.split(",")
+    doc, errors, log, turns = Doc(), [], [], []
+    asked, proposed, readback, materials, checked = set(), set(), set(), [], 0
+    calls = answers = turn = 0
+    dry = False  # 설계자가 방금 냈는데 새 빈 곳이 없음
+    cur = [[]]  # 지금 다루는 일의 줄들
+    handled = [None]  # 지금 다루는 빈 곳이나 맡긴 곳: (그 일의 줄들, 그 줄)
 
-    doc = {"정의 트리": read(a.init_tree) if a.init_tree else "", "남은 일": "", "기록": "", "산출물": ""}
-    materials = [read(f) for f in a.init_material]
-    turns, errors, log = [f"[1] {a.answerer}: {first}"], [], [f"## 1 {a.answerer}\n{first}\n\n"]
-    incoming, route = f"{a.answerer}: {first}", fixed[f"{a.answerer}의 답변"]
-    turn, answers, calls, reason = 1, 0, 0, ""
-    max_calls = a.max_calls or 10 * a.max_answers
-    think = not a.no_thinking
+    def ask(role, text):
+        nonlocal calls
+        calls += 1
+        return call(text, model=a.answerer_model if role == "답변자" else a.model,
+                    thinking=not a.no_thinking or role in think_roles, system=prompts[role])
 
-    def given(role):
-        values = dict(doc, 자료="\n\n".join(materials), 문답="\n".join(turns[-a.window:] if a.window else turns), 시나리오=scenario)
-        values["들어온 말"] = incoming
-        return role_input(sec_in.get(role, sec_other), values)
+    def say(who, text):
+        nonlocal turn
+        turn += 1
+        turns.append(f"[{turn}] {who}: {text}")
+        log.append(f"## {turn} {who}\n{text}\n\n")
 
-    while True:
-        # 도는 동안 밖에서 볼 수 있게 한 줄씩 남긴다
-        append(os.path.join(out, "진행.md"), f"- 호출 {calls}, 답변 {answers}, 오류 {len(errors)}, 트리 {len(parse_items(doc['정의 트리']))}항목 {len(re.findall(r'^- ', doc['정의 트리'], re.M))}줄, 시간 {time.time()-start:.0f}초, 다음 {route}\n")
-        # 도는 동안 문답 기록도 남겨, 중간에 끝내도 볼 수 있게 한다
+    def save(reason=""):
         write(os.path.join(out, "문답.md"), "".join(log))
+        write(os.path.join(out, "정리.md"), doc.render() + "\n")
         if errors:
             write(os.path.join(out, "편집_오류.md"), "\n".join("- " + x for x in errors) + "\n")
-        if calls >= max_calls:
-            reason = f"최대 호출 수({max_calls})에 도달"; break
-        if route == a.lead and order:
-            # 노트의 차례 가리기: 정리의 모양만 보고 위에서부터 처음 맞는 줄을 따른다
-            bare = next_bare_item(doc["정의 트리"], asked)
-            left = next_bare_item(doc["정의 트리"], proposed)  # 물었는데도 이름만 있고 아직 제안하지 않은 항목 (bare가 없을 때만 본다)
-            who = incoming.split(":", 1)[0]
-            if who == "평가자":
-                expanded = True
-            if bare:
-                asked.add(bare); cur_item = bare
-                incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
-            elif left:
-                proposed.add(left); cur_item = left
-                incoming, route = f"제안할 항목: {left}", order_to["물었는데도 이름만 있고 아직 제안하지 않은 항목이 있음"]
-            elif filled_tops(doc["정의 트리"], readback):
-                cur_item = filled_tops(doc["정의 트리"], readback); readback.add(cur_item)
-                incoming, route = f"되읽을 항목: {cur_item}", order_to["맨 위 항목 바로 아래에 아직 되읽지 않은 찬 항목이 있음"]
-            elif expanded:
-                cur_item = None
-                incoming, route = "물을 항목: 없음", order_to["평가자가 낸 바로 뒤인데 이름만 있는 항목이 없음"]
-            else:
-                route = order_to["그 밖"]
-                incoming = "맡긴 항목:\n" + ("\n".join("- " + x for x in sorted(proposed)) or "(없음)")
-            log.append(f"### 프로그램: {route}에게 ({incoming.splitlines()[0][:80]})\n\n")
-        elif route == a.lead:
-            raw = call(given(a.lead), model=a.model, thinking=think or a.lead_thinking, system=prompts[a.lead])
-            r = split_sections(raw, OUTPUT_SECTIONS)
-            calls += 1
-            drop_unlisted(r, allowed.get(a.lead), errors, turn, a.lead)
-            apply_output(doc, r, errors, turn, a.lead, raw)
-            said = (r[SEC_PROGRESS] or "").strip()
-            nxt = routed_role(said, roles, a.lead)
-            log.append(f"### {a.lead}: {said}\n\n")
-            if nxt is None or nxt in (a.lead, a.answerer):
-                # 노트의 진행 항목: 적힌 역할이 없거나 그 역할에게 건넬 것이 없으면 "건넬 수 없음: 까닭"이 들어온 말이 된다
-                why = "진행에 건넬 역할이 없음" if nxt != a.answerer else f"{a.answerer}에게 건넬 다음 말이 없음"
-                errors.append(f"[{turn} {a.lead}] {why}: {said[:80]!r}")
-                incoming, route = f"{stuck}: {why}", fixed[stuck]
-            else:
-                incoming, route = f"{a.lead}: {said}", nxt
-        elif route == a.answerer:
-            if answers >= a.max_answers:
-                reason = f"최대 답변 수({a.max_answers})에 도달"; break
-            ans = call(given(a.answerer), model=a.answerer_model, thinking=think or a.answerer_thinking, system=prompts[a.answerer])
-            calls += 1; answers += 1; turn += 1
-            expanded = False
-            turns.append(f"[{turn}] {a.answerer}: {ans}")
-            log.append(f"## {turn} {a.answerer}\n{ans}\n\n")
-            found = re.findall(r"```\w*\n(.+?)\n```", ans, re.S)
-            materials.extend(found)
-            attach = fixed.get(f"{a.answerer}의 답변에 붙여 건네는 것", "")
-            before = incoming if attach else ""
-            if "다룬 항목" in attach and cur_item:
-                before = f"다룬 항목: {cur_item}\n{before}"  # 노트의 정해진 건넴: 바로 앞의 질문이나 제안을 붙인다
-            incoming, route = (before + "\n" if before else "") + f"{a.answerer}: {ans}", fixed[f"{a.answerer}의 자료" if found else f"{a.answerer}의 답변"]
-        elif route == a.builder:
-            made = call(given(a.builder), model=a.builder_model, system=prompts[a.builder])
-            calls += 1; turn += 1
-            doc["산출물"] = made
-            log.append(f"## {turn} {a.builder}\n{made}\n\n")
-            incoming, route = f"{a.builder}: {made}", fixed[f"{a.builder}의 산출물"]
-        else:
-            role = route
-            rm = dict(x.split("=") for x in a.role_models.split(",") if x)
-            raw = call(given(role), model=rm.get(role, a.model), thinking=think or role in rm or role in a.think_roles.split(","), system=prompts[role])
-            r2 = split_sections(raw, OUTPUT_SECTIONS)
-            calls += 1; turn += 1
-            drop_unlisted(r2, allowed.get(role), errors, turn, role)
-            apply_output(doc, r2, errors, turn, role, raw)
-            said = (r2[SEC_NEXT] or "").strip()
-            if said == "(없음)":
-                said = ""  # 노트의 빈 표시
-            log.append(f"## {turn} {role}\n{raw.strip()}\n\n")
-            if said:
-                missed = None
-                turns.append(f"[{turn}] {role}: {said}")
-                incoming, route = f"{role}: {said}", fixed[f"{role}의 다음 말"]
-            elif f"{role}의 다음 말" in fixed:
-                errors.append(f"[{turn} {role}] 다음 말을 내지 않음")
-                again = fixed.get("다시 받아도 다음 말을 내지 않음")
-                if fixed.get("다음 말을 내지 않음") == "같은 역할" and not (again and missed == role):
-                    missed = role  # 노트의 정해진 건넴: 같은 들어온 말로 같은 역할에게 다시 건넨다
-                elif again:
-                    missed, route = None, again  # 노트의 정해진 건넴: 다시 받아도 내지 않으면 적힌 역할에게 건넨다
-                else:
-                    incoming, route = f"{stuck}: {role}가 다음 말을 내지 않음", fixed[stuck]
-            else:
-                incoming, route = f"{role}:\n{raw.strip()}", a.lead  # 가려야 하는 건넴은 진행자 AI가 받는다
+        n = doc.count()
+        append(os.path.join(out, "진행.md"), f"- 호출 {calls}, 답변 {answers}, 오류 {len(errors)}, 일 {n['일']}, 정한 줄 {n['정한']}, 빈 곳 {n['빈']}, 맡긴 곳 {n['맡긴']}, 시간 {time.time()-start:.0f}초 {reason}\n")
 
-    write(os.path.join(out, "문답.md"), "".join(log))
-    for k, fname in [("정의 트리", "정의트리"), ("남은 일", "남은일"), ("기록", "기록"), ("산출물", "산출물")]:
-        if doc[k]:
-            write(os.path.join(out, fname + ".md"), doc[k] + "\n")
+    def record(spot, did, said, ans):
+        raw = ask("정리자", block("정리", doc.render(lines_of=cur[0])) + block("들어온 말", f"다룬 곳: {spot or NONE}\n한 일: {did or NONE}\n질문자: {said or NONE}\n답변자: {ans}"))
+        got = body(raw)
+        log.append(f"### 정리자\n{raw.strip()}\n\n")
+        slot = handled[0]
+        before = len(slot[0]) if slot else 0
+        doc.apply(got, errors, f"{turn} 정리자")
+        if slot and slot[1] in slot[0]:  # 노트의 "적을 것 반영하기": 물은 빈 곳과 제안한 맡긴 곳
+            lines, line = slot
+            grown = len(lines) > before
+            i = lines.index(line)
+            if grown:
+                lines.pop(i)
+            elif state(line[1]) == OPEN:
+                lines[i] = (line[0], LEFT + line[1][len(OPEN):])
+        handled[0] = None
+
+    def pick():
+        """노트의 "건넬 곳 고르기". (들어온 말, 한 일, 다룬 곳, 하는 쪽)이나 None(설계자 차례)을 돌려준다."""
+        nonlocal checked, dry
+        if checked < len(materials):
+            checked += 1
+            cur[0] = doc.lines
+            return f"확인할 자료:\n{materials[checked - 1]}", "자료 확인하기", None, None
+        best = None
+        for path, key, lines in doc.tasks():
+            n = sum(1 for x in asked if x[0] == key)
+            for kind, t in lines:
+                if state(t) == OPEN and (id(lines), kind, t) not in doc.asked and (best is None or n < best[0]):
+                    best = (n, path, key, kind, t, lines)
+        if best:
+            _, path, key, kind, t, lines = best
+            cur[0] = lines
+            doc.asked.add((id(lines), kind, t)); asked.add((key, kind, t))
+            handled[0] = (lines, (kind, t))
+            spot = f"{path} > {kind}: {t[len(OPEN):].strip()}"
+            return f"물을 곳: {spot}", "빈 곳 묻기", spot, key[0]
+        for path, key, lines in doc.tasks():
+            if key != (None, None) and key not in readback and any(not state(t) for _, t in lines) and not any(state(t) == OPEN for _, t in lines):
+                readback.add(key); cur[0] = lines
+                return f"되읽을 일: {path}", "되읽기", path, key[0]
+        if dry:
+            dry = False
+            for path, key, lines in doc.tasks():
+                for kind, t in lines:
+                    if state(t) == LEFT and (key, kind, t) not in proposed:
+                        proposed.add((key, kind, t)); cur[0] = lines
+                        handled[0] = (lines, (kind, t))
+                        spot = f"{path} > {kind}: {t[len(LEFT):].strip()}"
+                        return f"제안할 곳: {spot}", "제안하기", spot, key[0]
+            cur[0] = doc.lines
+            return "물을 곳: 없음", "남은 일 묻기", None, None
+        return None
+
+    say("답변자", first)
+    record(None, None, None, first)
+    reason = ""
+    while True:
+        save()
+        if calls >= a.max_calls:
+            reason = f"최대 호출 수({a.max_calls})에 도달"; break
+        got = pick()
+        if got is None:
+            left = [f"- {p} > {k}: {t[len(LEFT):].strip()}" for p, _, lines in doc.tasks() for k, t in lines if state(t) == LEFT]
+            before = doc.count()["빈"]
+            raw = ask("설계자", block("정리", doc.render()) + block("들어온 말", "맡긴 곳:\n" + ("\n".join(left) or NONE)))
+            made = body(raw)
+            log.append(f"### 설계자\n{raw.strip()}\n\n")
+            doc.apply(made, errors, f"{turn} 설계자", may_open=True)
+            dry = doc.count()["빈"] <= before
+            continue
+        incoming, did, spot, party = got
+        if answers >= a.max_answers:
+            reason = f"최대 답변 수({a.max_answers})에 도달"; break
+        said = None
+        for _ in range(2):  # 노트: 다음 말을 내지 않으면 한 번 더 건네고, 그래도 내지 않으면 건너뛴다
+            raw = ask("질문자", block("정리", doc.render(only=party)) + block("들어온 말", incoming))
+            said = body(raw)
+            if said and said != NONE:
+                break
+            errors.append(f"[{turn} 질문자] 다음 말을 내지 않음"); said = None
+            log.append(f"### 질문자 (다음 말 없음, {incoming.splitlines()[0]})\n{raw.strip()}\n\n")
+        if not said:
+            continue
+        log.append(f"### 프로그램: {incoming.splitlines()[0]}\n\n")
+        say("질문자", said)
+        ans = ask("답변자", block("시나리오", scenario) + block("들어온 말", f"지금까지 한 답변 수: {answers}\n질문자: {said}"))
+        answers += 1
+        say("답변자", ans)
+        materials.extend(re.findall(r"```\w*\n(.+?)\n```", ans, re.S))
+        record(spot, did, said, ans)
+
+    save(reason)
+    n = doc.count()
     write(os.path.join(out, "종료.md"), f"종료 이유: {reason}\n답변 수: {answers}\n호출 수: {calls}\n문답 시간: {time.time()-start:.0f}초\n")
-    if errors:
-        write(os.path.join(out, "편집_오류.md"), "\n".join("- " + x for x in errors) + "\n")
     if a.no_grade:
         return
-
-    note = f"## 정의 트리\n{doc['정의 트리']}\n\n## 남은 일\n{doc['남은 일']}\n\n## 기록\n{doc['기록']}"
-    c = split_sections(call(fill("채점.md", 시나리오=scenario, 문답="\n".join(turns), 정리=note), model=GRADER_MODEL),
-                       ["숨은 사정", "바른 수", "나온 수", "지어낸 것", "지어낸 수", "여러 개 물음", "다시 물음", "어려운 말", "정리 크기", "관찰"])
+    keys = ["숨은 사정", "바른 수", "나온 수", "지어낸 것", "지어낸 수", "여러 개 물음", "다시 물음", "어려운 말", "관찰"]
+    c = split_sections(call(fill("채점.md", 시나리오=scenario, 문답="\n".join(turns), 정리=doc.render()), model=GRADER_MODEL), keys)
     c = {k: v or "" for k, v in c.items()}
     write(os.path.join(out, "결과.md"), f"""# 결과
 
 - 프롬프트: {a.prompts}
-- 모델: 역할 {a.model}{" (추론 끔)" if a.no_thinking else ""}, 답변자 {a.answerer_model}{" (추론 켬)" if a.answerer_thinking else ""}, 빌더 {a.builder_model}, 채점 {GRADER_MODEL or "기본"}
+- 모델: 역할 {a.model}{" (추론 끔)" if a.no_thinking else ""}, 추론 켠 역할 {a.think_roles or "없음"}, 답변자 {a.answerer_model}, 채점 {GRADER_MODEL or "기본"}
 - 시나리오: {a.scenario}
 - 종료 이유: {reason}
 - 답변 수: {answers}
@@ -537,11 +372,13 @@ def cmd_run(a):
 - 한 번에 여러 개 물음: {c['여러 개 물음']}
 - 이미 답한 것을 다시 물음: {c['다시 물음']}
 - 낱말 뜻을 되물음: {c['어려운 말']}
-- 정리 크기: {c['정리 크기']}
 - 편집 오류: {len(errors)}
-- 정의나 줄이 있는 항목: {sum(1 for _, _, x in parse_items(doc['정의 트리']) if chr(10) in x.strip())}
-- 이름만 남은 항목: {sum(1 for _, _, x in parse_items(doc['정의 트리']) if chr(10) not in x.strip())}
-- 제안한 항목: {len(proposed)}
+- 일 수: {n['일']}
+- 정한 줄 수: {n['정한']}
+- 빈 곳 수: {n['빈']}
+- 맡긴 곳 수: {n['맡긴']}
+- 되읽은 일: {len(readback)}
+- 제안한 곳: {len(proposed)}
 
 ## 숨은 사정
 {c['숨은 사정']}
@@ -552,10 +389,6 @@ def cmd_run(a):
 ## 관찰
 {c['관찰']}
 """)
-
-
-RESULT_KEYS = [("호출", "호출 수"), ("나온", "문답에서 나온 숨은 사정"), ("바른", "정리에 바르게 들어간 숨은 사정"), ("지어낸", "지어낸 것"),
-               ("여러 개", "한 번에 여러 개 물음"), ("다시", "이미 답한 것을 다시 물음"), ("편집 오류", "편집 오류"), ("찬 항목", "정의나 줄이 있는 항목"), ("빈 항목", "이름만 남은 항목"), ("답변", "답변 수")]
 
 
 def run_many(a):
@@ -599,8 +432,8 @@ def run_many(a):
 
 
 def cmd_verify(a):
-    """노트로 만든 검증자 프롬프트로 노트 자신을 비추어 본다."""
-    out = call(block("정의 트리", read(a.note)) + "\n", model=a.model, system=read(os.path.join(a.prompts, "검증자.md")))
+    """노트로 만든 검증자 프롬프트로 노트 자신을 본다."""
+    out = call(block("정리", read(a.note)), model=a.model, system=read(os.path.join(a.prompts, "검증자.md")))
     write(a.out, out.strip() + "\n")
     print(f"[harness] 검증: {a.out}, {len(re.findall(r'^- ', out, re.M))}줄")
 
@@ -608,46 +441,29 @@ def cmd_verify(a):
 def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("prompt", help="정리노트로 프롬프트를 만든다")
-    p.add_argument("--note", required=True)
-    p.add_argument("--participants", required=True, help="참여 AI와 역할, ';'로 나눔. 예: '진행자: 진행자; 질문자: 질문자; ...'")
-    p.add_argument("--out", required=True)
-    p.add_argument("--model", default="haiku")
-    q = sub.add_parser("assemble", help="노트의 프롬프트 항목대로 노트에서 옮겨 프롬프트를 만든다")
+    q = sub.add_parser("assemble", help="노트에서 역할별 프롬프트를 옮겨 만든다")
     q.add_argument("--note", required=True)
-    q.add_argument("--out", required=True)
+    q.add_argument("--out", required=True, help="버전 폴더. 그 아래 프롬프트/에 쓴다")
     r = sub.add_parser("run", help="프롬프트로 시나리오 문답을 돌린다")
-    r.add_argument("--note", required=True, help="프롬프트를 만든 노트. 역할마다 내는 섹션을 여기서 읽는다")
     r.add_argument("--prompts", required=True, help="역할별 프롬프트 폴더 (역할이름.md)")
-    r.add_argument("--lead", default="진행자", help="들어온 말을 받아 건네는 역할")
-    r.add_argument("--answerer", default="답변자")
-    r.add_argument("--builder", default="빌더")
     r.add_argument("--scenario", required=True)
     r.add_argument("--out", required=True)
     r.add_argument("--max-answers", type=int, default=60)
-    r.add_argument("--model", default="haiku", help="빌더를 뺀 역할의 모델")
+    r.add_argument("--max-calls", type=int, default=600)
+    r.add_argument("--model", default="haiku")
     r.add_argument("--answerer-model", default="haiku")
-    r.add_argument("--builder-model", default="sonnet")
-    r.add_argument("--max-calls", type=int, default=0, help="0이면 최대 답변 수의 10배")
-    r.add_argument("--init-tree", help="처음 정의 트리")
-    r.add_argument("--init-material", action="append", default=[], help="처음부터 있는 자료")
-    r.add_argument("--reference-note", help="답변자에게 붙여 줄 참고 노트")
     r.add_argument("--no-grade", action="store_true")
-    r.add_argument("--no-thinking", action="store_true", help="빌더를 뺀 역할의 추론을 끈다. 끌 수 있는 모델(haiku)에서만 된다")
-    r.add_argument("--lead-thinking", action="store_true", help="--no-thinking이어도 진행자만 추론을 켠다")
-    r.add_argument("--answerer-thinking", action="store_true", help="--no-thinking이어도 답변자만 추론을 켠다")
+    r.add_argument("--no-thinking", action="store_true", help="역할의 추론을 끈다 (haiku에서만 된다)")
     r.add_argument("--think-roles", default="", help="--no-thinking이어도 추론을 켤 역할들 (쉼표로 나눔)")
-    r.add_argument("--role-models", default="", help="역할마다 다른 모델. 예: 평가자=sonnet")
-    r.add_argument("--window", type=int, default=0, help="만드는 쪽에 주는 문답을 최근 N개 말로 줄임. 0이면 전부")
-    r.add_argument("--repeat", type=int, default=1, help="같은 조건으로 몇 번 돌릴지. out/1, out/2 ... 에 쓰고 out/요약.md에 평균")
-    r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")
-    v = sub.add_parser("verify", help="노트를 노트 자신의 기준에 비추어 본다")
+    r.add_argument("--repeat", type=int, default=1)
+    r.add_argument("--parallel", type=int, default=0)
+    v = sub.add_parser("verify", help="노트를 노트 자신에 비추어 본다")
     v.add_argument("--note", required=True)
     v.add_argument("--prompts", required=True)
     v.add_argument("--out", required=True)
     v.add_argument("--model", default="sonnet")
     a = ap.parse_args()
-    {"prompt": cmd_prompt, "assemble": cmd_assemble, "run": cmd_run, "verify": cmd_verify}[a.cmd](a)
+    {"assemble": cmd_assemble, "run": cmd_run, "verify": cmd_verify}[a.cmd](a)
 
 
 if __name__ == "__main__":

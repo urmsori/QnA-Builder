@@ -75,12 +75,13 @@ def split_sections(text, names):
 
 
 
-KINDS = ["누가", "언제", "어디서", "무엇을", "어떻게", "왜"]
+KINDS = ["정의", "주체", "시점", "장소", "대상", "방법", "조건", "이유"]
+DEF, REDO = KINDS[0], "(다시)"
 OPEN, LEFT, NONE = "?", "(맡김)", "(없음)"
 # 하네스가 쓰는 말. 모두 노트에 적혀 있어야 한다.
-WORDS = ["===정리===", "===들어온 말===", "===시나리오===", 
-         "===적을 것===", "===다음 말===", "===산출물===", "===어긋난 곳===", "물을 곳: ", "물을 곳: 없음", "되읽을 일: ", "제안할 곳: ", "확인할 자료:", "맡긴 곳:", "다룬 곳:", "한 일:", "지금까지 한 답변 수:",
-         "@다시", OPEN, LEFT, NONE, "빈 곳 묻기", "되읽기", "자료 확인하기", "제안하기", "남은 일 묻기"] + KINDS
+WORDS = ["===정리===", "===들어온 말===", "===시나리오===", "===답변===", 
+         "===적을 것===", "===다음 말===", "===산출물===", "===어긋난 곳===", "물을 곳: ", "물을 곳: 없음", "되읽을 쪽: ", "제안할 곳: ", "확인할 자료:", "맡긴 곳:", "다룬 곳:", "한 일:", "지금까지 한 답변 수:",
+         REDO, OPEN, LEFT, NONE, "빈 곳 묻기", "되읽기", "자료 확인하기", "제안하기", "남은 일 묻기"] + KINDS
 RESULT_KEYS = [("호출", "호출 수"), ("나온", "문답에서 나온 숨은 사정"), ("바른", "정리에 바르게 들어간 숨은 사정"), ("지어낸", "지어낸 것"),
                ("여러 개", "한 번에 여러 개 물음"), ("다시", "이미 답한 것을 다시 물음"), ("편집 오류", "편집 오류"), ("일", "일 수"),
                ("정한 줄", "정한 줄 수"), ("빈 곳", "빈 곳 수"), ("맡긴 곳", "맡긴 곳 수"), ("답변", "답변 수")]
@@ -144,36 +145,51 @@ class Doc:
 
     @staticmethod
     def add(lines, kind, text):
-        if (kind, text) not in lines:
+        if kind == DEF and not state(text):  # 노트: 정의가 이미 있는 곳에 정의가 오면 새 정의로 바꾼다
+            lines[:] = [(kind, text)] + [x for x in lines if x[0] != DEF or state(x[1])]
+        elif (kind, text) not in lines:
             lines.append((kind, text))
 
     def apply(self, text, errors, where, may_open=False):
         """적을 것을 정리에 넣는다 (노트의 "적을 것 반영하기")."""
-        lines, redo = None, False
+        lines, redo, party = None, False, None
         for raw in (text or "").splitlines():
             s = raw.strip()
             if not s or s == NONE:
                 continue
-            m = re.match(r"^@(다시)?\s*(.+)$", s)
+            m = re.match(r"^(#{1,3}|@)\s*(.+)$", s)
             if m:
-                lines, redo = self.target(m.group(2).split(">")), bool(m.group(1))
+                name = m.group(2).strip()
+                redo = name.endswith(REDO)
+                name = name[:-len(REDO)].strip() if redo else name
+                if ">" in name:  # 제목 줄에 가리키는 말을 통째로 적은 것
+                    lines, party = self.target(name.split(">")), None
+                elif m.group(1) == "#" or name == self.name:
+                    self.name = self.name or name
+                    lines, party = self.lines, None
+                elif m.group(1) == "##":
+                    lines, party = self.target([name]), name
+                elif m.group(1) == "###" and party:
+                    lines = self.target([party, name])
+                else:
+                    lines = self.target(name.split(">"))
                 continue
             m = re.match(r"^- *(\S+?) *: *(.+)$", s)
             if not m or m.group(1) not in KINDS:
                 errors.append(f"[{where}] 줄의 꼴이 아님: {s[:60]}"); continue
             if lines is None:
-                errors.append(f"[{where}] @ 줄 없이 적음: {s[:60]}"); continue
+                errors.append(f"[{where}] 제목 줄 없이 적음: {s[:60]}"); continue
             text = m.group(2).strip()
             if state(text) and (not may_open or (id(lines), m.group(1), text) in self.asked):
                 continue  # 노트: 정리자는 빈 곳과 맡긴 곳을 적지 않는다
             if redo:
-                lines[:] = [x for x in lines if state(x[1])]; redo = False
+                lines[:] = [x for x in lines if state(x[1]) or x[0] == DEF]; redo = False
             self.add(lines, m.group(1), text)
 
     def render(self, only=None, lines_of=None):
         """only: 그 하는 쪽의 부분만. lines_of: 그 줄들(일 하나)만 줄을 보이고 나머지는 제목만."""
         def ls(lines):
-            if lines_of is not None and lines is not lines_of:
+            if lines_of is not None and not any(lines is x for x in lines_of):
                 return ""
             return "".join(f"- {k}: {t}\n" for k, t in lines)
         if not self.name and not self.parties:
@@ -234,7 +250,7 @@ def cmd_run(a):
     asked, proposed, readback, materials, checked = set(), set(), set(), [], 0
     calls = answers = turn = 0
     dry = False  # 설계자가 방금 냈는데 새 빈 곳이 없음
-    cur = [[]]  # 지금 다루는 일의 줄들
+    cur = [[]]  # 지금 다루는 곳의 줄들 (일 하나나 하는 쪽 하나의 일들)
     handled = [None]  # 지금 다루는 빈 곳이나 맡긴 곳: (그 일의 줄들, 그 줄)
 
     def ask(role, text):
@@ -279,7 +295,7 @@ def cmd_run(a):
         nonlocal checked, dry
         if checked < len(materials):
             checked += 1
-            cur[0] = doc.lines
+            cur[0] = [doc.lines]
             return f"확인할 자료:\n{materials[checked - 1]}", "자료 확인하기", None, None
         best = None
         for path, key, lines in doc.tasks():
@@ -289,25 +305,27 @@ def cmd_run(a):
                     best = (n, path, key, kind, t, lines)
         if best:
             _, path, key, kind, t, lines = best
-            cur[0] = lines
+            cur[0] = [lines]
             doc.asked.add((id(lines), kind, t)); asked.add((key, kind, t))
             handled[0] = (lines, (kind, t))
             spot = f"{path} > {kind}: {t[len(OPEN):].strip()}"
             return f"물을 곳: {spot}", "빈 곳 묻기", spot, key[0]
-        for path, key, lines in doc.tasks():
-            if key != (None, None) and key not in readback and any(not state(t) for _, t in lines) and not any(state(t) == OPEN for _, t in lines):
-                readback.add(key); cur[0] = lines
-                return f"되읽을 일: {path}", "되읽기", path, key[0]
+        for p, pl, ts in doc.parties:
+            every = [pl] + [tl for _, tl in ts]
+            flat = [x for ls in every for x in ls]
+            if p not in readback and any(k != DEF and not state(t) for k, t in flat) and not any(state(t) == OPEN for _, t in flat):
+                readback.add(p); cur[0] = every
+                return f"되읽을 쪽: {p}", "되읽기", p, p
         if dry:
             dry = False
             for path, key, lines in doc.tasks():
                 for kind, t in lines:
                     if state(t) == LEFT and (key, kind, t) not in proposed:
-                        proposed.add((key, kind, t)); cur[0] = lines
+                        proposed.add((key, kind, t)); cur[0] = [lines]
                         handled[0] = (lines, (kind, t))
                         spot = f"{path} > {kind}: {t[len(LEFT):].strip()}"
                         return f"제안할 곳: {spot}", "제안하기", spot, key[0]
-            cur[0] = doc.lines
+            cur[0] = [doc.lines]
             return "물을 곳: 없음", "남은 일 묻기", None, None
         return None
 
@@ -343,7 +361,7 @@ def cmd_run(a):
             continue
         log.append(f"### 프로그램: {incoming.splitlines()[0]}\n\n")
         say("질문자", said)
-        ans = ask("답변자", block("시나리오", scenario) + block("들어온 말", f"지금까지 한 답변 수: {answers}\n질문자: {said}"))
+        ans = body(ask("답변자", block("시나리오", scenario) + block("들어온 말", f"지금까지 한 답변 수: {answers}\n질문자: {said}")))
         answers += 1
         say("답변자", ans)
         materials.extend(re.findall(r"```\w*\n(.+?)\n```", ans, re.S))
@@ -377,7 +395,7 @@ def cmd_run(a):
 - 정한 줄 수: {n['정한']}
 - 빈 곳 수: {n['빈']}
 - 맡긴 곳 수: {n['맡긴']}
-- 되읽은 일: {len(readback)}
+- 되읽은 하는 쪽: {len(readback)}
 - 제안한 곳: {len(proposed)}
 
 ## 숨은 사정

@@ -285,6 +285,8 @@ def cmd_assemble(a):
     asked = []
     for role in roles:
         it = note_item(items, role)
+        if arrow_line(it, "출력") is None:
+            continue  # 출력 줄이 없는 역할은 프로그램이 맡으므로 프롬프트가 없다
         secs = role_sections(items, role)
         out_children = [x for x in items if x["parent"] == "출력 포맷"]
         unknown = [x for x in secs if x not in [c["name"] for c in out_children]]
@@ -375,7 +377,7 @@ def cmd_run(a):
     roles = list(prompts)
     nitems = note_items(read(a.note))
     allowed = {x: role_sections(nitems, x) for x in roles}
-    for x in (a.lead, a.answerer, a.builder):
+    for x in (a.answerer, a.builder):  # 진행자는 노트에 차례 가리기가 있으면 프로그램이 맡아 프롬프트가 없다
         if x not in prompts:
             sys.exit(f"[harness] {a.prompts}에 {x} 프롬프트가 없다")
     # 노트의 "정해진 건넴" 항목: 낸 역할과 낸 것만으로 받을 역할이 정해지는 건넴은 하네스가 따른다

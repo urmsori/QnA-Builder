@@ -370,6 +370,9 @@ def cmd_run(a):
             left = [f"- {p} > {k}: {t[len(LEFT):].strip()}" for p, _, lines in doc.tasks() for k, t in lines if state(t) == LEFT]
             before = doc.count()["빈"] + doc.count()["고칠"]
             seen = "\n자료:\n" + "\n\n".join(materials[:checked]) if checked and a.init_doc else ""  # 노트: 시작할 때 정리에 일이 이미 있었을 때만
+            note_file = os.path.join(os.path.dirname(os.path.abspath(a.prompts)), "노트.md")
+            if os.path.exists(note_file) and '"문답:" 줄' in open(note_file, encoding="utf-8").read():  # 노트의 프로그램이 정한 때만
+                seen += "\n문답:\n" + "\n".join(turns)
             raw = ask("설계자", block("정리", doc.render()) + block("들어온 말", "맡긴 곳:\n" + ("\n".join(left) or NONE) + seen))
             made = body(raw)
             log.append(f"### 설계자\n{raw.strip()}\n\n")

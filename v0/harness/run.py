@@ -399,7 +399,8 @@ def cmd_run(a):
             reason = f"최대 답변 수({a.max_answers})에 도달"; break
         said = None
         for _ in range(2):  # 노트: 다음 말을 내지 않으면 한 번 더 건네고, 그래도 내지 않으면 건너뛴다
-            raw = ask("질문자", block("정리", doc.render(only=party)) + block("들어온 말", incoming))
+            heard = "\n문답:\n" + "\n".join(turns) if "지금까지의 문답도 붙여 건넨다" in note_txt else ""  # 노트의 프로그램이 정한 때만
+            raw = ask("질문자", block("정리", doc.render(only=party)) + block("들어온 말", incoming + heard))
             said = body(raw)
             if said and said != NONE:
                 break

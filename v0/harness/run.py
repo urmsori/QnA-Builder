@@ -244,6 +244,8 @@ def cmd_run(a):
     start = time.time()
     prompts = {f[:-3]: read(os.path.join(a.prompts, f)) for f in sorted(os.listdir(a.prompts)) if f.endswith(".md")}
     scenario = read(a.scenario)
+    if a.reference_note:
+        scenario += "\n\n[참고 노트]\n" + read(a.reference_note)
     # 시나리오의 "문답 중간에 주는 자료": 적힌 때의 답변에 자료를 붙인다 (답변자 AI는 때를 지키지 못한다)
     give = re.search(r"## 문답 중간에 주는 자료\s*\n(\S+) 답변을 한 뒤.*?\"(.+?)\".*?^(```\n.+?\n```)$", scenario, re.S | re.M)
     give_at = {"첫째": 1, "둘째": 2, "셋째": 3, "넷째": 4, "다섯째": 5}.get(give.group(1)) if give else None
@@ -340,6 +342,11 @@ def cmd_run(a):
             return "물을 곳: 없음", "남은 일 묻기", None, None
         return None
 
+    if a.init_doc:  # 처음부터 있는 정리 (노트로 노트를 고칠 때는 노트가 곧 정리다)
+        doc.apply(read(a.init_doc), errors, "처음", may_open=True)
+    if a.init_material:
+        first += "\n```\n" + read(a.init_material).strip() + "\n```"
+        materials.append(read(a.init_material).strip())
     say("답변자", first)
     record(None, None, None, first)
     reason = ""
@@ -469,6 +476,41 @@ def run_many(a):
     print("\n".join(lines))
 
 
+BUILD_KEYS = [("지킨", "지킨 수"), ("어긋난", "어긋난 수"), ("다루지 않은", "다루지 않은 수"), ("짐작", "짐작 수"), ("틀린 짐작", "틀린 짐작 수")]
+
+
+def cmd_build(a):
+    """돌린 문답의 정리로 빌더가 산출물을 만들고, 산출물을 시나리오에 비추어 센다. --runs 아래 번호 폴더마다 한다."""
+    import statistics
+    from concurrent.futures import ThreadPoolExecutor
+    scenario, prompt = read(a.scenario), read(os.path.join(a.prompts, "빌더.md"))
+    dirs = sorted(d for d in (os.path.join(a.runs, x) for x in os.listdir(a.runs)) if os.path.exists(os.path.join(d, "정리.md")))
+    def one(d):
+        try:
+            made = body(call(block("정리", read(os.path.join(d, "정리.md"))), model=a.model, system=prompt))
+            write(os.path.join(d, "산출물.md"), made + "\n")
+            keys = ["숨은 사정", "틀린 짐작"] + [k for _, k in BUILD_KEYS]
+            c = split_sections(call(fill("산출물_채점.md", 시나리오=scenario, 산출물=made), model=GRADER_MODEL), keys)
+            write(os.path.join(d, "산출물_결과.md"), "# 산출물 결과\n\n" + "".join(f"- {k}: {(c[k] or '').strip()}\n" for _, k in BUILD_KEYS)
+                  + f"\n## 숨은 사정\n{c['숨은 사정']}\n\n## 틀린 짐작\n{c['틀린 짐작']}\n")
+        except Exception as e:
+            sys.stderr.write(f"[harness] {d} 실패: {e}\n")
+    with ThreadPoolExecutor(len(dirs) or 1) as ex:
+        list(ex.map(one, dirs))
+    rows = []
+    for d in dirs:
+        f = os.path.join(d, "산출물_결과.md")
+        if os.path.exists(f):
+            t = read(f)
+            rows.append((os.path.basename(d), [int(m.group(1)) if (m := re.search(rf"^- {k}: *(\d+)", t, re.M)) else None for _, k in BUILD_KEYS]))
+    lines = ["# 산출물 요약\n", "| 번 | " + " | ".join(k for k, _ in BUILD_KEYS) + " |", "|" + "---|" * (len(BUILD_KEYS) + 1)]
+    lines += [f"| {n} | " + " | ".join(str(x) for x in v) + " |" for n, v in rows]
+    cols = [[v[i] for _, v in rows if v[i] is not None] for i in range(len(BUILD_KEYS))]
+    lines.append("| 평균 | " + " | ".join(f"{statistics.mean(c):.1f}" if c else "-" for c in cols) + " |")
+    write(os.path.join(a.runs, "산출물_요약.md"), "\n".join(lines) + "\n")
+    print("\n".join(lines))
+
+
 def cmd_verify(a):
     """노트로 만든 검증자 프롬프트로 노트 자신을 본다."""
     out = call(block("정리", read(a.note)), model=a.model, system=read(os.path.join(a.prompts, "검증자.md")))
@@ -491,6 +533,9 @@ def main():
     r.add_argument("--model", default="haiku")
     r.add_argument("--answerer-model", default="haiku")
     r.add_argument("--no-grade", action="store_true")
+    r.add_argument("--init-doc", help="처음부터 있는 정리")
+    r.add_argument("--init-material", help="답변자의 첫 말에 붙는 자료")
+    r.add_argument("--reference-note", help="답변자에게 시나리오와 함께 주는 참고 노트")
     r.add_argument("--no-thinking", action="store_true", help="역할의 추론을 끈다 (haiku에서만 된다)")
     r.add_argument("--think-roles", default="", help="--no-thinking이어도 추론을 켤 역할들 (쉼표로 나눔)")
     r.add_argument("--repeat", type=int, default=1)
@@ -500,8 +545,13 @@ def main():
     v.add_argument("--prompts", required=True)
     v.add_argument("--out", required=True)
     v.add_argument("--model", default="sonnet")
+    b = sub.add_parser("build", help="돌린 문답의 정리로 산출물을 만들고 센다")
+    b.add_argument("--runs", required=True, help="번호 폴더들이 든 폴더")
+    b.add_argument("--prompts", required=True)
+    b.add_argument("--scenario", required=True)
+    b.add_argument("--model", default="sonnet")
     a = ap.parse_args()
-    {"assemble": cmd_assemble, "run": cmd_run, "verify": cmd_verify}[a.cmd](a)
+    {"assemble": cmd_assemble, "run": cmd_run, "verify": cmd_verify, "build": cmd_build}[a.cmd](a)
 
 
 if __name__ == "__main__":

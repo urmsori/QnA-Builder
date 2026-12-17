@@ -257,6 +257,7 @@ def cmd_run(a):
     dry = False  # 설계자가 방금 냈는데 새 빈 곳이 없음
     cur = [[]]  # 지금 다루는 곳의 줄들 (일 하나나 하는 쪽 하나의 일들)
     grown_parties = set()
+    left_run = {}
     handled = [None]  # 지금 다루는 빈 곳이나 맡긴 곳: (그 일의 줄들, 그 줄)
 
     def ask(role, text):
@@ -302,6 +303,10 @@ def cmd_run(a):
                 lines.pop(i)
             elif state(line[1]) == OPEN:
                 lines[i] = (line[0], LEFT + line[1][len(OPEN):])
+            if state(line[1]) == OPEN:  # 노트: 두 번 잇달아 맡긴 곳이 되면 그 일의 남은 빈 곳도 맡긴 곳으로
+                left_run[id(lines)] = 0 if grown else left_run.get(id(lines), 0) + 1
+                if left_run[id(lines)] >= 2:
+                    lines[:] = [(k, LEFT + t[len(OPEN):]) if state(t) == OPEN else (k, t) for k, t in lines]
         handled[0] = None
         for p, pl, ts in doc.parties:  # 노트: 이 문답에서 줄이 더해진 하는 쪽만 되읽는다
             if sum(len(tl) for _, tl in ts) + len(pl) > size.get(p, 0):
@@ -375,6 +380,8 @@ def cmd_run(a):
                 seen += "\n문답:\n" + "\n".join(turns)
             raw = ask("설계자", block("정리", doc.render()) + block("들어온 말", "맡긴 곳:\n" + ("\n".join(left) or NONE) + seen))
             made = body(raw)
+            if not a.init_doc:  # 노트: 시작할 때 정리에 일이 없었으면 설계자가 낸 고칠 곳은 넣지 않는다
+                made = "\n".join(l for l in made.splitlines() if not re.match(r"- *[^:]+: *\(고침\)", l))
             log.append(f"### 설계자\n{raw.strip()}\n\n")
             doc.apply(made, errors, f"{turn} 설계자", may_open=True)
             dry = doc.count()["빈"] + doc.count()["고칠"] <= before

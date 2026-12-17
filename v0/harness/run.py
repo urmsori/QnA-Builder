@@ -244,6 +244,9 @@ def cmd_run(a):
     start = time.time()
     prompts = {f[:-3]: read(os.path.join(a.prompts, f)) for f in sorted(os.listdir(a.prompts)) if f.endswith(".md")}
     scenario = read(a.scenario)
+    # 시나리오의 "문답 중간에 주는 자료": 적힌 때의 답변에 자료를 붙인다 (답변자 AI는 때를 지키지 못한다)
+    give = re.search(r"## 문답 중간에 주는 자료\s*\n(\S+) 답변을 한 뒤.*?\"(.+?)\".*?^(```\n.+?\n```)$", scenario, re.S | re.M)
+    give_at = {"첫째": 1, "둘째": 2, "셋째": 3, "넷째": 4, "다섯째": 5}.get(give.group(1)) if give else None
     first = re.search(r"## 답변자가 처음 하는 말\s*\n\"(.+?)\"", scenario).group(1)
     think_roles = a.think_roles.split(",")
     doc, errors, log, turns = Doc(), [], [], []
@@ -278,11 +281,11 @@ def cmd_run(a):
         got = body(raw)
         log.append(f"### 정리자\n{raw.strip()}\n\n")
         slot = handled[0]
-        before = len(slot[0]) if slot else 0
+        before = doc.count()["정한"]
         doc.apply(got, errors, f"{turn} 정리자")
         if slot and slot[1] in slot[0]:  # 노트의 "적을 것 반영하기": 물은 빈 곳과 제안한 맡긴 곳
             lines, line = slot
-            grown = len(lines) > before
+            grown = doc.count()["정한"] > before
             i = lines.index(line)
             if grown:
                 lines.pop(i)
@@ -363,6 +366,8 @@ def cmd_run(a):
         say("질문자", said)
         ans = body(ask("답변자", block("시나리오", scenario) + block("들어온 말", f"지금까지 한 답변 수: {answers}\n질문자: {said}")))
         answers += 1
+        if answers == give_at and "```" not in ans:
+            ans += f"\n{give.group(2)}\n{give.group(3)}"
         say("답변자", ans)
         materials.extend(re.findall(r"```\w*\n(.+?)\n```", ans, re.S))
         record(spot, did, said, ans)

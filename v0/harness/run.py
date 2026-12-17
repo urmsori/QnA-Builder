@@ -258,6 +258,8 @@ def cmd_run(a):
     cur = [[]]  # 지금 다루는 곳의 줄들 (일 하나나 하는 쪽 하나의 일들)
     grown_parties = set()
     left_run = {}
+    note_file = os.path.join(os.path.dirname(os.path.abspath(a.prompts)), "노트.md")  # 노트의 프로그램 부분이 정한 것만 따르려고 읽는다
+    note_txt = open(note_file, encoding="utf-8").read() if os.path.exists(note_file) else ""
     handled = [None]  # 지금 다루는 빈 곳이나 맡긴 곳: (그 일의 줄들, 그 줄)
 
     def ask(role, text):
@@ -303,7 +305,7 @@ def cmd_run(a):
                 lines.pop(i)
             elif state(line[1]) == OPEN:
                 lines[i] = (line[0], LEFT + line[1][len(OPEN):])
-            if state(line[1]) == OPEN:  # 노트: 두 번 잇달아 맡긴 곳이 되면 그 일의 남은 빈 곳도 맡긴 곳으로
+            if state(line[1]) == OPEN and "두 번 잇달아 맡긴 곳" in note_txt:  # 노트: 두 번 잇달아 맡긴 곳이 되면 그 일의 남은 빈 곳도 맡긴 곳으로
                 left_run[id(lines)] = 0 if grown else left_run.get(id(lines), 0) + 1
                 if left_run[id(lines)] >= 2:
                     lines[:] = [(k, LEFT + t[len(OPEN):]) if state(t) == OPEN else (k, t) for k, t in lines]
@@ -375,8 +377,7 @@ def cmd_run(a):
             left = [f"- {p} > {k}: {t[len(LEFT):].strip()}" for p, _, lines in doc.tasks() for k, t in lines if state(t) == LEFT]
             before = doc.count()["빈"] + doc.count()["고칠"]
             seen = "\n자료:\n" + "\n\n".join(materials[:checked]) if checked and a.init_doc else ""  # 노트: 시작할 때 정리에 일이 이미 있었을 때만
-            note_file = os.path.join(os.path.dirname(os.path.abspath(a.prompts)), "노트.md")
-            if os.path.exists(note_file) and '"문답:" 줄' in open(note_file, encoding="utf-8").read():  # 노트의 프로그램이 정한 때만
+            if '"문답:" 줄' in note_txt:  # 노트의 프로그램이 정한 때만
                 seen += "\n문답:\n" + "\n".join(turns)
             raw = ask("설계자", block("정리", doc.render()) + block("들어온 말", "맡긴 곳:\n" + ("\n".join(left) or NONE) + seen))
             made = body(raw)

@@ -79,7 +79,7 @@ KINDS = ["정의", "주체", "시점", "장소", "대상", "방법", "조건", "
 DEF, REDO = KINDS[0], "(다시)"
 OPEN, LEFT, NONE = "?", "(맡김)", "(없음)"
 # 하네스가 쓰는 말. 모두 노트에 적혀 있어야 한다.
-WORDS = ["===정리===", "===들어온 말===", "===시나리오===", "===답변===", 
+WORDS = ["===정리===", "===들어온 말===", "===시나리오===", "===문답===", "===답변===", 
          "===적을 것===", "===다음 말===", "===산출물===", "===어긋난 곳===", "물을 곳: ", "물을 곳: 없음", "되읽을 쪽: ", "제안할 곳: ", "확인할 자료:", "맡긴 곳:", "다룬 곳:", "한 일:", "지금까지 한 답변 수:",
          REDO, OPEN, LEFT, NONE, "빈 곳 묻기", "되읽기", "자료 확인하기", "제안하기", "남은 일 묻기"] + KINDS
 RESULT_KEYS = [("호출", "호출 수"), ("나온", "문답에서 나온 숨은 사정"), ("바른", "정리에 바르게 들어간 숨은 사정"), ("지어낸", "지어낸 것"),
@@ -276,8 +276,16 @@ def cmd_run(a):
         n = doc.count()
         append(os.path.join(out, "진행.md"), f"- 호출 {calls}, 답변 {answers}, 오류 {len(errors)}, 일 {n['일']}, 정한 줄 {n['정한']}, 빈 곳 {n['빈']}, 맡긴 곳 {n['맡긴']}, 시간 {time.time()-start:.0f}초 {reason}\n")
 
+    def party_lines(cur_lists):
+        """다룬 곳이 든 하는 쪽의 줄들 모두. 맨 위면 맨 위 줄들."""
+        for _, pl, ts in doc.parties:
+            every = [pl] + [tl for _, tl in ts]
+            if any(x is y for x in every for y in cur_lists):
+                return every + [doc.lines]
+        return [doc.lines]
+
     def record(spot, did, said, ans):
-        raw = ask("정리자", block("정리", doc.render(lines_of=cur[0])) + block("들어온 말", f"다룬 곳: {spot or NONE}\n한 일: {did or NONE}\n질문자: {said or NONE}\n답변자: {ans}"))
+        raw = ask("정리자", block("정리", doc.render(lines_of=party_lines(cur[0]))) + block("들어온 말", f"다룬 곳: {spot or NONE}\n한 일: {did or NONE}\n질문자: {said or NONE}\n답변자: {ans}"))
         got = body(raw)
         log.append(f"### 정리자\n{raw.strip()}\n\n")
         slot = handled[0]
@@ -285,7 +293,7 @@ def cmd_run(a):
         doc.apply(got, errors, f"{turn} 정리자")
         if slot and slot[1] in slot[0]:  # 노트의 "적을 것 반영하기": 물은 빈 곳과 제안한 맡긴 곳
             lines, line = slot
-            grown = doc.count()["정한"] > before
+            grown = bool(re.search(r"^- *(%s) *: *(?!\?|\(맡김\))\S" % "|".join(KINDS), got, re.M))  # 정리자가 줄을 냈는가
             i = lines.index(line)
             if grown:
                 lines.pop(i)
@@ -364,7 +372,7 @@ def cmd_run(a):
             continue
         log.append(f"### 프로그램: {incoming.splitlines()[0]}\n\n")
         say("질문자", said)
-        ans = body(ask("답변자", block("시나리오", scenario) + block("들어온 말", f"지금까지 한 답변 수: {answers}\n질문자: {said}")))
+        ans = body(ask("답변자", block("시나리오", scenario) + block("문답", "\n".join(turns[:-1])) + block("들어온 말", f"지금까지 한 답변 수: {answers}\n질문자: {said}")))
         answers += 1
         if answers == give_at and "```" not in ans:
             ans += f"\n{give.group(2)}\n{give.group(3)}"

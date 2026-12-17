@@ -80,7 +80,7 @@ DEF, REDO = KINDS[0], "(다시)"
 OPEN, LEFT, NONE = "?", "(맡김)", "(없음)"
 # 하네스가 쓰는 말. 모두 노트에 적혀 있어야 한다.
 WORDS = ["===정리===", "===들어온 말===", "===시나리오===", "===문답===", "===답변===", 
-         "===적을 것===", "===다음 말===", "===산출물===", "===어긋난 곳===", "물을 곳: ", "물을 곳: 없음", "되읽을 일: ", "제안할 곳: ", "확인할 자료:", "맡긴 곳:", "다룬 곳:", "한 일:", "지금까지 한 답변 수:",
+         "===적을 것===", "===다음 말===", "===산출물===", "===어긋난 곳===", "물을 곳: ", "물을 곳: 없음", "되읽을 쪽: ", "제안할 곳: ", "확인할 자료:", "맡긴 곳:", "다룬 곳:", "한 일:", "지금까지 한 답변 수:",
          REDO, OPEN, LEFT, NONE, "빈 곳 묻기", "되읽기", "자료 확인하기", "제안하기", "남은 일 묻기"] + KINDS
 RESULT_KEYS = [("호출", "호출 수"), ("나온", "문답에서 나온 숨은 사정"), ("바른", "정리에 바르게 들어간 숨은 사정"), ("지어낸", "지어낸 것"),
                ("여러 개", "한 번에 여러 개 물음"), ("다시", "이미 답한 것을 다시 물음"), ("편집 오류", "편집 오류"), ("일", "일 수"),
@@ -150,9 +150,9 @@ class Doc:
         elif (kind, text) not in lines:
             lines.append((kind, text))
 
-    def apply(self, text, errors, where, may_open=False):
+    def apply(self, text, errors, where, may_open=False, party=None):
         """적을 것을 정리에 넣는다 (노트의 "적을 것 반영하기")."""
-        lines, redo, party = None, False, None
+        lines, redo = None, False
         for raw in (text or "").splitlines():
             s = raw.strip()
             if not s or s == NONE:
@@ -308,11 +308,6 @@ def cmd_run(a):
             checked += 1
             cur[0] = [doc.lines]
             return f"확인할 자료:\n{materials[checked - 1]}", "자료 확인하기", None, None
-        for path, key, lines in doc.tasks():  # 노트: 빈 곳을 다 물었고 되읽지 않은 일
-            if (key != (None, None) and key not in readback and any(k != DEF and not state(t) for k, t in lines)
-                    and not any(state(t) == OPEN for _, t in lines)):
-                readback.add(key); cur[0] = [lines]
-                return f"되읽을 일: {path}", "되읽기", path, key[0]
         best = None
         for path, key, lines in doc.tasks():
             n = sum(1 for x in asked if x[0] == key)
@@ -326,6 +321,12 @@ def cmd_run(a):
             handled[0] = (lines, (kind, t))
             spot = f"{path} > {kind}: {t[len(OPEN):].strip()}"
             return f"물을 곳: {spot}", "빈 곳 묻기", spot, key[0]
+        for p, pl, ts in doc.parties:
+            every = [pl] + [tl for _, tl in ts]
+            flat = [x for ls in every for x in ls]
+            if p not in readback and any(k != DEF and not state(t) for k, t in flat) and not any(state(t) == OPEN for _, t in flat):
+                readback.add(p); cur[0] = every
+                return f"되읽을 쪽: {p}", "되읽기", p, p
         if dry:
             dry = False
             for path, key, lines in doc.tasks():
@@ -379,6 +380,13 @@ def cmd_run(a):
         materials.extend(re.findall(r"```\w*\n(.+?)\n```", ans, re.S))
         record(spot, did, said, ans)
 
+    # 노트: 빌더에게 정리를 건네기 앞에 하는 쪽마다 편집자에게 건넨다
+    if "편집자" in prompts:
+        write(os.path.join(out, "정리_다듬기_앞.md"), doc.render() + "\n")
+        for p, _, _ in list(doc.parties):
+            raw = ask("편집자", block("정리", doc.render(only=p)))
+            log.append(f"### 편집자 ({p})\n{raw.strip()}\n\n")
+            doc.apply(body(raw), errors, "편집자", party=p)
     save(reason)
     n = doc.count()
     write(os.path.join(out, "종료.md"), f"종료 이유: {reason}\n답변 수: {answers}\n호출 수: {calls}\n문답 시간: {time.time()-start:.0f}초\n")
@@ -407,7 +415,7 @@ def cmd_run(a):
 - 정한 줄 수: {n['정한']}
 - 빈 곳 수: {n['빈']}
 - 맡긴 곳 수: {n['맡긴']}
-- 되읽은 일: {len(readback)}
+- 되읽은 하는 쪽: {len(readback)}
 - 제안한 곳: {len(proposed)}
 
 ## 숨은 사정

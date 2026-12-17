@@ -381,7 +381,7 @@ def cmd_run(a):
                 seen += "\n문답:\n" + "\n".join(turns)
             raw = ask("설계자", block("정리", doc.render()) + block("들어온 말", "맡긴 곳:\n" + ("\n".join(left) or NONE) + seen))
             made = body(raw)
-            if not a.init_doc:  # 노트: 시작할 때 정리에 일이 없었으면 설계자가 낸 고칠 곳은 넣지 않는다
+            if not a.init_doc and "설계자가 낸 고칠 곳은 정리에 넣지 않는다" in note_txt:  # 노트: 시작할 때 정리에 일이 없었으면 설계자가 낸 고칠 곳은 넣지 않는다
                 made = "\n".join(l for l in made.splitlines() if not re.match(r"- *[^:]+: *\(고침\)", l))
             log.append(f"### 설계자\n{raw.strip()}\n\n")
             doc.apply(made, errors, f"{turn} 설계자", may_open=True)

@@ -292,7 +292,7 @@ def cmd_assemble(a):
         unknown = [x for x in secs if x not in [c["name"] for c in out_children]]
         if unknown:
             asked.append(f"{role}: 출력 줄의 섹션 {unknown}이 출력 포맷 아래에 없다")
-        fmt = [note_item(items, "입력 포맷")["own"], note_item(items, "출력 포맷")["own"]] + [c["sub"] for c in out_children if c["name"] in secs]
+        fmt = [note_item(items, "입력 포맷")["sub"], note_item(items, "출력 포맷")["own"]] + [c["sub"] for c in out_children if c["name"] in secs]
         listed = arrow_line(it, "프롬프트에 담는 항목")
         if listed is None:
             asked.append(f"{role}: \"프롬프트에 담는 항목 →\" 줄이 없다"); listed = ""
@@ -384,10 +384,9 @@ def cmd_run(a):
     missed = None
     fixed = dict(re.findall(r"^- (.+?) → (.+?)\s*$", note_item(nitems, "정해진 건넴")["sub"], re.M))
     stuck = "건넬 수 없음"
-    asked, proposed, expanded, last_asked, cur_item = set(), set(), False, None, None
-    followed, readback = set(), set()
+    asked, proposed, readback, expanded, cur_item = set(), set(), set(), False, None
     order = next((x for x in nitems if x["name"] == "차례 가리기"), None)  # 있으면 진행자 AI 없이 프로그램이 가린다
-    order_to = dict(re.findall(r"^- (.+?) → (\S+?)\s*$", order["own"], re.M)) if order else {}
+    order_to = dict(re.findall(r"^- (.+?) → (\S+?)\s*$", order["sub"], re.M)) if order else {}
     sec_in = {a.builder: input_sections(nitems, f"{a.builder}가"), a.answerer: input_sections(nitems, f"AI가 맡은 {a.answerer}가")}
     sec_other = input_sections(nitems, "다른 역할이")
     for x in roles:
@@ -428,56 +427,21 @@ def cmd_run(a):
             who = incoming.split(":", 1)[0]
             if who == "평가자":
                 expanded = True
-            if "방금 물은 항목이 답변 뒤에도 이름만 있음" in order_to:  # v0.21.0의 차례: 물은 바로 뒤에 제안
-                still = last_asked and last_asked not in proposed and next_bare_item(doc["정의 트리"], asked - {last_asked}) == last_asked
-                if still:
-                    proposed.add(last_asked)
-                    incoming, route = f"제안할 항목: {last_asked}", order_to["방금 물은 항목이 답변 뒤에도 이름만 있음"]
-                elif bare:
-                    asked.add(bare); last_asked = bare
-                    incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
-                elif expanded:
-                    incoming, route = "물을 항목: 없음", order_to["평가자가 추린 뒤로 답변이 없었음"]
-                else:
-                    route = order_to["그 밖"]
-            elif "방금 물은 항목이 찼고 아직 더 묻지 않음" in order_to and who == "정리자" and cur_item in asked and cur_item not in followed and cur_item not in proposed and next_bare_item(doc["정의 트리"], set(), {cur_item}) is None:
-                followed.add(cur_item)  # v0.29.0의 차례: 답이 나온 항목은 한 번 더 묻는다
-                incoming, route = f"더 물을 항목: {cur_item}", order_to["방금 물은 항목이 찼고 아직 더 묻지 않음"]
-            elif "아직 제안하지 않은 이름만 있는 항목이 있음" in order_to:  # v0.26.0의 차례: 먼저 제안하고, 그래도 이름만 있으면 물음
-                redo = next_bare_item(doc["정의 트리"], asked, proposed)
-                if left:
-                    proposed.add(left); cur_item = left
-                    incoming, route = f"제안할 항목: {left}", order_to["아직 제안하지 않은 이름만 있는 항목이 있음"]
-                elif redo:
-                    asked.add(redo); cur_item = redo
-                    incoming, route = f"물을 항목: {redo}", order_to["제안했는데도 이름만 있고 아직 묻지 않은 항목이 있음"]
-                elif expanded:
-                    cur_item = None
-                    incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없음"]
-                else:
-                    route = order_to["그 밖"]
-            elif bare:
+            if bare:
                 asked.add(bare); cur_item = bare
                 incoming, route = f"물을 항목: {bare}", order_to["아직 묻지 않은 이름만 있는 항목이 있음"]
-            elif left and "물었는데도 이름만 있고 아직 제안하지 않은 항목이 있음" in order_to:  # v0.24.0의 차례: 다 물은 뒤 펼치기 전에 제안
+            elif left:
                 proposed.add(left); cur_item = left
                 incoming, route = f"제안할 항목: {left}", order_to["물었는데도 이름만 있고 아직 제안하지 않은 항목이 있음"]
-            elif "아직 되읽지 않은 찬 항목이 있음" in order_to and filled_tops(doc["정의 트리"], readback):
-                cur_item = filled_tops(doc["정의 트리"], readback); readback.add(cur_item)  # v0.30.0의 차례: 펼치기 전에 되읽는다
-                incoming, route = f"되읽을 항목: {cur_item}", order_to["아직 되읽지 않은 찬 항목이 있음"]
-            elif expanded and "평가자가 방금 세운 것이 없음" in order_to:
-                cur_item = None
-                incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없음"]
-            elif expanded and left:
-                proposed.add(left); cur_item = left
-                incoming, route = f"제안할 항목: {left}", order_to["평가자가 방금 세운 것이 없고, 물었는데도 이름만 있는 항목이 있음"]
+            elif filled_tops(doc["정의 트리"], readback):
+                cur_item = filled_tops(doc["정의 트리"], readback); readback.add(cur_item)
+                incoming, route = f"되읽을 항목: {cur_item}", order_to["맨 위 항목 바로 아래에 아직 되읽지 않은 찬 항목이 있음"]
             elif expanded:
                 cur_item = None
-                incoming, route = "물을 항목: 없음", order_to["평가자가 방금 세운 것이 없고, 그런 항목도 없음"]
+                incoming, route = "물을 항목: 없음", order_to["평가자가 낸 바로 뒤인데 이름만 있는 항목이 없음"]
             else:
                 route = order_to["그 밖"]
-                if "평가자에게 건넬 것" in order_to:
-                    incoming = "맡긴 항목:\n" + ("\n".join("- " + x for x in sorted(proposed)) or "(없음)")
+                incoming = "맡긴 항목:\n" + ("\n".join("- " + x for x in sorted(proposed)) or "(없음)")
             log.append(f"### 프로그램: {route}에게 ({incoming.splitlines()[0][:80]})\n\n")
         elif route == a.lead:
             raw = call(given(a.lead), model=a.model, thinking=think or a.lead_thinking, system=prompts[a.lead])
@@ -635,11 +599,8 @@ def run_many(a):
 
 
 def cmd_verify(a):
-    """노트의 '노트 검증' 항목대로 노트를 노트 자신의 기준에 비추어 본다. 프롬프트는 노트 항목을 그대로 옮긴 것이다."""
-    note = read(a.note)
-    items = note_items(note)
-    system = "\n\n".join(note_item(items, n)["sub"] for n in ["정의 트리", "기준"])
-    out = call("===정의 트리===\n" + note, model=a.model, system=system)
+    """노트로 만든 검증자 프롬프트로 노트 자신을 비추어 본다."""
+    out = call(block("정의 트리", read(a.note)) + "\n", model=a.model, system=read(os.path.join(a.prompts, "검증자.md")))
     write(a.out, out.strip() + "\n")
     print(f"[harness] 검증: {a.out}, {len(re.findall(r'^- ', out, re.M))}줄")
 
@@ -682,6 +643,7 @@ def main():
     r.add_argument("--parallel", type=int, default=0, help="동시에 돌릴 수. 0이면 repeat 만큼")
     v = sub.add_parser("verify", help="노트를 노트 자신의 기준에 비추어 본다")
     v.add_argument("--note", required=True)
+    v.add_argument("--prompts", required=True)
     v.add_argument("--out", required=True)
     v.add_argument("--model", default="sonnet")
     a = ap.parse_args()

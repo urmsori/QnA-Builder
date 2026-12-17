@@ -77,6 +77,7 @@ def split_sections(text, names):
 
 KINDS = ["정의", "주체", "시점", "장소", "대상", "방법", "조건", "이유"]
 DEF, REDO = KINDS[0], "(다시)"
+PLAIN_DEF = [False]  # 노트가 정의를 제목 줄 바로 아래에 "-" 없이 적게 하면 True
 OPEN, LEFT, FIX, NONE = "?", "(맡김)", "(고침)", "(없음)"
 # 하네스가 쓰는 말. 모두 노트에 적혀 있어야 한다.
 WORDS = ["===정리===", "===들어온 말===", "===시나리오===", "===문답===", "===답변===", 
@@ -152,11 +153,15 @@ class Doc:
 
     def apply(self, text, errors, where, may_open=False, party=None):
         """적을 것을 정리에 넣는다 (노트의 "적을 것 반영하기")."""
-        lines, redo = None, False
+        lines, redo, headed = None, False, False
         for raw in (text or "").splitlines():
             s = raw.strip()
             if not s or s == NONE:
                 continue
+            if headed and lines is not None and not re.match(r"^(#{1,3}\s|@|-|===)", s):  # 제목 줄 바로 아래의 정의
+                headed = False
+                self.add(lines, DEF, s); continue
+            headed = False
             m = re.match(r"^(#{1,3}|@)\s*(.+)$", s)
             if m:
                 name = m.group(2).strip()
@@ -173,6 +178,7 @@ class Doc:
                     lines = self.target([party, name])
                 else:
                     lines = self.target(name.split(">"))
+                headed = True
                 continue
             m = re.match(r"^- *(\S+?) *: *(.+)$", s)
             if not m or m.group(1) not in KINDS:
@@ -191,7 +197,7 @@ class Doc:
         def ls(lines):
             if lines_of is not None and not any(lines is x for x in lines_of):
                 return ""
-            return "".join(f"- {k}: {t}\n" for k, t in lines)
+            return "".join(f"{t}\n" if PLAIN_DEF[0] and k == DEF and not state(t) else f"- {k}: {t}\n" for k, t in lines)
         if not self.name and not self.parties:
             return NONE
         out = f"# {self.name}\n{ls(self.lines)}"
@@ -260,6 +266,7 @@ def cmd_run(a):
     left_run = {}
     note_file = os.path.join(os.path.dirname(os.path.abspath(a.prompts)), "노트.md")  # 노트의 프로그램 부분이 정한 것만 따르려고 읽는다
     note_txt = open(note_file, encoding="utf-8").read() if os.path.exists(note_file) else ""
+    PLAIN_DEF[0] = bool(note_txt) and "- 정의:" not in note_txt
     handled = [None]  # 지금 다루는 빈 곳이나 맡긴 곳: (그 일의 줄들, 그 줄)
 
     def ask(role, text):

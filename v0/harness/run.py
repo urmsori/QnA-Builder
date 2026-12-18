@@ -317,9 +317,11 @@ def cmd_run(a):
                 lines.pop(i)
             elif state(line[1]) == OPEN:
                 lines[i] = (line[0], LEFT + line[1][len(OPEN):])
-            if state(line[1]) == OPEN and "두 번 잇달아 맡긴 곳" in note_txt:  # 노트: 두 번 잇달아 맡긴 곳이 되면 그 일의 남은 빈 곳도 맡긴 곳으로
+            sat = re.search(r"(두|세) 번 잇달아 맡긴 곳", note_txt)  # 노트: 한 일에서 몇 번 잇달아 맡긴 곳이 되면 그 일의 남은 빈 곳도 맡긴 곳으로
+            in_task = any(lines is tl for _, _, ts in doc.parties for _, tl in ts)  # 노트가 "한 일에서"라고 했다. v0.55까지는 맨 위와 하는 쪽에도 걸었다
+            if state(line[1]) == OPEN and sat and (in_task or sat.group(1) == "두"):
                 left_run[id(lines)] = 0 if grown else left_run.get(id(lines), 0) + 1
-                if left_run[id(lines)] >= 2:
+                if left_run[id(lines)] >= (2 if sat.group(1) == "두" else 3):
                     lines[:] = [(k, LEFT + t[len(OPEN):]) if state(t) == OPEN else (k, t) for k, t in lines]
         handled[0] = None
         for p, pl, ts in doc.parties:  # 노트: 이 문답에서 줄이 더해진 하는 쪽만 되읽는다

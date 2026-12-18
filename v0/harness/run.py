@@ -109,6 +109,7 @@ class Doc:
 
     def __init__(self):
         self.asked = set()  # 물은 빈 곳: (그 일의 줄들 id, 갈래, 문장). 다시 세우지 않는다
+        self.redo_all = False  # True면 "(다시)"가 빈 곳과 맡긴 곳까지 바꾼다
         self.name, self.lines, self.parties = "", [], []  # parties: [이름, 줄, [[일, 줄], ...]]
 
     def tasks(self):
@@ -189,7 +190,7 @@ class Doc:
             if state(text) and (not may_open or (id(lines), m.group(1), text) in self.asked):
                 continue  # 노트: 정리자는 빈 곳과 맡긴 곳을 적지 않는다
             if redo:
-                lines[:] = [x for x in lines if state(x[1]) or x[0] == DEF]; redo = False
+                lines[:] = [x for x in lines if x[0] == DEF and not state(x[1])] if self.redo_all else [x for x in lines if state(x[1]) or x[0] == DEF]; redo = False
             self.add(lines, m.group(1), text)
 
     def render(self, only=None, lines_of=None):
@@ -226,9 +227,14 @@ def note_parts(note):
     return parts[0].strip(), {re.match(r"## (.+)", x).group(1).strip(): x.strip() for x in parts[1:]}
 
 
+ONE_ROLE_SKIP = ["===들어온 말===", "물을 곳: ", "물을 곳: 없음", "되읽을 쪽: ", "제안할 곳: ", "확인할 자료:", "맡긴 곳:", "다룬 곳:", "한 일:",
+                 "빈 곳 묻기", "되읽기", "자료 확인하기", "제안하기", "있었던 일 묻기"]  # 질문자가 따로 없는 노트는 이 말을 쓰지 않는다
+
+
 def cmd_assemble(a):
     note = read(a.note)
-    missing = [w for w in WORDS if w not in note]
+    words = WORDS if "\n## 질문자" in note else [w for w in WORDS if w not in ONE_ROLE_SKIP] + ["===들어온 말==="]
+    missing = [w for w in words if w not in note]
     if missing and not a.loose:
         sys.exit(f"[harness] 하네스가 쓰는 말이 노트에 없다: {missing}")
     if missing:
@@ -279,6 +285,9 @@ def cmd_run(a):
         calls += 1
         return call(text, model=a.answerer_model if role == "답변자" else a.model,
                     thinking=not a.no_thinking or role in think_roles, system=prompts[role])
+
+    def finish(reason):
+        return _finish(a, out, doc, errors, turns, scenario, reason, answers, calls, start, readback, proposed)
 
     def say(who, text):
         nonlocal turn
@@ -374,6 +383,36 @@ def cmd_run(a):
             return "물을 곳: 없음", "있었던 일 묻기", None, None
         return None
 
+    if "질문자" not in prompts:  # 노트가 묻는 일과 적는 일을 정리자 하나에게 맡긴 때: 노트의 "차례 정하기"
+        doc.redo_all = True
+        say("답변자", first)
+        missed = 0
+        while True:
+            raw = ask("정리자", block("정리", doc.render()) + block("문답", "\n".join(turns)))
+            log.append(f"### 정리자\n{raw.strip()}\n\n")
+            sec = split_sections(raw, ["적을 것", "다음 말"])
+            doc.apply(sec["적을 것"] or "", errors, f"{turn} 정리자", may_open=True)
+            save()
+            if answers >= a.max_answers:
+                reason = f"최대 답변 수({a.max_answers})에 도달"; break
+            if calls >= a.max_calls:
+                reason = f"최대 호출 수({a.max_calls})에 도달"; break
+            said = (sec["다음 말"] or "").strip()
+            if not said or said == NONE:
+                errors.append(f"[{turn} 정리자] 다음 말을 내지 않음"); missed += 1
+                if missed >= 2:
+                    reason = "정리자가 다음 말을 두 번 잇달아 내지 않음"; break
+                continue
+            missed = 0
+            say("정리자", said)
+            ans = body(ask("답변자", block("시나리오", scenario) + block("문답", "\n".join(turns[:-1])) + block("들어온 말", f"지금까지 한 답변 수: {answers}\n정리자: {said}")))
+            answers += 1
+            if answers == give_at and "```" not in ans:
+                ans += f"\n{give.group(2)}\n{give.group(3)}"
+            say("답변자", ans)
+        save(reason)
+        return finish(reason)
+
     if a.init_doc:  # 처음부터 있는 정리 (노트로 노트를 고칠 때는 노트가 곧 정리다)
         doc.apply(read(a.init_doc), errors, "처음", may_open=True)
     if a.init_material:
@@ -433,6 +472,10 @@ def cmd_run(a):
             log.append(f"### 편집자 ({p})\n{raw.strip()}\n\n")
             doc.apply(body(raw), errors, "편집자", party=p)
     save(reason)
+    return finish(reason)
+
+
+def _finish(a, out, doc, errors, turns, scenario, reason, answers, calls, start, readback, proposed):
     n = doc.count()
     write(os.path.join(out, "종료.md"), f"종료 이유: {reason}\n답변 수: {answers}\n호출 수: {calls}\n문답 시간: {time.time()-start:.0f}초\n")
     if a.no_grade:

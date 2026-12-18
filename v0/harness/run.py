@@ -229,10 +229,15 @@ def note_parts(note):
 def cmd_assemble(a):
     note = read(a.note)
     missing = [w for w in WORDS if w not in note]
-    if missing:
+    if missing and not a.loose:
         sys.exit(f"[harness] 하네스가 쓰는 말이 노트에 없다: {missing}")
+    if missing:
+        print(f"[harness] 노트에 없는 말(그대로 진행): {missing}")
     top, parts = note_parts(note)
-    first = re.search(r'"(너는[^"]*○○[^"]*)"', parts["프로그램"]).group(1)  # 노트의 "프롬프트 만들기"에 적힌 첫 줄
+    m = re.search(r'"(너는[^"]*○○[^"]*)"', parts.get("프로그램", ""))  # 노트의 "프롬프트 만들기"에 적힌 첫 줄
+    if not m and not a.loose:
+        sys.exit("[harness] 노트에 프롬프트의 첫 줄이 없다")
+    first = m.group(1) if m else "○○"  # 노트에 첫 줄이 없으면 역할 이름만 적는다
     for role, body in parts.items():
         if role == "프로그램":
             continue
@@ -553,6 +558,7 @@ def main():
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     q = sub.add_parser("assemble", help="노트에서 역할별 프롬프트를 옮겨 만든다")
+    q.add_argument("--loose", action="store_true", help="하네스가 쓰는 말이 노트에 없어도 프롬프트를 만든다")
     q.add_argument("--note", required=True)
     q.add_argument("--out", required=True, help="버전 폴더. 그 아래 프롬프트/에 쓴다")
     r = sub.add_parser("run", help="프롬프트로 시나리오 문답을 돌린다")

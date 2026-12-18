@@ -385,6 +385,8 @@ def cmd_run(a):
 
     if "질문자" not in prompts:  # 노트가 묻는 일과 적는 일을 정리자 하나에게 맡긴 때: 노트의 "차례 정하기"
         doc.redo_all = True
+        if a.init_doc:  # 앞 문답의 정리에서 이어 간다
+            doc.apply(read(a.init_doc), errors, "처음", may_open=True)
         say("답변자", first)
         missed = 0
         while True:

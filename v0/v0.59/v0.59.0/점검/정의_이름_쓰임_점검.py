@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """정의 트리를 읽고 고칠 자리로 보이는 곳을 제안한다. 제안일 뿐이며 받아들일지는 읽는 쪽이 정한다.
 
-    python3 정의_이름_쓰임_점검.py ../노트.md [--graph 그림.svg] [--html]
+    python3 정의_이름_쓰임_점검.py ../노트.md [--graph 그림.svg] [--html] [--link]
 
 정의 이름이 글자 그대로 쓰인 자리와 [말](#정의-이름) 링크를 이어진 것으로 본다. 낱말은 Kiwi로 가르고, 그림은 Graphviz로 그린다.
+--link는 다른 정의의 정의 이름이 쓰인 자리마다 링크를 붙인 정의 트리를 낸다.
 흔한 낱말인지는 국립국어원 한국어 학습용 어휘 목록(2003, 5,965개)에서 찾는다.
 """
 import html as H, os, re, subprocess, sys
@@ -121,6 +122,19 @@ def one(d):
             + "".join(f"<li>{sent(s, m)}</li>" for s, m in zip(d["sents"], d["marks"]))
             + "".join(one(k) for k in d["kids"]) + "</ul></li>")
 
+def linked(href):
+    def line(d, t, spans):
+        out, i = "", 0
+        for x, y, kind, to in spans:
+            if x < i or kind != "term" or to == d["id"]: continue
+            out += t[i:x] + f"[{t[x:y]}]({href(defs[to])})"; i = y
+        return out + t[i:]
+    return [(d, [line(d, t, m) for t, m in zip(d["sents"], d["marks"])]) for d in defs]
+
+if "--link" in sys.argv:
+    for d, lines in linked(lambda t: "#" + t["name"].replace(" ", "-")):
+        print("#" * d["depth"] + " " + d["name"]); print("\n".join("- " + l for l in lines)); print()
+    sys.exit()
 if graph_out: open(graph_out, "w", encoding="utf-8").write(draw())
 if "--html" not in sys.argv:
     sys.stdout.write(report()); sys.exit()

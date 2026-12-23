@@ -118,6 +118,11 @@ body { background: #1b1f23; }
 #qb .qb-set label.check { flex-direction: row; align-items: center; gap: 6px; }
 #qb label.wide { padding: 0 6px; }
 #qb .hint { font-size: 12px; color: var(--qb-soft); margin: 0; padding: 0 6px; }
+#qb .term { cursor: help; }
+#qb button.term { cursor: pointer; }
+#qb .qb-tip { position: absolute; z-index: 30; width: 340px; max-width: calc(100% - 16px); background: var(--qb-panel); border: 1px solid var(--qb-accent); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.5); padding: 8px 12px 4px; font-size: 12.5px; line-height: 1.5; pointer-events: none; white-space: normal; }
+#qb .qb-tip .tn { font-weight: 700; color: var(--qb-accent); }
+#qb .qb-tip ul { margin: 2px 0 6px; padding-left: 16px; list-style: disc; }
 #qb .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 @media (max-width: 900px) {
   #qb .qb-work { flex-wrap: wrap; overflow-y: auto; }
@@ -147,16 +152,16 @@ body { background: #1b1f23; }
     <button type="button" id="qb-aSet" aria-label="LLM과 MCP 설정" title="LLM과 MCP 설정" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg></button>
   </div>
   <div class="qb-sidebar" id="qb-sidebar">
-    <div class="label">정의 트리</div>
+    <div class="label"><span id="qb-lTree">정의 트리</span></div>
     <div class="qb-list" id="qb-list"></div>
     <div class="qb-mat">
-      <label class="label" for="qb-material">사용자의 자료</label>
+      <label class="label" for="qb-material"><span id="qb-lMat">사용자의 자료</span></label>
       <textarea id="qb-material" rows="4" placeholder="이미 적어 둔 글을 여기에 붙여 넣으세요."></textarea>
       <button type="button" class="btn" id="qb-give" style="align-self: flex-start">자료 건네기</button>
     </div>
   </div>
   <div class="qb-center">
-    <div class="qb-tabs"><span class="tab" aria-selected="true">정의 트리</span><span class="gap"></span>
+    <div class="qb-tabs"><span class="tab" aria-selected="true" id="qb-lTab">정의 트리</span><span class="gap"></span>
       <button type="button" class="btn" id="qb-copy">정의 트리 복사</button><button type="button" class="btn" id="qb-full" hidden>크게 보기</button><button type="button" class="btn" id="qb-reset">새로 시작</button></div>
     <div class="qb-editor" id="qb-editor"></div>
     <div class="qb-bottom" id="qb-bottom">
@@ -171,7 +176,7 @@ body { background: #1b1f23; }
     </div>
   </div>
   <div class="qb-chat" id="qb-chat">
-    <div class="label">문답 빌더의 문답</div>
+    <div class="label"><span id="qb-lChat">문답 빌더의 문답</span></div>
     <div class="qb-talk" id="qb-talk" aria-live="polite"></div>
     <div class="qb-say">
       <div class="qb-chips" id="qb-chips"></div>
@@ -180,7 +185,7 @@ body { background: #1b1f23; }
     </div>
   </div>
 </div>
-<div class="qb-status"><span id="qb-sCount"></span><span id="qb-sLevel"></span><span id="qb-sCheck"></span><span class="gap"></span><span id="qb-sLlm"></span><span id="qb-sMcp"></span></div>
+<div class="qb-status"><span id="qb-sCount"></span><span id="qb-sLevel"></span><span id="qb-sSel"></span><span id="qb-sCheck"></span><span class="gap"></span><span id="qb-sLlm"></span><span id="qb-sMcp"></span></div>
 <div class="qb-over" id="qb-palette" hidden>
   <div class="qb-box" role="dialog" aria-label="명령 창">
     <label class="sr" for="qb-cmd">명령 찾기</label>
@@ -220,6 +225,9 @@ const root = document.getElementById("qb");
 const $ = id => document.getElementById("qb-" + id);
 
 // cands는 뽑았지만 아직 정의로 세우지 않은 고유어. [고유어, 그 고유어가 쓰인 정의 이름]
+// 용어 풀이. 문답 빌더 프롬프트에 든 정의 트리에서 그 정의의 정의 문장을 그대로 가져온다.
+const GLOSS = {};
+{ let cur = null; for (const raw of PROMPT.split("\n")) { const m = raw.match(/^#{1,6}\s+(.+?)\s*$/); if (m) cur = GLOSS[m[1]] = []; else if (cur && raw.startsWith("- ")) cur.push(raw.slice(2).replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")); } }
 let state = { turns: [], defs: [], material: "", fresh: [], cands: [] };
 let sample = null, busy = false;
 let sel = { def: null, line: -1 };          // 고른 정의와 그 정의의 고른 정의 문장
@@ -290,6 +298,24 @@ function section(text, name) {
 // ---- 화면 ----
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function btn(cls, text, fn, title) { const b = el("button", cls, text); b.type = "button"; if (title) b.title = title; b.addEventListener("click", fn); return b; }
+const tip = el("div", "qb-tip"); tip.hidden = true; tip.setAttribute("role", "tooltip"); root.append(tip);
+function showTip(node, names) {
+  tip.textContent = "";
+  for (const n of names) { if (!GLOSS[n]) continue; tip.append(el("div", "tn", n)); const ul = el("ul"); for (const x of GLOSS[n]) ul.append(el("li", "", x)); tip.append(ul); }
+  if (!tip.firstChild) return;
+  tip.hidden = false;
+  const r = node.getBoundingClientRect(), b = root.getBoundingClientRect();
+  let y = r.bottom - b.top + 6; if (y + tip.offsetHeight > b.height - 8) y = Math.max(8, r.top - b.top - tip.offsetHeight - 6);
+  tip.style.left = Math.max(8, Math.min(r.left - b.left, b.width - tip.offsetWidth - 8)) + "px"; tip.style.top = y + "px";
+}
+// 화면에 쓴 용어에 마우스를 올리거나 초점을 두면 그 용어의 정의 문장을 보인다.
+function term(node, ...names) {
+  const get = () => typeof names[0] === "function" ? names[0]() : names;
+  node.classList.add("term"); node.removeAttribute("title"); if (node.tagName !== "BUTTON") node.tabIndex = 0;
+  node.addEventListener("mouseenter", () => showTip(node, get())); node.addEventListener("focus", () => showTip(node, get()));
+  node.addEventListener("mouseleave", () => { tip.hidden = true; }); node.addEventListener("blur", () => { tip.hidden = true; });
+  return node;
+}
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const levelOf = name => { const d = state.defs.find(d => d[1] === name); return d ? d[0] : 0; };
 const maxLevel = () => state.defs.reduce((a, d) => Math.max(a, d[0]), 0);
@@ -316,15 +342,15 @@ function renderLine(li, line, cands) {
 const BULB = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
 function renderEditor() {
   const box = $("editor"), keep = box.scrollTop; box.textContent = "";
-  if (!state.defs.length) box.append(el("p", "empty", "아직 정의가 없습니다. 오른쪽에서 정리하고 싶은 대상을 말하면 최상위 정의부터 여기에 작성됩니다. 이미 적어 둔 글이 있으면 왼쪽 아래 사용자의 자료에 붙여 넣고 건네세요."));
+  if (!state.defs.length) box.append(el("p", "empty", "아직 정의가 없습니다. 오른쪽에서 정리하고 싶은 대상을 말하면 최상위 정의부터 여기에 작성됩니다. 이미 적어 둔 글이 있으면 왼쪽 아래 사용자의 자료에 붙여 넣고 건네세요. 화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 나옵니다."));
   const words = state.cands.map(c => c[0]);
   for (const [l, n, s] of state.defs) {
     const d = el("div", "def" + (l === 1 ? " top" : "") + (state.fresh.includes(n) ? " fresh" : "") + (sel.def === n ? " sel" : "")); d.style.setProperty("--lv", l);
     const lens = el("div", "lens"), nc = state.cands.filter(c => c[1] === n).length;
-    lens.append(btn("", "고유어 뽑기" + (nc ? " · 후보 " + nc : ""), () => run("pickDef", n), "이 정의의 정의 문장에서 고유어를 뽑습니다"),
+    lens.append(term(btn("", "고유어 뽑기" + (nc ? " · 후보 " + nc : ""), () => run("pickDef", n)), "고유어 후보", "고유어"),
       btn("", "빠진 내용 질문", () => run("missing", n), "이 정의에 빠진 내용이 있는지 문답 빌더가 질문합니다"),
       btn("", "제안 받기", () => run("suggest", n), "이 정의에 적을 내용을 문답 빌더가 제안합니다"),
-      btn("", "정의 이름 변경", () => run("rename", n), "바꿀 정의 이름을 적는 말을 준비합니다"));
+      term(btn("", "정의 이름 변경", () => run("rename", n)), "정의 이름"));
     // Confluence의 목차와 번호 매기기에 잡히지 않도록 제목 태그를 쓰지 않는다.
     const h = btn("name", n, () => pick(n)); h.id = "qb-d-" + slug(n); h.setAttribute("role", "heading"); h.setAttribute("aria-level", String(Math.min(l + 2, 6)));
     const ul = el("ul");
@@ -354,8 +380,8 @@ function renderList() {
   const marked = new Set(found.map(f => f.def));
   for (let lv = 1; lv <= maxLevel(); lv++) {
     const defs = state.defs.filter(d => d[0] === lv); if (!defs.length) continue;
-    const head = el("div", "lv"); head.append(el("span", "", "정의 트리 레벨 " + lv + " · 정의 " + defs.length),
-      btn("btn", "고유어 뽑기", () => run("pickLevel", lv), "이 정의 트리 레벨의 정의 문장 전체에서 고유어를 뽑습니다"));
+    const head = el("div", "lv"); head.append(term(el("span", "", "정의 트리 레벨 " + lv + " · 정의 " + defs.length), "정의 트리 레벨", "정의"),
+      term(btn("btn", "고유어 뽑기", () => run("pickLevel", lv)), "고유어 후보", "고유어"));
     box.append(head);
     for (const d of defs) {
       const b = btn("item" + (sel.def === d[1] ? " sel" : ""), null, () => { pick(d[1]); goTo(d[1]); }); b.style.paddingLeft = (12 + (lv - 1) * 14) + "px";
@@ -388,6 +414,7 @@ function renderStatus() {
   $("sCheck").textContent = "점검 제안 " + found.length + " · 고유어 후보 " + state.cands.length;
   $("sLlm").textContent = OWN_LLM ? "LLM " + ($("model").value.trim() || ($("url").value.trim() ? "설정함" : "설정 안 함")) : "Claude";
   $("sMcp").textContent = OWN_LLM && mcp.servers.length ? "MCP " + mcp.servers.length : "";
+  $("sSel").textContent = !sel.def ? "" : sel.line >= 0 ? "고른 줄은 정의 문장" : "고른 줄은 정의 이름";
   $("target").textContent = n ? state.defs[0][1] : "";
   $("copy").disabled = !n;
 }
@@ -395,7 +422,7 @@ function renderAll() {
   // 정의로 선 고유어는 후보에서 뺀다.
   state.cands = state.cands.filter(c => !state.defs.some(d => d[1] === c[0]));
   if (sel.def && !state.defs.some(d => d[1] === sel.def)) sel = { def: null, line: -1 };
-  found = checkList(state.defs);
+  found = checkList(state.defs); tip.hidden = true;
   renderEditor(); renderList(); renderBottom(); renderStatus();
 }
 function setBody(node, text) {
@@ -694,6 +721,9 @@ document.addEventListener("keydown", ev => {
 });
 root.addEventListener("click", () => { if (menuOpen) { menuOpen = false; renderEditor(); } });
 
+term($("lTree"), "정의 트리"); term($("lTab"), "정의 트리"); term($("lMat"), "사용자의 자료"); term($("lChat"), "문답 빌더의 문답");
+term($("tCheck"), "정의 트리 점검"); term($("tCand"), "고유어 후보"); term($("sCount"), "정의", "정의 문장"); term($("sLevel"), "정의 트리 레벨");
+term($("sSel"), () => [sel.line >= 0 ? "정의 문장" : "정의 이름"]);
 // 빠른 말. 누르면 그 말이 그대로 문답에 들어간다.
 for (const c of ["제안해 줘", "고유어를 뽑아봐", "점검해봐", "다음 정의 트리 레벨로", "빠진 내용을 물어봐"])
   $("chips").append(btn("", c, () => send(c, c === "점검해봐" ? checkText(state.defs) : "")));

@@ -1,0 +1,30 @@
+# 릴리스.json이 바뀌면 그 버전의 산출물로 GitHub 릴리스를 만든다.
+name: release
+on:
+  push:
+    branches: [claude/gallant-noether-7gtvd7]
+    paths: [릴리스.json]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 릴리스 만들기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(jq -r .tag 릴리스.json); name=$(jq -r .name 릴리스.json); dir=$(jq -r .dir 릴리스.json)
+          mkdir out
+          cp "$dir/산출물/문답-빌더-skill.zip" "out/qna-builder-skill-$tag.zip"
+          cp "$dir/산출물/문답-빌더-confluence.zip" "out/qna-builder-confluence-$tag.zip"
+          cp "$dir/산출물/문답-빌더-웹-페이지/index.html" "out/qna-builder-web-page-$tag.html"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            gh release upload "$tag" out/* --clobber
+            gh release edit "$tag" --title "$name" --notes-file "$dir/릴리스_글.md"
+          else
+            gh release create "$tag" out/* --title "$name" --notes-file "$dir/릴리스_글.md" --target "$GITHUB_SHA"
+          fi

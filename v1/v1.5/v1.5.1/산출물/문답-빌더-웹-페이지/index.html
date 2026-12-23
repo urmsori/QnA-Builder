@@ -86,8 +86,8 @@ body { background: #1b1f23; }
 #qb .def li a:hover { text-decoration: underline; }
 #qb .cand { border-bottom: 2px dotted var(--qb-warn); }
 #qb .bulb { position: absolute; left: -44px; top: 3px; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; color: var(--qb-warn); }
-#qb .menu { position: absolute; right: 6px; top: 2px; z-index: 5; width: 250px; background: var(--qb-side); border: 1px solid var(--qb-line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 4px; display: flex; flex-direction: column; }
-#qb .menu button { border-radius: 4px; font-size: 13px; padding: 6px 10px; }
+#qb .menu { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; padding: 2px 0 4px; }
+#qb .menu button { color: var(--qb-soft); font-size: 12px; padding: 1px 4px; border-radius: 3px; text-decoration: underline; text-decoration-color: var(--qb-line); text-underline-offset: 3px; }
 #qb .menu button:hover, #qb .menu button:focus-visible { background: var(--qb-sel); }
 #qb .qb-bottom { height: 168px; flex: none; border-top: 1px solid var(--qb-line); background: var(--qb-panel); display: flex; flex-direction: column; }
 #qb .qb-rows { flex: 1; overflow-y: auto; padding: 6px 0; }
@@ -140,6 +140,10 @@ body { background: #1b1f23; }
 #qb .term { cursor: help; }
 #qb button.term { cursor: pointer; }
 #qb .qb-tip { position: absolute; z-index: 30; width: 340px; max-width: calc(100% - 16px); background: var(--qb-panel); border: 1px solid var(--qb-accent); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.5); padding: 8px 12px 4px; font-size: 12.5px; line-height: 1.5; pointer-events: none; white-space: normal; }
+#qb .qb-gloss { flex: none; height: 200px; overflow-y: auto; border-top: 1px solid var(--qb-line); padding: 8px 12px; font-size: 12.5px; line-height: 1.5; }
+#qb .qb-gloss .hint { color: var(--qb-soft); margin: 0; }
+#qb .qb-gloss .tn { font-weight: 700; color: var(--qb-accent); }
+#qb .qb-gloss ul { margin: 2px 0 6px; padding-left: 16px; list-style: disc; }
 #qb .qb-tip .tn { font-weight: 700; color: var(--qb-accent); }
 #qb .qb-tip ul { margin: 2px 0 6px; padding-left: 16px; list-style: disc; }
 #qb .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -185,6 +189,7 @@ body { background: #1b1f23; }
     </div>
     <div class="label"><span id="qb-lTree">정의 트리</span></div>
     <div class="qb-list" id="qb-list"></div>
+    <div class="qb-gloss" id="qb-gloss" aria-live="polite"></div>
   </div>
   <div class="qb-center">
     <div class="qb-tabs"><button type="button" class="tab" role="tab" id="qb-eTree" aria-selected="true">정의 트리</button><button type="button" class="tab" role="tab" id="qb-eOut" aria-selected="false">빌드 산출물</button><span class="gap"></span>
@@ -349,21 +354,21 @@ function section(text, name) {
 function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
 function btn(cls, text, fn, title) { const b = el("button", cls, text); b.type = "button"; if (title) b.title = title; b.addEventListener("click", fn); return b; }
 const tip = el("div", "qb-tip"); tip.hidden = true; tip.setAttribute("role", "tooltip"); root.append(tip);
+const GLOSS_HINT = "화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 여기에 나옵니다.";
+function noTip() { tip.hidden = true; const g = $("gloss"); g.textContent = ""; g.append(el("p", "hint", GLOSS_HINT)); }
 function showTip(node, names) {
-  tip.textContent = "";
-  for (const n of names) { if (!GLOSS[n]) continue; tip.append(el("div", "tn", n)); const ul = el("ul"); for (const x of GLOSS[n]) ul.append(el("li", "", x)); tip.append(ul); }
-  if (!tip.firstChild) return;
-  tip.hidden = false;
-  const r = node.getBoundingClientRect(), b = root.getBoundingClientRect();
-  let y = r.bottom - b.top + 6; if (y + tip.offsetHeight > b.height - 8) y = Math.max(8, r.top - b.top - tip.offsetHeight - 6);
-  tip.style.left = Math.max(8, Math.min(r.left - b.left, b.width - tip.offsetWidth - 8)) + "px"; tip.style.top = y + "px";
+  // 풀이는 왼쪽 칸 아래의 풀이 자리에만 적는다. 말 옆에 띄우지 않아서 다른 것을 가리지 않는다. 왼쪽 칸이 없는 좁은 화면에서는 풀이를 보이지 않는다.
+  const to = $("gloss"); if (to.offsetParent === null) return;
+  to.textContent = "";
+  for (const n of names) { if (!GLOSS[n]) continue; to.append(el("div", "tn", n)); const ul = el("ul"); for (const x of GLOSS[n]) ul.append(el("li", "", x)); to.append(ul); }
+  if (!to.firstChild) noTip(); else to.scrollTop = 0;
 }
 // 화면에 쓴 용어에 마우스를 올리거나 초점을 두면 그 용어의 정의 문장을 보인다.
 function term(node, ...names) {
   const get = () => typeof names[0] === "function" ? names[0]() : names;
   node.classList.add("term"); node.removeAttribute("title"); if (node.tagName !== "BUTTON") node.tabIndex = 0;
-  let wait = 0; const off = () => { clearTimeout(wait); tip.hidden = true; };
-  node.addEventListener("mouseenter", () => { clearTimeout(wait); wait = setTimeout(() => showTip(node, get()), 700); }); node.addEventListener("focus", () => showTip(node, get()));
+  let wait = 0; const off = () => { clearTimeout(wait); noTip(); };
+  node.addEventListener("mouseenter", () => { clearTimeout(wait); wait = setTimeout(() => showTip(node, get()), 300); }); node.addEventListener("focus", () => showTip(node, get()));
   node.addEventListener("mouseleave", off); node.addEventListener("mousedown", off); node.addEventListener("blur", off);
   return node;
 }
@@ -429,7 +434,7 @@ function renderEditor() {
         li.append(b);
         if (menuOpen) {
           const menu = el("div", "menu"); menu.setAttribute("role", "menu"); menu.addEventListener("click", ev => ev.stopPropagation());
-          menu.addEventListener("keydown", ev => { const bs = [...menu.querySelectorAll("button")], at = bs.indexOf(document.activeElement); if (ev.key === "ArrowDown" || ev.key === "ArrowUp") { ev.preventDefault(); bs[(at + (ev.key === "ArrowDown" ? 1 : bs.length - 1)) % bs.length].focus(); } });
+          menu.addEventListener("keydown", ev => { const bs = [...menu.querySelectorAll("button")], at = bs.indexOf(document.activeElement); if (["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft"].includes(ev.key)) { ev.preventDefault(); bs[(at + (ev.key === "ArrowDown" || ev.key === "ArrowRight" ? 1 : bs.length - 1)) % bs.length].focus(); } });
           for (const [id, label] of LINE_MENU) { const mb = btn("", label, () => { menuOpen = false; renderEditor(); run(id); }); mb.setAttribute("role", "menuitem"); menu.append(mb); }
           li.append(menu);
         }
@@ -490,7 +495,7 @@ function renderAll() {
   // 정의로 선 고유어는 후보에서 뺀다.
   state.cands = state.cands.filter(c => !state.defs.some(d => d[1] === c[0]));
   if (sel.def && !state.defs.some(d => d[1] === sel.def)) sel = { def: null, line: -1 };
-  found = checkList(state.defs); tip.hidden = true;
+  found = checkList(state.defs); noTip();
   renderStore(); renderMats(); renderEditor(); renderList(); renderBottom(); renderStatus();
 }
 function setBody(node, text) {

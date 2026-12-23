@@ -780,7 +780,17 @@ $("eTree").addEventListener("click", () => { editorTab = "tree"; renderAll(); })
 $("eOut").addEventListener("click", () => { editorTab = "out"; renderAll(); });
 
 // ---- 파일로 내보내기와 파일에서 가져오기 ----
+// Claude 화면 안에서는 페이지가 파일을 바로 내려받지 못한다. Claude가 주는 내려받기를 쓴다.
+let saver = null;
 function download(name, text) {
+  if (saver) {
+    saver.save({ filename: name, data: text }).catch(e => {
+      const code = e && e.code; if (code === "declined") return;
+      addTurn("error", code === "rejected_extension" ? "Claude 화면에서는 이 파일 이름(" + name + ")으로 내려받을 수 없습니다. 내용을 복사해 쓰세요." : "파일을 내려받지 못했습니다. 잠시 뒤 다시 눌러 주세요.");
+    });
+    return;
+  }
+  if (!OWN_LLM) { addTurn("error", "이 화면에서는 파일을 내려받을 수 없습니다. 내용을 복사해 쓰세요."); return; }
   const a = el("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" })); a.download = name;
   root.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
@@ -862,6 +872,7 @@ function start(kept) {
   const hot = window.claude && window.claude.hot;
   if (hot && hot.snapshot) hot.snapshot(() => state);
   // Claude 화면에서는 Claude에게 묻는다. Claude에게 물을 수 없는 화면이면 사용자가 적은 주소의 LLM에게 묻는다.
+  window.claude.use("downloads").then(d => { saver = d; });
   window.claude.use("sample").then(s => { if (s) { sample = s; setBusy(false); } else ownLlm(); });
 }
 if (!IN_CONFLUENCE && window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);

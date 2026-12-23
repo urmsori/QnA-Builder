@@ -666,15 +666,20 @@ function pageStore() {
   const OPEN = "\x3cac:plain-text-body>", CLOSE = "\x3c/ac:plain-text-body>";
   const HEAD = '\x3cac:structured-macro ac:name="numberedheadings">\x3cac:rich-text-body>\x3cac:structured-macro ac:name="markdown">' + OPEN, TAIL = CLOSE + "\x3c/ac:structured-macro>\x3c/ac:rich-text-body>\x3c/ac:structured-macro>";
   const cdata = t => "\x3c![CDATA[" + t.replace(/\]\]>/g, "]]]]>\x3c![CDATA[>") + "]]>";
-  const bodyOf = () => HEAD + cdata(treeText(state.defs) + "\n") + TAIL;
-  // Markdown 매크로 안의 md를 읽는다. 매크로가 없는 페이지는 제목과 목록을 읽는다.
-  const fromBody = html => {
+  // 이미 감싼 하위 페이지를 열면 그 페이지의 감싼 모양을 본으로 삼는다. 매크로 이름이나 설정이 달라도 그대로 따른다.
+  let learned = null;
+  const mdAt = html => {
     for (let from = 0; ;) {
-      const a = html.indexOf(OPEN, from), b = a < 0 ? -1 : html.indexOf(CLOSE, a); if (b < 0) break;
+      const a = html.indexOf(OPEN, from), b = a < 0 ? -1 : html.indexOf(CLOSE, a); if (b < 0) return null;
       const text = html.slice(a + OPEN.length, b).replace(/\x3c!\[CDATA\[([\s\S]*?)\]\]>/g, (_, c) => c);
-      if (/^\s*#{1,6} \S/.test(text)) return readTree(text);
+      if (/^\s*#{1,6} \S/.test(text)) return { text, wrap: { head: html.slice(0, a + OPEN.length), tail: html.slice(b) } };
       from = b + CLOSE.length;
     }
+  };
+  const onlyTags = t => /^(\s*\x3c[^>]+>)*\s*$/.test(t.replace(/\x3cac:parameter[^>]*>[^\x3c]*\x3c\/ac:parameter>/g, ""));
+  const bodyOf = e => { const w = (e && e.wrap) || learned || { head: HEAD, tail: TAIL }; return w.head + cdata(treeText(state.defs) + "\n") + w.tail; };
+  // Markdown 매크로 안의 md를 읽는다. 매크로가 없는 페이지는 제목과 목록을 읽는다.
+  const fromBody = html => {
     const doc = new DOMParser().parseFromString(html, "text/html"), defs = []; let cur = null;
     for (const n of doc.body.querySelectorAll("h1,h2,h3,h4,h5,h6,li")) {
       const t = n.textContent.trim(); if (!t) continue;
@@ -687,12 +692,13 @@ function pageStore() {
     label: "하위 페이지", unit: "하위 페이지",
     async list() { const r = await call(api + "/" + CF.id + "/child/page?limit=200"); return ((r && r.results) || []).map(x => ({ id: String(x.id), name: x.title })); },
     async load(e) {
-      const pg = await call(api + "/" + e.id + "?expand=body.storage,version"), defs = fromBody(pg.body.storage.value); let w = {};
+      const pg = await call(api + "/" + e.id + "?expand=body.storage,version"), html = pg.body.storage.value, md = mdAt(html), defs = md ? readTree(md.text) : fromBody(html); let w = {};
+      if (md && onlyTags(md.wrap.head) && onlyTags(md.wrap.tail)) learned = md.wrap;
       try { const a = await att(e.id); if (a) w = await (await fetch(CF.base + a._links.download, { credentials: "same-origin" })).json(); } catch (x) { w = {}; }
-      return { work: { turns: w.turns, material: w.material, cands: w.cands, outs: w.outs, defs }, entry: { id: String(pg.id), name: pg.title, version: pg.version.number } };
+      return { work: { turns: w.turns, material: w.material, cands: w.cands, outs: w.outs, defs }, entry: { id: String(pg.id), name: pg.title, version: pg.version.number, wrap: md ? md.wrap : null } };
     },
     async save(e) {
-      const title = e ? e.name : state.defs[0][1], body = { storage: { value: bodyOf(), representation: "storage" } }; let pg;
+      const title = e ? e.name : state.defs[0][1], body = { storage: { value: bodyOf(e), representation: "storage" } }; let pg;
       if (e) pg = await call(api + "/" + e.id, json("PUT", { id: e.id, type: "page", title, version: { number: (e.version || 1) + 1 }, body }));
       else {
         const space = CF.space || (await call(api + "/" + CF.id + "?expand=space")).space.key;
@@ -701,7 +707,7 @@ function pageStore() {
       const fd = new FormData(); fd.append("file", new Blob([workJson(true)], { type: "application/json" }), FILE); fd.append("minorEdit", "true");
       const a = await att(pg.id);
       await call(api + "/" + pg.id + "/child/attachment" + (a ? "/" + a.id + "/data" : ""), { method: "POST", headers: { "X-Atlassian-Token": "nocheck" }, body: fd });
-      return { id: String(pg.id), name: pg.title, version: pg.version.number };
+      return { id: String(pg.id), name: pg.title, version: pg.version.number, wrap: e ? e.wrap : null };
     },
   };
 }

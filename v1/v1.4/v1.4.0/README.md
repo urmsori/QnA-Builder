@@ -142,6 +142,7 @@ fsw_work_process 저장소의 Confluence 편집기에서 가져온 것이다.
    - Macro가 놓인 페이지의 하위 페이지를 모두 목록에 보인다. Confluence의 `/rest/api/content`를 쓴다.
    - 처음 저장할 때 최상위 정의의 정의 이름을 제목으로 하위 페이지를 만든다. 같은 제목이 이미 있으면 Confluence가 받지 않으므로 그 글을 보인다.
    - 본문은 `numberedheadings` 매크로 안의 `markdown` 매크로에 정의 트리의 md를 그대로 넣는다. fsw_work_process 저장소의 Confluence 편집기와 같은 모양이다.
+   - 이미 감싼 하위 페이지를 열면 그 페이지의 감싼 모양을 그대로 두고 md만 바꾼다. 그 뒤에 만드는 새 하위 페이지도 그 모양을 따른다. 설치된 매크로의 이름이 `numberedheadings`, `markdown`과 다르면, Confluence에서 하위 페이지 하나를 손으로 감싸 만들어 한 번 열면 된다.
    - 문답, 사용자의 자료, 고유어 후보, 빌드 산출물은 하위 페이지의 첨부 파일 `qna_builder_work.json`에 둔다.
    - 열 때는 `markdown` 매크로 안의 md를 읽는다. 매크로가 없는 페이지는 제목과 목록을 읽는다.
    - 다른 사람이 먼저 저장했으면 저장하지 않고 다시 열라는 글을 보인다.

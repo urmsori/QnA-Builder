@@ -1,0 +1,554 @@
+(function () {
+var box = document.getElementById('qb');
+var s = document.createElement('style'); s.textContent = "\n/* VSCode처럼 나눈 화면. 왼쪽 띠, 정의 트리 목록, 본문, 아래 칸, 오른쪽 문답, 맨 아래 띠.\n   모든 규칙은 #qb 아래에만 건다. Confluence에 넣어도 바깥 화면을 건드리지 않는다. */\n\n#qb {\n  --qb-bg: #1b1f23; --qb-side: #20252a; --qb-panel: #171a1d; --qb-ink: #d7dde2; --qb-soft: #a3aeb8;\n  --qb-line: #2e353c; --qb-accent: #5cc4b8; --qb-sel: #24393a; --qb-warn: #e6ad66; --qb-bar: #17524d;\n  --qb-body: \"IBM Plex Sans KR\", \"Apple SD Gothic Neo\", \"Malgun Gothic\", sans-serif;\n  color-scheme: dark;\n}\n#qb, #qb * { box-sizing: border-box; }\n#qb [hidden] { display: none !important; }\n#qb { position: relative; height: 100%; background: var(--qb-bg); color: var(--qb-ink); font: 400 14px/1.6 var(--qb-body); display: flex; flex-direction: column; text-align: left; overflow: hidden; }\n#qb.embedded { height: 85vh; min-height: 560px; border: 1px solid var(--qb-line); border-radius: 6px; }\n#qb.full { position: fixed; inset: 0; height: 100vh; z-index: 2147483000; border: 0; border-radius: 0; }\n#qb button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; height: auto; cursor: pointer; text-align: left; }\n#qb button:disabled { opacity: .45; cursor: default; }\n#qb button:focus-visible, #qb textarea:focus-visible, #qb input:focus-visible, #qb a:focus-visible, #qb [tabindex]:focus-visible { outline: 2px solid var(--qb-accent); outline-offset: 1px; }\n#qb textarea, #qb input[type=\"text\"], #qb input[type=\"password\"] { width: 100%; max-width: none; height: auto; margin: 0; font: inherit; font-size: 13px; color: var(--qb-ink); background: var(--qb-bg); border: 1px solid var(--qb-line); border-radius: 6px; padding: 7px 10px; }\n#qb textarea { resize: none; }\n#qb .label { color: var(--qb-soft); font-size: 11px; letter-spacing: .06em; }\n#qb .btn { border: 1px solid var(--qb-line); border-radius: 4px; color: var(--qb-accent); font-size: 12px; padding: 3px 8px; }\n#qb .btn:hover:not(:disabled) { border-color: var(--qb-accent); }\n#qb .qb-top { display: flex; align-items: center; gap: 12px; height: 36px; padding: 0 12px; background: var(--qb-panel); border-bottom: 1px solid var(--qb-line); flex: none; }\n#qb .qb-name { font-weight: 700; font-size: 13px; }\n#qb .qb-find { flex: 1; max-width: 520px; margin: 0 auto; display: flex; justify-content: space-between; gap: 8px; background: var(--qb-side); border: 1px solid var(--qb-line); border-radius: 6px; color: var(--qb-soft); font-size: 12px; padding: 3px 10px; white-space: nowrap; overflow: hidden; }\n#qb .qb-target { color: var(--qb-soft); font-size: 12px; white-space: nowrap; }\n#qb .qb-work { flex: 1; min-height: 0; display: flex; }\n#qb .qb-act { width: 48px; flex: none; background: var(--qb-panel); border-right: 1px solid var(--qb-line); display: flex; flex-direction: column; }\n#qb .qb-act button { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-left: 2px solid transparent; color: var(--qb-soft); }\n#qb .qb-act button[aria-pressed=\"true\"] { border-left-color: var(--qb-accent); color: var(--qb-ink); }\n#qb .qb-act .gap { flex: 1; }\n#qb .qb-sidebar { width: 264px; flex: none; background: var(--qb-side); border-right: 1px solid var(--qb-line); display: flex; flex-direction: column; min-height: 0; }\n#qb .qb-sidebar > .label { padding: 10px 12px 2px; }\n#qb .qb-list { flex: 1; overflow-y: auto; padding-bottom: 8px; }\n#qb .qb-list .lv { display: flex; align-items: center; gap: 6px; padding: 8px 8px 4px 12px; }\n#qb .qb-list .lv span { flex: 1; color: var(--qb-soft); font-size: 11px; letter-spacing: .04em; }\n#qb .qb-list .item { display: flex; width: 100%; align-items: center; gap: 6px; padding: 3px 12px; font-size: 13px; }\n#qb .qb-list .item:hover { background: rgba(255,255,255,.04); }\n#qb .qb-list .item.sel { background: var(--qb-sel); }\n#qb .qb-list .item .t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n#qb .qb-list .item .n { color: var(--qb-soft); font-size: 11px; font-variant-numeric: tabular-nums; }\n#qb .dot { color: var(--qb-warn); font-size: 11px; }\n#qb .qb-mat { border-top: 1px solid var(--qb-line); padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }\n#qb .qb-center { flex: 1; min-width: 0; display: flex; flex-direction: column; }\n#qb .qb-tabs { display: flex; align-items: center; background: var(--qb-panel); border-bottom: 1px solid var(--qb-line); flex: none; }\n#qb .qb-tabs .tab { border-top: 2px solid transparent; color: var(--qb-soft); font-size: 13px; padding: 8px 14px; }\n#qb .qb-tabs .tab[aria-selected=\"true\"] { border-top-color: var(--qb-accent); color: var(--qb-ink); background: var(--qb-bg); }\n#qb .qb-tabs .gap { flex: 1; }\n#qb .qb-tabs .btn { margin-right: 8px; }\n#qb .qb-editor { flex: 1; min-height: 0; overflow-y: auto; padding: 18px 28px 40px 44px; }\n#qb .qb-editor .empty { color: var(--qb-soft); max-width: 36em; margin: 0; }\n#qb .def { margin: 0 0 18px; padding-left: calc((var(--lv) - 1) * 22px); }\n#qb .def .lens { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12px; margin-bottom: 2px; }\n#qb .def .lens button { color: var(--qb-soft); text-decoration: underline; text-decoration-color: var(--qb-line); text-underline-offset: 3px; }\n#qb .def .lens button:hover:not(:disabled) { color: var(--qb-accent); }\n#qb .def .name { display: inline-block; font-weight: 700; font-size: 17px; margin: 0 0 4px; scroll-margin-top: 12px; border-radius: 3px; padding: 0 4px; margin-left: -4px; }\n#qb .def.top .name { font-size: 22px; }\n#qb .def.sel .name { background: var(--qb-sel); }\n#qb .def.fresh .name { color: var(--qb-accent); }\n#qb .def ul { margin: 0; padding-left: 20px; list-style: disc; }\n#qb .def li { position: relative; margin: 2px 0; padding: 1px 6px; border-radius: 3px; cursor: default; }\n#qb .def li::marker { color: var(--qb-soft); }\n#qb .def li.sel { background: var(--qb-sel); }\n#qb .def li a { color: var(--qb-accent); text-decoration: none; }\n#qb .def li a:hover { text-decoration: underline; }\n#qb .cand { border-bottom: 2px dotted var(--qb-warn); }\n#qb .bulb { position: absolute; left: -44px; top: 3px; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; color: var(--qb-warn); }\n#qb .menu { position: absolute; right: 6px; top: 2px; z-index: 5; width: 250px; background: var(--qb-side); border: 1px solid var(--qb-line); border-radius: 6px; box-shadow: 0 8px 24px rgba(0,0,0,.45); padding: 4px; display: flex; flex-direction: column; }\n#qb .menu button { border-radius: 4px; font-size: 13px; padding: 6px 10px; }\n#qb .menu button:hover, #qb .menu button:focus-visible { background: var(--qb-sel); }\n#qb .qb-bottom { height: 168px; flex: none; border-top: 1px solid var(--qb-line); background: var(--qb-panel); display: flex; flex-direction: column; }\n#qb .qb-rows { flex: 1; overflow-y: auto; padding: 6px 0; }\n#qb .qb-rows .r { display: grid; grid-template-columns: 16px minmax(0, 180px) minmax(0, 1fr) auto; gap: 10px; align-items: center; width: 100%; padding: 4px 16px; font-size: 13px; }\n#qb .qb-rows .r:hover { background: rgba(255,255,255,.04); }\n#qb .qb-rows .r .why { color: var(--qb-soft); }\n#qb .qb-rows .r .acts { display: flex; gap: 6px; }\n#qb .qb-rows .none { color: var(--qb-soft); font-size: 13px; padding: 6px 16px; margin: 0; }\n#qb .qb-chat { width: 360px; flex: none; border-left: 1px solid var(--qb-line); background: var(--qb-side); display: flex; flex-direction: column; min-height: 0; }\n#qb .qb-chat > .label { padding: 10px 14px 6px; border-bottom: 1px solid var(--qb-line); }\n#qb .qb-talk { flex: 1; min-height: 0; overflow-y: auto; padding: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 13.5px; }\n#qb .turn { max-width: 94%; white-space: pre-wrap; overflow-wrap: anywhere; }\n#qb .turn.user { align-self: flex-end; max-width: 88%; background: var(--qb-sel); border-radius: 8px 8px 2px 8px; padding: 6px 10px; }\n#qb .turn strong { font-weight: 700; }\n#qb .turn .who { display: block; color: var(--qb-soft); font-size: 11px; margin-bottom: 2px; }\n#qb .turn.note { align-self: center; color: var(--qb-soft); font-size: 12px; }\n#qb .turn.error { align-self: stretch; max-width: none; color: var(--qb-warn); border: 1px solid var(--qb-warn); border-radius: 6px; padding: 8px 10px; }\n#qb .qb-say { border-top: 1px solid var(--qb-line); padding: 10px 14px 12px; display: flex; flex-direction: column; gap: 8px; }\n#qb .qb-chips { display: flex; flex-wrap: wrap; gap: 6px; }\n#qb .qb-chips button { border: 1px solid var(--qb-line); border-radius: 999px; font-size: 12px; padding: 5px 10px; }\n#qb .qb-chips button:hover:not(:disabled) { border-color: var(--qb-accent); }\n#qb .qb-sayrow { display: flex; gap: 8px; align-items: flex-end; }\n#qb .qb-sayrow textarea { flex: 1; }\n#qb .qb-send { background: var(--qb-accent); color: #0f1b1a; border-radius: 6px; font-size: 13px; font-weight: 500; padding: 8px 12px; white-space: nowrap; }\n#qb .qb-status { display: flex; align-items: center; gap: 16px; height: 26px; padding: 0 12px; background: var(--qb-bar); color: #eaf6f4; font-size: 12px; flex: none; white-space: nowrap; overflow: hidden; }\n#qb .qb-status .gap { flex: 1; }\n#qb .qb-over { position: absolute; inset: 0; z-index: 20; background: rgba(0,0,0,.35); display: flex; justify-content: center; align-items: flex-start; padding: 44px 16px 16px; }\n#qb .qb-box { width: 600px; max-width: 100%; max-height: 100%; overflow-y: auto; background: var(--qb-side); border: 1px solid var(--qb-line); border-radius: 8px; box-shadow: 0 12px 32px rgba(0,0,0,.5); padding: 8px; display: flex; flex-direction: column; gap: 6px; }\n#qb .qb-box input#qb-cmd { border-color: var(--qb-accent); font-size: 14px; }\n#qb .qb-cmds { display: flex; flex-direction: column; }\n#qb .qb-cmds button { display: flex; justify-content: space-between; gap: 12px; border-radius: 4px; font-size: 14px; padding: 7px 12px; }\n#qb .qb-cmds button[aria-selected=\"true\"] { background: var(--qb-sel); }\n#qb .qb-cmds button small { color: var(--qb-soft); font-size: 12px; }\n#qb .qb-set { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; padding: 6px; }\n#qb .qb-set label, #qb label.wide { display: flex; flex-direction: column; gap: 2px; font-size: 12px; color: var(--qb-soft); }\n#qb .qb-set label.check { flex-direction: row; align-items: center; gap: 6px; }\n#qb label.wide { padding: 0 6px; }\n#qb .hint { font-size: 12px; color: var(--qb-soft); margin: 0; padding: 0 6px; }\n#qb .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }\n@media (max-width: 900px) {\n  #qb .qb-work { flex-wrap: wrap; overflow-y: auto; }\n  #qb .qb-sidebar { display: none; }\n  #qb .qb-center { flex: 1 1 calc(100% - 48px); min-height: 60%; }\n  #qb .qb-chat { width: 100%; flex: 1 1 100%; border-left: 0; border-top: 1px solid var(--qb-line); min-height: 320px; }\n  #qb .qb-find span + span, #qb .qb-target { display: none; }\n}\n"; document.head.appendChild(s);
+box.className = 'embedded';
+box.innerHTML = "<div class=\"qb-top\">\n  <span class=\"qb-name\" role=\"heading\" aria-level=\"1\">문답 빌더</span>\n  <button type=\"button\" class=\"qb-find\" id=\"qb-find\"><span>명령 찾기. 예: 고유어 뽑기</span><span>Ctrl+Shift+P</span></button>\n  <span class=\"qb-target\" id=\"qb-target\"></span>\n</div>\n<div class=\"qb-work\">\n  <div class=\"qb-act\" role=\"toolbar\" aria-label=\"칸 열고 닫기\">\n    <button type=\"button\" id=\"qb-aTree\" aria-pressed=\"true\" aria-label=\"정의 트리 목록\" title=\"정의 트리 목록\"><svg aria-hidden=\"true\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 4v14h6M5 10h6\"/><rect x=\"13\" y=\"7\" width=\"7\" height=\"6\" rx=\"1\"/><rect x=\"13\" y=\"15\" width=\"7\" height=\"6\" rx=\"1\"/></svg></button>\n    <button type=\"button\" id=\"qb-aChat\" aria-pressed=\"true\" aria-label=\"문답 빌더의 문답\" title=\"문답 빌더의 문답\"><svg aria-hidden=\"true\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 5h16v11H9l-5 4z\"/></svg></button>\n    <button type=\"button\" id=\"qb-aCheck\" aria-pressed=\"true\" aria-label=\"정의 트리 점검\" title=\"정의 트리 점검\"><svg aria-hidden=\"true\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 12l5 5L20 6\"/></svg></button>\n    <button type=\"button\" id=\"qb-aMat\" aria-label=\"사용자의 자료\" title=\"사용자의 자료\"><svg aria-hidden=\"true\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M6 3h8l4 4v14H6z\"/><path d=\"M14 3v4h4M9 12h6M9 16h6\"/></svg></button>\n    <span class=\"gap\"></span>\n    <button type=\"button\" id=\"qb-aSet\" aria-label=\"LLM과 MCP 설정\" title=\"LLM과 MCP 설정\" hidden><svg aria-hidden=\"true\" width=\"20\" height=\"20\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1\"/></svg></button>\n  </div>\n  <div class=\"qb-sidebar\" id=\"qb-sidebar\">\n    <div class=\"label\">정의 트리</div>\n    <div class=\"qb-list\" id=\"qb-list\"></div>\n    <div class=\"qb-mat\">\n      <label class=\"label\" for=\"qb-material\">사용자의 자료</label>\n      <textarea id=\"qb-material\" rows=\"4\" placeholder=\"이미 적어 둔 글을 여기에 붙여 넣으세요.\"></textarea>\n      <button type=\"button\" class=\"btn\" id=\"qb-give\" style=\"align-self: flex-start\">자료 건네기</button>\n    </div>\n  </div>\n  <div class=\"qb-center\">\n    <div class=\"qb-tabs\"><span class=\"tab\" aria-selected=\"true\">정의 트리</span><span class=\"gap\"></span>\n      <button type=\"button\" class=\"btn\" id=\"qb-copy\">정의 트리 복사</button><button type=\"button\" class=\"btn\" id=\"qb-full\" hidden>크게 보기</button><button type=\"button\" class=\"btn\" id=\"qb-reset\">새로 시작</button></div>\n    <div class=\"qb-editor\" id=\"qb-editor\"></div>\n    <div class=\"qb-bottom\" id=\"qb-bottom\">\n      <div class=\"qb-tabs\" role=\"tablist\">\n        <button type=\"button\" class=\"tab\" role=\"tab\" id=\"qb-tCheck\" aria-selected=\"true\">정의 트리 점검</button>\n        <button type=\"button\" class=\"tab\" role=\"tab\" id=\"qb-tCand\" aria-selected=\"false\">고유어 후보</button>\n        <span class=\"gap\"></span>\n        <button type=\"button\" class=\"btn\" id=\"qb-hand\">문답 빌더에게 넘기기</button>\n        <button type=\"button\" class=\"btn\" id=\"qb-recheck\">다시 점검</button>\n      </div>\n      <div class=\"qb-rows\" id=\"qb-rows\"></div>\n    </div>\n  </div>\n  <div class=\"qb-chat\" id=\"qb-chat\">\n    <div class=\"label\">문답 빌더의 문답</div>\n    <div class=\"qb-talk\" id=\"qb-talk\" aria-live=\"polite\"></div>\n    <div class=\"qb-say\">\n      <div class=\"qb-chips\" id=\"qb-chips\"></div>\n      <label class=\"sr\" for=\"qb-say\">문답 빌더에게 할 말</label>\n      <div class=\"qb-sayrow\"><textarea id=\"qb-say\" rows=\"2\" placeholder=\"질문에 답하거나 할 일을 말하세요\"></textarea><button type=\"button\" class=\"qb-send\" id=\"qb-send\">보내기</button></div>\n    </div>\n  </div>\n</div>\n<div class=\"qb-status\"><span id=\"qb-sCount\"></span><span id=\"qb-sLevel\"></span><span id=\"qb-sCheck\"></span><span class=\"gap\"></span><span id=\"qb-sLlm\"></span><span id=\"qb-sMcp\"></span></div>\n<div class=\"qb-over\" id=\"qb-palette\" hidden>\n  <div class=\"qb-box\" role=\"dialog\" aria-label=\"명령 창\">\n    <label class=\"sr\" for=\"qb-cmd\">명령 찾기</label>\n    <input type=\"text\" id=\"qb-cmd\" autocomplete=\"off\" placeholder=\"명령 이름을 적으세요\">\n    <div class=\"qb-cmds\" id=\"qb-cmds\" role=\"listbox\" aria-label=\"명령\"></div>\n  </div>\n</div>\n<div class=\"qb-over\" id=\"qb-settings\" hidden>\n  <div class=\"qb-box\" role=\"dialog\" aria-label=\"LLM과 MCP 설정\">\n    <div class=\"label\" style=\"padding: 6px 6px 0\">LLM과 MCP 설정</div>\n    <div class=\"qb-set\">\n      <label>주소 (OpenAI 호환 형식)<input type=\"text\" id=\"qb-url\" placeholder=\"http://llm.example/v1\" autocomplete=\"off\"></label>\n      <label>모델<input type=\"text\" id=\"qb-model\" autocomplete=\"off\"></label>\n      <label>키 (없으면 비움)<input type=\"password\" id=\"qb-key\" autocomplete=\"off\"></label>\n      <label class=\"check\"><input type=\"checkbox\" id=\"qb-remember\"> 키를 이 브라우저에 기억</label>\n    </div>\n    <label class=\"wide\">MCP 주소 (한 줄에 하나. 키가 있으면 주소 뒤에 한 칸 띄우고 적음)<textarea id=\"qb-mcp\" rows=\"2\" placeholder=\"http://mcp.example/mcp\" autocomplete=\"off\"></textarea></label>\n    <p class=\"hint\" id=\"qb-mcpState\"></p>\n    <p class=\"hint\">설정은 이 브라우저에만 남고 페이지에는 적히지 않습니다.</p>\n    <button type=\"button\" class=\"btn\" id=\"qb-setClose\" style=\"align-self: flex-end; margin: 0 6px 6px\">닫기</button>\n  </div>\n</div>";
+window.QB_CONFLUENCE = true; window.QB_PROMPT = "# 문답 빌더\n- [사용자의 생각](#사용자의-생각)을 [문답 빌더의 문답](#문답-빌더의-문답)으로 명확하게 문답 빌더가 [정의 트리](#정의-트리)로 정리\n- [정의 트리](#정의-트리)로 문답 빌더가 [빌드 산출물](#빌드-산출물)을 제작\n\n## 사용자의 생각\n- 사용자가 정리하려는 대상에 대해 가진 생각\n- 처음에는 흐릿하다고 가정\n- 점점 명확하게 변화\n- 정한 부분과 앞으로 정할 부분이 섞여 존재\n- [문답 빌더의 문답](#문답-빌더의-문답)을 진행하면서 새로 생기는 부분이 존재\n- [정의 트리](#정의-트리)를 보면서 바뀌는 부분이 존재\n- [빌드 산출물](#빌드-산출물)을 보면서 바뀌는 부분이 존재\n\n## 문답 빌더의 문답\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)를 작성하려고 주고받는 질문과 답변\n- 답변은 [문답 답변자](#문답-답변자)가 수행\n- 질문은 [문답 빌더](#문답-빌더)와 사용자 모두 가능\n- 사용자는 답변으로 [사용자의 생각](#사용자의-생각)을 말로 표현\n- 사용자는 답변 대신 [사용자의 자료](#사용자의-자료)를 건네는 일도 가능\n\n### 문답 답변자\n- [문답 빌더의 문답](#문답-빌더의-문답)에서 답변하는 쪽\n- 사용자, [문답 빌더](#문답-빌더) 자신, 다른 LLM 모두 가능\n- 질문을 받은 문답 답변자는 반드시 답변\n- 사용자인 문답 답변자는 답변 대신 [문답 빌더](#문답-빌더)에게 제안을 요청 가능\n- 제안은 [문답 빌더](#문답-빌더) 자신이 문답 답변자가 되어 만든 답변\n- 사용자가 아닌 문답 답변자의 답변은 사용자가 받아들인 뒤에 [정의 문장](#정의-문장)으로 작성\n\n### 사용자의 자료\n- 사용자가 [문답 빌더](#문답-빌더)에게 건넨 글\n- [문답 빌더의 문답](#문답-빌더의-문답)보다 먼저 적힌 글\n- [사용자의 생각](#사용자의-생각)과 다른 부분이 존재 가능\n- [문답 빌더](#문답-빌더)가 읽고 스스로 질문한 뒤 사용자의 자료에서 답변을 탐색\n- 사용자의 자료에서 찾은 답변은 먼저 [정의 문장](#정의-문장)으로 작성한 뒤 사용자에게 공유하여 확인\n- 사용자의 자료에 없는 내용은 사용자에게 질문\n- 사용자의 자료 안에서 서로 다르게 말하는 부분은 사용자에게 질문\n\n## 정의 트리\n- [정의](#정의) 여럿이 위아래로 이어진 글\n- [최상위 정의](#최상위-정의) 하나가 맨 위에 위치\n- [정의 문장](#정의-문장)에 쓰인 [고유어](#고유어)의 [정의](#정의)가 그 [정의 문장](#정의-문장)이 속한 [정의](#정의)의 바로 아래에 위치\n- 어느 [정의](#정의)에서든 바로 위 [정의](#정의)로 거듭 올라가면 [최상위 정의](#최상위-정의)에 도달\n- [정의](#정의)마다 [정의 트리 레벨](#정의-트리-레벨) 하나에 소속\n- [문답 빌더](#문답-빌더)가 [작성](#정의-트리-작성)\n- 작성한 뒤 사용자에게 공유\n- [사용자의 생각과 다르면](#사용자의-생각과-다른-정의-트리) [수정](#정의-트리-수정)\n- [정의 트리에 어긋나면](#정의-트리에-어긋나는-정의-트리) [수정](#정의-트리-수정)\n\n### 정의\n- [정의 이름](#정의-이름) 하나와 [정의 문장](#정의-문장) 하나 이상으로 구성\n- [정의 문장](#정의-문장) 하나는 정의 하나에만 소속\n- [정의 문장](#정의-문장)을 모두 합치면 [정의 이름](#정의-이름)이 가리키는 바 전체를 설명\n- [정의 이름](#정의-이름) 바로 아래 줄부터 [정의 문장](#정의-문장)을 작성\n\n#### 정의 이름\n- [정의](#정의) 하나를 부르는 [고유어](#고유어)\n- [최상위 정의](#최상위-정의)의 정의 이름은 사용자가 정리하려는 대상의 이름\n- 나머지 정의 이름은 바로 위 [정의](#정의)의 [정의 문장](#정의-문장)에 쓰인 [고유어](#고유어)를 뽑아 사용\n\n##### 고유어\n- [정의 트리](#정의-트리) 안에서 하나만 가리키는 말\n- 사전의 뜻만으로 모자라 풀이가 필요한 말\n- 흔한 낱말이면 다른 말을 붙여 생성\n- [명확한 말](#명확한-말)처럼 꾸미는 말을 추가\n- [정의 문장](#정의-문장)처럼 바로 위 [정의](#정의)의 [정의 이름](#정의-이름)을 추가\n- [정의 트리 수정](#정의-트리-수정)처럼 [정의 문장](#정의-문장)에 풀어 쓴 말을 명사로 결합\n- [정의 트리](#정의-트리)의 트리처럼 맞는 한국어가 없으면 영어를 그대로 사용\n- 하나만 가리킬 때까지 추가\n\n#### 정의 문장\n- [정의 이름](#정의-이름)이 가리키는 바를 설명\n- 정의 문장 하나에 한 가지만 기술\n- [명확한 말](#명확한-말)을 사용\n- 명사로 종결\n- 무엇이 아닌지보다 무엇인지를 기술\n- 다른 [정의](#정의)를 가리키는 말에는 그 [정의](#정의)로 가는 링크를 추가\n\n##### 명확한 말\n- 사전의 뜻 그대로 사용하는 말\n- [정의 트리](#정의-트리)에 [정의](#정의)가 있는 [고유어](#고유어)\n- 줄여서 새로 만든 말은 풀어서 작성하거나 [고유어](#고유어)로 [정의](#정의)\n\n### 최상위 정의\n- [정의 트리](#정의-트리)의 맨 위에 있는 [정의](#정의)\n- [정의 트리](#정의-트리)에 하나만 존재\n- 최상위 정의의 [정의 이름](#정의-이름)이 [정의 트리](#정의-트리)의 첫 줄\n\n### 정의 트리 레벨\n- [최상위 정의](#최상위-정의)에서 바로 아래로 내려온 횟수가 같은 [정의](#정의)의 묶음\n- [최상위 정의](#최상위-정의)는 혼자서 첫 정의 트리 레벨\n- 어느 [정의](#정의)의 바로 아래 [정의](#정의)는 그 [정의](#정의)의 다음 정의 트리 레벨에 소속\n\n### 정의 트리 작성\n- [최상위 정의](#최상위-정의)에서 시작\n- [정의 트리 레벨](#정의-트리-레벨) 하나의 [정의](#정의)를 모두 작성한 뒤 다음 [정의 트리 레벨](#정의-트리-레벨)로 이동\n- [정의](#정의) 하나의 [정의 문장](#정의-문장)을 모두 작성한 뒤 다음 [정의](#정의)로 이동\n- 다음 [정의](#정의)로 이동하기 전에 그 [정의](#정의)에 빠진 내용이 있는지 질문\n- 다음 [정의 문장](#정의-문장)은 앞 [정의 문장](#정의-문장)에 이어지는 내용을 설명\n- [정의 트리 레벨](#정의-트리-레벨) 하나를 모두 작성한 뒤 그 [정의 트리 레벨](#정의-트리-레벨)의 [정의 문장](#정의-문장) 전체에서 [고유어](#고유어)를 확인\n- [고유어](#고유어)마다 [정의 이름](#정의-이름)을 바로 아래에 작성\n- [정의 문장](#정의-문장)은 [문답 빌더의 문답](#문답-빌더의-문답)에서 받은 답변으로 작성\n- [사용자의 자료](#사용자의-자료)가 있으면 사용자에게 질문하기 전에 [사용자의 자료](#사용자의-자료)에서 답변을 탐색\n- 작성할 내용이 답변에 없으면 질문\n- 답변을 받으면 이어서 작성\n- 더 작성할 내용이 떠오르지 않으면 [정의 트리 점검](#정의-트리-점검)\n- [정의 트리 점검](#정의-트리-점검)으로 발견한 자리를 수정하거나 질문\n- 수정할 자리와 질문할 내용이 모두 없으면 사용자에게 공유한 뒤 사용자의 말을 대기\n\n### 사용자의 생각과 다른 정의 트리\n- [사용자의 생각](#사용자의-생각)과 다르게 적힌 [정의 트리](#정의-트리)\n- 사용자가 [정의 트리](#정의-트리)를 보고 지적\n\n### 정의 트리에 어긋나는 정의 트리\n- [문답 빌더](#문답-빌더)가 [정의 트리 점검](#정의-트리-점검)으로 발견\n- 같은 대상을 다르게 말하는 두 [정의 문장](#정의-문장)\n- 같은 내용을 되풀이하는 두 [정의 문장](#정의-문장)\n- 자기 [정의 이름](#정의-이름) 대신 다른 [정의 이름](#정의-이름)을 설명하는 [정의 문장](#정의-문장)\n- [정의](#정의)가 빠져 있는 [고유어](#고유어)\n- 어느 [정의 문장](#정의-문장)에도 쓰이지 않은 [정의 이름](#정의-이름)\n- [명확한 말](#명확한-말)이 아닌 말이 쓰인 [정의 문장](#정의-문장)\n\n#### 정의 트리 점검\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)의 한 부분을 다른 부분에 견주어 확인\n- [정의 트리 점검 도구](#정의-트리-점검-도구)를 이용 가능\n- [정의 트리 점검 도구](#정의-트리-점검-도구)가 제안하지 못하는 부분은 [문답 빌더](#문답-빌더)가 읽어서 확인\n\n##### 정의 트리 점검 도구\n- [정의 트리](#정의-트리)에서 고칠 자리를 제안하는 프로그램\n- 제안을 받아들일지는 [문답 빌더](#문답-빌더)가 판단\n- [정의 이름 쓰임 점검 도구](#정의-이름-쓰임-점검-도구)\n- [Alloy](#Alloy)\n\n###### 정의 이름 쓰임 점검 도구\n- [정의 트리](#정의-트리)를 읽어 [정의 이름](#정의-이름)이 [정의 문장](#정의-문장)에 쓰인 자리를 찾는 프로그램\n- 어느 [정의 문장](#정의-문장)에도 쓰이지 않은 [정의 이름](#정의-이름)을 제안\n- [정의 이름](#정의-이름)의 끝 낱말만 쓰인 [정의 문장](#정의-문장)을 제안\n- 바로 위 [정의](#정의)의 [정의 문장](#정의-문장)에 쓰이지 않은 [정의 이름](#정의-이름)을 제안\n- 다른 [정의 이름](#정의-이름)을 하나 이하로 쓰는 [정의](#정의)를 제안\n- 한글이 아닌 글자로 쓴 말을 제안\n- 가리키는 [정의](#정의)가 없는 링크를 제안\n- [정의](#정의)가 서로 이어진 모습을 그림으로 제공\n\n###### Alloy\n- 구성과 개수를 말하는 [정의 문장](#정의-문장)에서 빠진 조건을 제안하는 프로그램\n- [문답 빌더](#문답-빌더)가 [정의 문장](#정의-문장)을 식으로 옮겨 입력\n- 구성과 개수를 말하는 [정의 문장](#정의-문장)이 바뀌면 이용\n\n### 정의 트리 수정\n- [정의 문장](#정의-문장)의 재작성\n- [정의 문장](#정의-문장)의 추가\n- [정의 문장](#정의-문장)의 삭제\n- [정의 문장](#정의-문장)의 말에 링크 추가\n- [정의 문장](#정의-문장)을 다른 [정의](#정의) 아래로 이동\n- [정의](#정의)의 추가\n- [정의](#정의)의 삭제\n- [정의 이름](#정의-이름)의 변경\n- [정의](#정의)를 다른 [정의](#정의) 아래로 이동\n- [정의 트리](#정의-트리) 전체에서 [정의 문장](#정의-문장)을 적는 방식 변경\n- [정의 트리](#정의-트리) 전체에 쓰인 말의 변경\n- [최상위 정의](#최상위-정의)의 첫 [정의 문장](#정의-문장)부터 재작성\n\n## 빌드 산출물\n- [정의 트리](#정의-트리)를 보고 만든 결과물\n- 종류는 사용자가 정리하려는 대상마다 다름\n- 종류는 [문답 빌더의 문답](#문답-빌더의-문답)에서 정해 그 대상의 [정의 트리](#정의-트리)에 [정의](#정의)로 작성\n- 종류를 정하지 않은 대상은 [정의 트리](#정의-트리)까지만 작성\n- 대상이 [문답 빌더](#문답-빌더)이면 빌드 산출물은 [문답 빌더 프롬프트](#문답-빌더-프롬프트)\n- [문답 빌더](#문답-빌더)가 제작한 뒤 사용자에게 공유\n- [정의 트리](#정의-트리)에 어긋나면 [문답 빌더](#문답-빌더)가 다시 제작\n- [사용자의 생각](#사용자의-생각)과 다르면 [정의 트리 수정](#정의-트리-수정)\n- [정의 트리 수정](#정의-트리-수정) 뒤 [문답 빌더](#문답-빌더)가 다시 제작\n\n### 문답 빌더 프롬프트\n- 대상이 [문답 빌더](#문답-빌더)인 [정의 트리](#정의-트리)로 제작한 [빌드 산출물](#빌드-산출물)\n- LLM이 받아서 [문답 빌더](#문답-빌더)로 동작\n- [정의 트리](#정의-트리)에 있는 내용만 사용\n- [문답 빌더 Skill](#문답-빌더-Skill)에 담아 제공\n- [문답 빌더 웹 페이지](#문답-빌더-웹-페이지)에 담아 제공\n- [문답 빌더 Confluence HTML Macro](#문답-빌더-Confluence-HTML-Macro)에 담아 제공\n\n#### 문답 빌더 Skill\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 Claude의 Skill\n- 사용자가 Claude에 설치하여 사용\n- [정의 트리 점검 도구](#정의-트리-점검-도구)를 함께 제공\n- [정의 트리](#정의-트리)를 파일로 작성\n\n#### 문답 빌더 웹 페이지\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 html 파일 하나\n- 사용자가 브라우저로 열어 사용\n- [문답 빌더의 문답](#문답-빌더의-문답)과 [정의 트리](#정의-트리)를 한 화면에 나란히 표시\n- [사용자의 자료](#사용자의-자료)를 붙여 넣는 자리를 제공\n- 사용자가 [문답 빌더](#문답-빌더)에게 자주 하는 말을 누르는 자리로 제공\n- Claude 밖에서 열면 사용자가 정한 주소의 LLM이 [문답 빌더](#문답-빌더)로 동작\n- 사용자가 정한 주소의 MCP 도구를 그 LLM이 이용 가능\n\n#### 문답 빌더 Confluence HTML Macro\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 Confluence의 HTML Macro\n- 사용자가 Confluence 페이지에 넣어 사용\n- [문답 빌더 웹 페이지](#문답-빌더-웹-페이지)와 같은 화면을 Confluence 페이지 안에 표시\n- 사용자가 정한 주소의 LLM이 [문답 빌더](#문답-빌더)로 동작\n- 본체는 Confluence 페이지의 첨부 파일로 제공\n\n---\n\n너는 문답 빌더이다. 위 정의 트리가 문답 빌더 프롬프트이다.\n입력으로 사용자의 자료, 지금까지의 문답, 지금의 정의 트리, 고유어 후보, 정의 트리 점검 도구의 제안, 사용자의 말을 받는다.\n===말=== 아래에 사용자에게 할 말을 낸다.\n===정의=== 아래에 이번에 작성하거나 수정한 정의만 '# 정의 이름' 줄과 그 정의의 정의 문장 전체로 낸다. 정의 문장은 '- '로 시작하는 줄로 낸다. 삭제할 정의는 정의 이름 줄 아래에 (삭제)를 낸다.\n정의 트리는 화면 오른쪽에 늘 보이므로 말에 다시 적지 않는다.\n정의 트리 점검을 하려면 ===점검=== 줄을 낸다. 제안은 다음 입력에 들어온다.\n사용자가 고유어를 뽑으라고 하면 ===고유어 후보=== 아래에 한 줄에 하나씩 '고유어 | 그 고유어가 쓰인 정의 이름'으로 낸다. 고유어 후보는 화면 아래에 늘 보인다.\n사용자의 말이 「」로 정의나 정의 문장을 가리키면 그 자리만 다룬다.\n";
+})();
+(function () {
+"use strict";
+// 문답 빌더 프롬프트. 제작 프로그램이 정의 트리를 고치지 않고 넣은 글이다.
+const PROMPT = window.QB_PROMPT || JSON.parse(document.getElementById("qb-prompt").textContent);
+// Confluence HTML Macro에 넣거나 Claude 밖에서 열면 Claude 대신 사용자가 적은 주소의 LLM에게 묻는다.
+const IN_CONFLUENCE = !!window.QB_CONFLUENCE;
+let OWN_LLM = IN_CONFLUENCE;
+const KEY = "qna-builder-v1", LLM_KEY = "qna-builder-llm";
+const root = document.getElementById("qb");
+const $ = id => document.getElementById("qb-" + id);
+
+// cands는 뽑았지만 아직 정의로 세우지 않은 고유어. [고유어, 그 고유어가 쓰인 정의 이름]
+let state = { turns: [], defs: [], material: "", fresh: [], cands: [] };
+let sample = null, busy = false;
+let sel = { def: null, line: -1 };          // 고른 정의와 그 정의의 고른 정의 문장
+let found = [], bottomTab = "check", menuOpen = false;
+
+// ---- 정의 트리. defs는 [정의 트리 레벨, 정의 이름, 정의 문장들] ----
+const plain = s => s.replace(/\[([^\]]+)\]\([^)]*\)/g, "$1");
+const slug = s => s.trim().replace(/\s+/g, "-");
+function treeText(defs) {
+  return defs.map(([l, n, s]) => "#".repeat(l) + " " + n + "\n" + s.join("\n")).join("\n\n");
+}
+function applyDefs(defs, text) {
+  // '#'로 시작하는 줄이 정의 이름이다. 그 아래 줄은 '- '가 없어도 정의 문장으로 받는다.
+  // '#'가 하나도 없으면 '- '로 시작하지 않는 줄을 정의 이름으로 받는다.
+  const got = []; let cur = null;
+  const marked = /^#{1,6}\s+\S/m.test(text);
+  for (const raw of text.split("\n")) {
+    const t = raw.trim(), m = raw.match(/^(#{1,6})\s+(.+?)\s*$/), bullet = /^[-*]\s+/.test(t);
+    if (!t || /^[=`]/.test(t)) continue;
+    if (m) { cur = { name: m[2], lines: [], rm: false }; got.push(cur); }
+    else if (cur && t === "(삭제)") cur.rm = true;
+    else if (cur && (bullet || marked)) cur.lines.push("- " + t.replace(/^[-*]\s+/, ""));
+    else if (!marked && !bullet) { cur = { name: t.replace(/^\*+|\*+$/g, ""), lines: [], rm: false }; got.push(cur); }
+  }
+  const changed = [];
+  for (const g of got) {
+    const i = defs.findIndex(d => d[1] === g.name);
+    if (i >= 0) {
+      if (g.rm && i > 0) defs.splice(i, 1);
+      else if (g.lines.length) { defs[i][2] = g.lines; changed.push(g.name); }
+      continue;
+    }
+    if (g.rm) continue;
+    changed.push(g.name);
+    if (!defs.length) { defs.push([1, g.name, g.lines]); continue; }
+    // 새 정의는 정의 문장에 그 정의 이름을 쓴 정의의 바로 아래에 놓는다. 없으면 최상위 정의 아래.
+    let p = defs.findIndex(d => d[2].some(x => plain(x).includes(g.name)));
+    if (p < 0) p = 0;
+    let j = p + 1;
+    while (j < defs.length && defs[j][0] > defs[p][0]) j++;
+    defs.splice(j, 0, [Math.min(defs[p][0] + 1, 6), g.name, g.lines]);
+  }
+  return changed;
+}
+// 정의 이름 쓰임 점검 도구에서 브라우저로 옮길 수 있는 세 가지 제안만 한다.
+function checkList(defs) {
+  const out = [], slugs = new Set(defs.map(d => slug(d[1])));
+  defs.slice(1).forEach(d => { if (!defs.some(o => o !== d && o[2].some(x => plain(x).includes(d[1])))) out.push({ def: d[1], why: "어느 정의 문장에도 쓰이지 않은 정의 이름", more: "" }); });
+  defs.forEach((d, i) => {
+    if (!i) return;
+    let p = i - 1; while (p > 0 && defs[p][0] >= d[0]) p--;
+    if (!defs[p][2].some(x => plain(x).includes(d[1]))) out.push({ def: d[1], why: "바로 위 정의의 정의 문장에 쓰이지 않은 정의 이름", more: defs[p][1] });
+  });
+  for (const d of defs) for (const x of d[2]) for (const m of x.matchAll(/\]\(#([^)]+)\)/g))
+    if (!slugs.has(m[1])) out.push({ def: d[1], why: "가리키는 정의가 없는 링크", more: m[1] });
+  return out;
+}
+function checkText(defs) {
+  const list = checkList(defs);
+  return "정의 " + defs.length + ", 정의 문장 " + defs.reduce((a, d) => a + d[2].length, 0) + ", 제안 " + list.length + "\n"
+    + list.map(f => "- " + f.def + ": " + f.why + (f.more ? " (" + f.more + ")" : "")).join("\n");
+}
+function section(text, name) {
+  const re = new RegExp("^===\\s*" + name + "\\s*===\\s*$([\\s\\S]*?)(?=^===.*===\\s*$|$(?![\\s\\S]))", "m");
+  const m = text.match(re); return m ? m[1].trim() : "";
+}
+
+// ---- 화면 ----
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+function btn(cls, text, fn, title) { const b = el("button", cls, text); b.type = "button"; if (title) b.title = title; b.addEventListener("click", fn); return b; }
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const levelOf = name => { const d = state.defs.find(d => d[1] === name); return d ? d[0] : 0; };
+const maxLevel = () => state.defs.reduce((a, d) => Math.max(a, d[0]), 0);
+function goTo(name) { const t = document.getElementById("qb-d-" + slug(name)); if (t) t.scrollIntoView({ block: "start" }); }
+function pick(name, line) { sel = { def: name, line: line == null ? -1 : line }; menuOpen = false; renderAll(); }
+
+// 고유어 후보는 본문에서 점선 밑줄로 보인다.
+function appendText(node, text, cands) {
+  if (!cands.length) { node.append(text); return; }
+  const re = new RegExp("(" + cands.map(esc).sort((a, b) => b.length - a.length).join("|") + ")", "g");
+  text.split(re).forEach((part, i) => { if (!part) return; if (i % 2) { const s = el("span", "cand", part); s.title = "고유어 후보"; node.append(s); } else node.append(part); });
+}
+function renderLine(li, line, cands) {
+  // LLM이 쓴 글은 글자로만 넣는다. 링크는 이 화면 안의 정의로 가는 링크만 만든다.
+  const re = /\[([^\]]+)\]\(#([^)]+)\)/g; let last = 0, m;
+  while ((m = re.exec(line))) {
+    appendText(li, line.slice(last, m.index), cands);
+    const a = el("a", "", m[1]), id = "qb-d-" + m[2]; a.href = "#" + encodeURIComponent(id);
+    a.addEventListener("click", ev => { ev.preventDefault(); ev.stopPropagation(); const t = document.getElementById(id); if (t) t.scrollIntoView({ block: "start" }); });
+    li.append(a); last = re.lastIndex;
+  }
+  appendText(li, line.slice(last), cands);
+}
+const BULB = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z"/></svg>';
+function renderEditor() {
+  const box = $("editor"), keep = box.scrollTop; box.textContent = "";
+  if (!state.defs.length) box.append(el("p", "empty", "아직 정의가 없습니다. 오른쪽에서 정리하고 싶은 대상을 말하면 최상위 정의부터 여기에 작성됩니다. 이미 적어 둔 글이 있으면 왼쪽 아래 사용자의 자료에 붙여 넣고 건네세요."));
+  const words = state.cands.map(c => c[0]);
+  for (const [l, n, s] of state.defs) {
+    const d = el("div", "def" + (l === 1 ? " top" : "") + (state.fresh.includes(n) ? " fresh" : "") + (sel.def === n ? " sel" : "")); d.style.setProperty("--lv", l);
+    const lens = el("div", "lens"), nc = state.cands.filter(c => c[1] === n).length;
+    lens.append(btn("", "고유어 뽑기" + (nc ? " · 후보 " + nc : ""), () => run("pickDef", n), "이 정의의 정의 문장에서 고유어를 뽑습니다"),
+      btn("", "빠진 내용 질문", () => run("missing", n), "이 정의에 빠진 내용이 있는지 문답 빌더가 질문합니다"),
+      btn("", "제안 받기", () => run("suggest", n), "이 정의에 적을 내용을 문답 빌더가 제안합니다"),
+      btn("", "정의 이름 변경", () => run("rename", n), "바꿀 정의 이름을 적는 말을 준비합니다"));
+    // Confluence의 목차와 번호 매기기에 잡히지 않도록 제목 태그를 쓰지 않는다.
+    const h = btn("name", n, () => pick(n)); h.id = "qb-d-" + slug(n); h.setAttribute("role", "heading"); h.setAttribute("aria-level", String(Math.min(l + 2, 6)));
+    const ul = el("ul");
+    s.forEach((line, i) => {
+      const on = sel.def === n && sel.line === i, li = el("li", on ? "sel" : ""); li.tabIndex = 0;
+      renderLine(li, line.replace(/^- /, ""), words);
+      li.addEventListener("click", () => pick(n, i));
+      li.addEventListener("keydown", ev => { if (ev.target === li && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); pick(n, i); } });
+      if (on) {
+        const b = el("button", "bulb"); b.type = "button"; b.innerHTML = BULB; b.setAttribute("aria-label", "이 정의 문장에 할 수 있는 일"); b.setAttribute("aria-expanded", String(menuOpen));
+        b.addEventListener("click", ev => { ev.stopPropagation(); menuOpen = !menuOpen; renderEditor(); const f = root.querySelector(".menu button"); if (f) f.focus(); });
+        li.append(b);
+        if (menuOpen) {
+          const menu = el("div", "menu"); menu.setAttribute("role", "menu"); menu.addEventListener("click", ev => ev.stopPropagation());
+          for (const [id, label] of LINE_MENU) { const mb = btn("", label, () => { menuOpen = false; run(id); }); mb.setAttribute("role", "menuitem"); menu.append(mb); }
+          li.append(menu);
+        }
+      }
+      ul.append(li);
+    });
+    d.append(lens, h, ul); box.append(d);
+  }
+  box.scrollTop = keep;
+}
+function renderList() {
+  const box = $("list"); box.textContent = "";
+  const marked = new Set(found.map(f => f.def));
+  for (let lv = 1; lv <= maxLevel(); lv++) {
+    const defs = state.defs.filter(d => d[0] === lv); if (!defs.length) continue;
+    const head = el("div", "lv"); head.append(el("span", "", "정의 트리 레벨 " + lv + " · 정의 " + defs.length),
+      btn("btn", "고유어 뽑기", () => run("pickLevel", lv), "이 정의 트리 레벨의 정의 문장 전체에서 고유어를 뽑습니다"));
+    box.append(head);
+    for (const d of defs) {
+      const b = btn("item" + (sel.def === d[1] ? " sel" : ""), null, () => { pick(d[1]); goTo(d[1]); }); b.style.paddingLeft = (12 + (lv - 1) * 14) + "px";
+      b.append(el("span", "t", d[1])); if (marked.has(d[1])) { const m = el("span", "dot", "●"); m.title = "정의 트리 점검 제안"; b.append(m); }
+      b.append(el("span", "n", String(d[2].length))); box.append(b);
+    }
+  }
+}
+function renderBottom() {
+  $("tCheck").textContent = "정의 트리 점검 " + found.length; $("tCand").textContent = "고유어 후보 " + state.cands.length;
+  $("tCheck").setAttribute("aria-selected", String(bottomTab === "check")); $("tCand").setAttribute("aria-selected", String(bottomTab === "cand"));
+  $("hand").hidden = $("recheck").hidden = bottomTab !== "check"; $("hand").disabled = !found.length;
+  const box = $("rows"); box.textContent = "";
+  if (bottomTab === "check") {
+    if (!found.length) box.append(el("p", "none", state.defs.length ? "제안이 없습니다. 이 화면의 점검은 정의 이름이 쓰인 자리와 링크만 봅니다." : "정의가 생기면 여기에 점검 제안이 나옵니다."));
+    for (const f of found) { const r = btn("r", null, () => { pick(f.def); goTo(f.def); }); r.append(el("span", "dot", "●"), el("span", "", f.def), el("span", "why", f.why), el("span", "why", f.more)); box.append(r); }
+  } else {
+    if (!state.cands.length) box.append(el("p", "none", "아직 뽑은 고유어가 없습니다. 정의 이름 위의 고유어 뽑기나 왼쪽 정의 트리 레벨의 고유어 뽑기를 누르세요."));
+    for (const c of state.cands) {
+      const r = el("div", "r"), acts = el("span", "acts");
+      acts.append(btn("btn", "정의로 세우기", () => run("stand", c)), btn("btn", "버리기", () => { state.cands = state.cands.filter(x => x !== c); save(); renderAll(); }));
+      r.append(el("span", "dot", "●"), el("span", "", c[0]), el("span", "why", c[1] ? c[1] + "의 정의 문장에 쓰임" : ""), acts); box.append(r);
+    }
+  }
+}
+function renderStatus() {
+  const n = state.defs.length, lines = state.defs.reduce((a, d) => a + d[2].length, 0);
+  $("sCount").textContent = "정의 " + n + " · 정의 문장 " + lines;
+  $("sLevel").textContent = n ? "정의 트리 레벨 " + maxLevel() + "까지 작성" : "";
+  $("sCheck").textContent = "점검 제안 " + found.length + " · 고유어 후보 " + state.cands.length;
+  $("sLlm").textContent = OWN_LLM ? "LLM " + ($("model").value.trim() || ($("url").value.trim() ? "설정함" : "설정 안 함")) : "Claude";
+  $("sMcp").textContent = OWN_LLM && mcp.servers.length ? "MCP " + mcp.servers.length : "";
+  $("target").textContent = n ? state.defs[0][1] : "";
+  $("copy").disabled = !n;
+}
+function renderAll() {
+  // 정의로 선 고유어는 후보에서 뺀다.
+  state.cands = state.cands.filter(c => !state.defs.some(d => d[1] === c[0]));
+  if (sel.def && !state.defs.some(d => d[1] === sel.def)) sel = { def: null, line: -1 };
+  found = checkList(state.defs);
+  renderEditor(); renderList(); renderBottom(); renderStatus();
+}
+function setBody(node, text) {
+  // **굵게**만 굵은 글씨로 바꾼다. 나머지는 글자 그대로 넣는다.
+  // 말에 섞인 링크는 가리키는 말만 남긴다.
+  text = plain(text); node.textContent = ""; let last = 0, m; const re = /\*\*([^*\n]+)\*\*/g;
+  while ((m = re.exec(text))) { node.append(text.slice(last, m.index), el("strong", "", m[1])); last = re.lastIndex; }
+  node.append(text.slice(last));
+}
+function addTurn(kind, text, who) {
+  const t = el("div", "turn " + kind);
+  if (who) t.append(el("span", "who", who));
+  const body = el("span", "body"); setBody(body, text); t.append(body);
+  const talk = $("talk"); talk.append(t); talk.scrollTop = talk.scrollHeight;
+  return t;
+}
+function renderTalk() {
+  $("talk").textContent = "";
+  if (!state.turns.length) addTurn("builder", "무엇을 정리하고 싶으신가요? 아래의 빠른 말이나 정의 이름 위의 줄을 눌러도 되고, Ctrl+Shift+P로 명령을 찾아도 됩니다.", "문답 빌더");
+  for (const t of state.turns) addTurn(t.who === "user" ? "user" : "builder", t.text, t.who === "user" ? "" : "문답 빌더");
+}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* 저장이 막힌 화면에서는 그대로 둔다 */ }
+}
+function setBusy(b) {
+  busy = b; $("send").disabled = b || !sample; $("send").textContent = b ? "작성 중" : "보내기";
+  root.querySelectorAll(".qb-chips button").forEach(x => { x.disabled = b || !sample; });
+}
+
+// ---- LLM에게 묻기 ----
+function buildInput(userText, tool) {
+  const talk = state.turns.map(t => (t.who === "user" ? "사용자: " : "문답 빌더: ") + t.text).join("\n\n");
+  return PROMPT + "\n\n===사용자의 자료===\n" + (state.material || "(없음)")
+    + "\n\n===문답===\n" + (talk || "(없음)")
+    + "\n\n===정의 트리===\n" + (treeText(state.defs) || "(없음)")
+    + "\n\n===고유어 후보===\n" + (state.cands.map(c => c[0] + " | " + c[1]).join("\n") || "(없음)")
+    + "\n\n===정의 트리 점검 도구의 제안===\n" + (tool || "(없음)")
+    + "\n\n===사용자의 말===\n" + (userText || "(없음)") + "\n";
+}
+function takeCands(text) {
+  for (const raw of text.split("\n")) {
+    const [w, d] = raw.replace(/^[-*]\s*/, "").split("|").map(x => (x || "").trim());
+    if (!w || w === "(없음)" || state.defs.some(x => x[1] === w) || state.cands.some(c => c[0] === w)) continue;
+    state.cands.push([w, state.defs.some(x => x[1] === d) ? d : ""]);
+  }
+}
+// Confluence에서 쓰는 길. OpenAI 호환 형식(/v1/chat/completions)으로 한 번 묻는다.
+function llmSettings() {
+  return { url: $("url").value.trim(), model: $("model").value.trim(), key: $("key").value, remember: $("remember").checked, mcp: $("mcp").value };
+}
+function keepLlm() {
+  const s = llmSettings();
+  // 기억하지 않기로 하면 LLM의 키와 MCP 주소 뒤에 적은 키를 빼고 남긴다.
+  const kept = Object.assign({}, s, s.remember ? {} : { key: "", mcp: s.mcp.split("\n").map(l => l.trim().split(/\s+/)[0]).join("\n") });
+  try { localStorage.setItem(LLM_KEY, JSON.stringify(kept)); } catch (e) { /* 남기지 못해도 쓸 수 있다 */ }
+}
+// ---- MCP. Streamable HTTP로 붙어 도구 목록을 받고, LLM이 부르면 대신 불러 준다. ----
+let mcp = { key: null, servers: [], tools: [], byName: {} };
+async function rpc(server, method, params, notify) {
+  const headers = { "Content-Type": "application/json", Accept: "application/json, text/event-stream" };
+  if (server.token) headers.Authorization = "Bearer " + server.token;
+  if (server.session) headers["Mcp-Session-Id"] = server.session;
+  const msg = { jsonrpc: "2.0", method }; if (params) msg.params = params; if (!notify) msg.id = ++server.seq;
+  let r;
+  try { r = await fetch(server.url, { method: "POST", headers, body: JSON.stringify(msg) }); }
+  catch (e) { throw { code: "mcp_unreachable", url: server.url }; }
+  const sid = r.headers.get("Mcp-Session-Id"); if (sid) server.session = sid;
+  if (notify) return null;
+  if (!r.ok) throw { code: "mcp_status", url: server.url, status: r.status };
+  let j;
+  if ((r.headers.get("Content-Type") || "").includes("text/event-stream")) {
+    // 답이 이벤트 흐름으로 오면 같은 id의 답이 든 줄을 찾는다.
+    const lines = (await r.text()).split(/\r?\n/).filter(l => l.startsWith("data:")).map(l => l.slice(5).trim());
+    for (const l of lines) { try { const o = JSON.parse(l); if (o && o.id === msg.id) j = o; } catch (e) { /* 다른 줄은 지나간다 */ } }
+  } else j = await r.json();
+  if (!j) throw { code: "mcp_status", url: server.url, status: "빈 답" };
+  if (j.error) throw { code: "mcp_error", url: server.url, message: String(j.error.message || "") };
+  return j.result;
+}
+async function connectMcp() {
+  const text = $("mcp").value.trim();
+  if (mcp.key === text) return mcp;
+  const next = { key: text, servers: [], tools: [], byName: {} };
+  const lines = text.split("\n").map(l => l.trim()).filter(Boolean);
+  for (let i = 0; i < lines.length; i++) {
+    const [url, token] = lines[i].split(/\s+/);
+    const server = { url, token: token || "", session: "", seq: 0 };
+    await rpc(server, "initialize", { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "qna-builder", version: "1.2.0" } });
+    await rpc(server, "notifications/initialized", null, true);
+    const got = await rpc(server, "tools/list");
+    for (const t of (got && got.tools) || []) {
+      // LLM에 넘기는 도구 이름은 영문, 숫자, _, -만 쓴다. MCP가 여럿이면 앞에 번호를 붙인다.
+      const name = ((lines.length > 1 ? "m" + (i + 1) + "_" : "") + t.name).replace(/[^a-zA-Z0-9_-]/g, "_").slice(0, 64);
+      next.byName[name] = { server, name: t.name };
+      next.tools.push({ type: "function", function: { name, description: t.description || "", parameters: t.inputSchema || { type: "object", properties: {} } } });
+    }
+    next.servers.push(server);
+  }
+  mcp = next;
+  renderStatus();
+  $("mcpState").textContent = lines.length ? "MCP " + lines.length + "곳에 붙었습니다. 도구 " + mcp.tools.length + "개." : "";
+  return mcp;
+}
+async function callTool(call) {
+  const hit = mcp.byName[call.function && call.function.name];
+  if (!hit) return "그런 이름의 도구가 없습니다.";
+  let args = {};
+  try { args = JSON.parse(call.function.arguments || "{}"); } catch (e) { return "도구에 넘긴 값이 JSON이 아닙니다."; }
+  try {
+    const res = await rpc(hit.server, "tools/call", { name: hit.name, arguments: args });
+    const text = ((res && res.content) || []).map(c => (c && c.type === "text" ? c.text : "")).filter(Boolean).join("\n");
+    return (res && res.isError ? "도구가 실패했습니다. " : "") + (text || "(글이 없는 답)");
+  } catch (e) { return "도구를 부르지 못했습니다. " + whyFailed(e); }
+}
+// OpenAI 호환 형식(/v1/chat/completions)으로 묻는다. LLM이 MCP 도구를 부르면 결과를 돌려주며 답이 나올 때까지 되풀이한다.
+async function askLlm(input) {
+  const s = llmSettings();
+  if (!s.url) throw { code: "no_llm" };
+  let url = s.url.replace(/\/+$/, "");
+  if (!/\/chat\/completions$/.test(url)) url += "/chat/completions";
+  const headers = { "Content-Type": "application/json" };
+  if (s.key) headers.Authorization = "Bearer " + s.key;
+  const tools = (await connectMcp()).tools;
+  const messages = [{ role: "user", content: input }];
+  for (let step = 0; step < 12; step++) {
+    const body = Object.assign({ messages }, s.model ? { model: s.model } : {}, tools.length ? { tools } : {});
+    let r;
+    try { r = await fetch(url, { method: "POST", headers, body: JSON.stringify(body) }); }
+    catch (e) { throw { code: "llm_unreachable" }; }
+    if (!r.ok) throw { code: "llm_status", status: r.status };
+    const j = await r.json();
+    const m = (j && j.choices && j.choices[0] && j.choices[0].message) || {};
+    if (m.tool_calls && m.tool_calls.length) {
+      messages.push({ role: "assistant", content: m.content || "", tool_calls: m.tool_calls });
+      for (const call of m.tool_calls) {
+        addTurn("note", "MCP 도구 " + ((mcp.byName[call.function && call.function.name] || {}).name || "?") + "를 불렀습니다.");
+        messages.push({ role: "tool", tool_call_id: call.id, content: (await callTool(call)).slice(0, 60000) });
+      }
+      continue;
+    }
+    const c = m.content;
+    return { text: typeof c === "string" ? c : Array.isArray(c) ? c.map(p => (p && p.text) || "").join("") : "" };
+  }
+  throw { code: "too_many_tools" };
+}
+function whyFailed(e) {
+  const c = e && e.code;
+  return c === "rate_limited" ? "잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다."
+    : c === "not_granted" ? "Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다."
+    : c === "no_llm" ? "LLM 설정에 주소를 적어 주세요."
+    : c === "llm_unreachable" ? "LLM 주소에 닿지 못했습니다. 주소가 맞는지, 이 페이지에서 그 주소로 보내는 것이 막혀 있지 않은지 확인해 주세요."
+    : c === "llm_status" ? "LLM이 " + e.status + "로 답했습니다. 주소, 모델, 키를 확인해 주세요."
+    : c === "mcp_unreachable" ? "MCP 주소 " + e.url + "에 닿지 못했습니다. 주소가 맞는지, 그 MCP가 이 페이지에서 오는 요청을 받아 주는지 확인해 주세요."
+    : c === "mcp_status" ? "MCP " + e.url + "가 " + e.status + "로 답했습니다. 주소와 키를 확인해 주세요."
+    : c === "mcp_error" ? "MCP " + e.url + "가 요청을 받아들이지 않았습니다. " + e.message
+    : c === "too_many_tools" ? "LLM이 도구를 너무 여러 번 불러 멈췄습니다. 다시 보내 주세요."
+    : "답을 받지 못했습니다. 다시 보내 주세요.";
+}
+async function ask(userText, tool) {
+  setBusy(true);
+  let said = [];
+  const live = addTurn("builder", "…", "문답 빌더");
+  try {
+    for (let round = 0; round < 4; round++) {
+      const res = await sample(buildInput(userText, tool), {
+        cache: false,
+        onText: ({ text }) => { const s = section(text, "말"); setBody(live.lastChild, [...said, s].filter(Boolean).join("\n\n") || "정의 트리를 작성하고 있습니다…"); }
+      });
+      const out = res.text || "";
+      const s = section(out, "말") || (out.includes("===") ? "" : out.trim());
+      if (s) said.push(s);
+      const changed = applyDefs(state.defs, section(out, "정의"));
+      if (changed.length) state.fresh = changed;
+      const before = state.cands.length; takeCands(section(out, "고유어 후보"));
+      if (state.cands.length > before) bottomTab = "cand";
+      renderAll();
+      $("talk").append(live);
+      setBody(live.lastChild, said.join("\n\n") || "정의 트리를 고쳤습니다.");
+      if (!/^===\s*점검\s*===\s*$/m.test(out) || !state.defs.length) break;
+      tool = checkText(state.defs);
+      addTurn("note", "정의 트리 점검 도구를 돌렸습니다.");
+    }
+    state.turns.push({ who: "builder", text: said.join("\n\n") || "정의 트리를 고쳤습니다." });
+  } catch (e) {
+    live.remove();
+    addTurn("error", whyFailed(e));
+    if (e && e.code === "no_llm") $("settings").hidden = false;
+  }
+  save(); setBusy(false);
+}
+function send(text, tool) {
+  if (busy || !sample || !text) return;
+  state.turns.push({ who: "user", text });
+  addTurn("user", text);
+  if (OWN_LLM) keepLlm();
+  ask(text, tool);
+}
+function prefill(text) { const t = $("say"); t.value = text; t.focus(); t.setSelectionRange(text.length, text.length); }
+
+// ---- 명령. 사용자가 문답 빌더에게 자주 하는 말을 누르는 자리로 옮긴 것이다. ----
+const q = s => "「" + s + "」";
+const lineOf = () => { const d = state.defs.find(d => d[1] === sel.def); return d && sel.line >= 0 && d[2][sel.line] ? plain(d[2][sel.line].replace(/^- /, "")) : ""; };
+const at = () => "정의 " + q(sel.def) + "의 정의 문장 " + q(lineOf());
+const CAND = " 뽑은 고유어는 정의로 세우지 말고 고유어 후보로만 알려 줘.";
+const RUN = {
+  pickLevel: lv => send("정의 트리 레벨 " + lv + "의 정의 문장 전체에서 고유어를 뽑아봐." + CAND),
+  pickDef: n => send("정의 " + q(n) + "의 정의 문장에서 고유어를 뽑아봐." + CAND),
+  pickLine: () => send(at() + "에서 고유어를 뽑아봐." + CAND),
+  stand: c => send("고유어 후보 " + q(c[0]) + "를 정의로 세워 줘."),
+  missing: n => send("정의 " + q(n) + "에 빠진 내용이 있는지 질문해 줘."),
+  suggest: n => send("정의 " + q(n) + "에 적을 내용을 제안해 줘."),
+  rename: n => prefill("정의 " + q(n) + "의 정의 이름을 「」로 바꿔 줘."),
+  rewrite: () => send(at() + "을 다시 작성해 줘."),
+  split: () => send(at() + "을 한 가지씩 둘로 나눠 줘."),
+  move: () => prefill(at() + "을 정의 「」 아래로 옮겨 줘."),
+  link: () => send(at() + "에서 다른 정의를 가리키는 말에 링크를 추가해 줘."),
+  remove: () => {
+    // 정의 문장 삭제는 화면이 바로 한다. 문답에 남겨 문답 빌더도 알게 한다.
+    const d = state.defs.find(d => d[1] === sel.def), text = lineOf(); if (!d || !text) return;
+    d[2].splice(sel.line, 1); sel.line = -1;
+    state.turns.push({ who: "user", text: "정의 " + q(d[1]) + "의 정의 문장 " + q(text) + "을 삭제했습니다." });
+    save(); renderTalk(); renderAll();
+  },
+  check: () => { found = checkList(state.defs); bottomTab = "check"; $("bottom").hidden = false; $("aCheck").setAttribute("aria-pressed", "true"); renderAll(); },
+  hand: () => send("정의 트리 점검 도구의 제안을 보고 수정하거나 질문해 줘.", checkText(state.defs)),
+  nextLevel: () => send("다음 정의 트리 레벨로 이동해 줘."),
+  overlap: () => send("겹치는 정의 문장을 찾아 줘."),
+  splitAll: () => send("한 가지보다 많이 적은 정의 문장을 찾아 한 가지씩 나눠 줘."),
+  fromTop: () => send("최상위 정의의 첫 정의 문장부터 다시 작성해 줘."),
+  build: () => send("빌드 산출물을 제작해 줘."),
+  propose: () => send("제안해 줘"),
+  settings: () => { $("settings").hidden = false; $("url").focus(); },
+};
+function run(id, arg) { if (id !== "settings" && id !== "check" && id !== "rename" && id !== "move" && id !== "remove" && (busy || !sample)) return; RUN[id](arg); }
+const LINE_MENU = [["pickLine", "이 정의 문장에서 고유어 뽑기"], ["rewrite", "정의 문장 재작성"], ["split", "한 가지씩 둘로 나누기"], ["move", "다른 정의 아래로 이동"], ["link", "링크 추가"], ["remove", "정의 문장 삭제"]];
+// 명령 창에 나오는 명령. need는 먼저 골라야 하는 것.
+const COMMANDS = [
+  { name: "고유어 뽑기: 고른 정의의 정의 트리 레벨", need: "def", go: () => run("pickLevel", levelOf(sel.def)) },
+  { name: "고유어 뽑기: 고른 정의", need: "def", go: () => run("pickDef", sel.def) },
+  { name: "고유어 뽑기: 고른 정의 문장", need: "line", go: () => run("pickLine") },
+  { name: "정의 트리 점검", go: () => run("check") },
+  { name: "정의 트리 점검: 제안을 문답 빌더에게 넘기기", go: () => run("hand") },
+  { name: "빠진 내용 질문: 고른 정의", need: "def", go: () => run("missing", sel.def) },
+  { name: "제안 받기: 고른 정의", need: "def", go: () => run("suggest", sel.def) },
+  { name: "제안 요청", go: () => run("propose") },
+  { name: "정의 이름 변경: 고른 정의", need: "def", go: () => run("rename", sel.def) },
+  { name: "정의 문장 재작성: 고른 정의 문장", need: "line", go: () => run("rewrite") },
+  { name: "정의 문장을 한 가지씩 둘로 나누기: 고른 정의 문장", need: "line", go: () => run("split") },
+  { name: "정의 문장을 다른 정의 아래로 이동: 고른 정의 문장", need: "line", go: () => run("move") },
+  { name: "정의 문장 삭제: 고른 정의 문장", need: "line", go: () => run("remove") },
+  { name: "다음 정의 트리 레벨로 이동", go: () => run("nextLevel") },
+  { name: "겹치는 정의 문장 찾기", go: () => run("overlap") },
+  { name: "정의 문장을 한 가지씩 나누기: 정의 트리 전체", go: () => run("splitAll") },
+  { name: "최상위 정의의 첫 정의 문장부터 재작성", go: () => run("fromTop") },
+  { name: "빌드 산출물 제작", go: () => run("build") },
+  { name: "LLM과 MCP 설정", own: true, go: () => run("settings") },
+];
+let cmdAt = 0;
+function cmdList() {
+  const text = $("cmd").value.trim().toLowerCase();
+  return COMMANDS.filter(c => (!c.own || OWN_LLM) && (!text || c.name.toLowerCase().includes(text)));
+}
+function cmdWhy(c) { return c.need === "line" && sel.line < 0 ? "정의 문장을 먼저 고르세요" : c.need && !sel.def ? "정의를 먼저 고르세요" : ""; }
+function renderCmds() {
+  const box = $("cmds"), list = cmdList(); box.textContent = ""; cmdAt = Math.min(cmdAt, Math.max(list.length - 1, 0));
+  list.forEach((c, i) => {
+    const why = cmdWhy(c), b = btn("", null, () => { if (!why) { closePalette(); c.go(); } });
+    b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(i === cmdAt)); b.disabled = !!why;
+    b.append(el("span", "", c.name), el("small", "", why)); box.append(b);
+  });
+}
+function openPalette() { $("palette").hidden = false; $("cmd").value = ""; cmdAt = 0; renderCmds(); $("cmd").focus(); }
+function closePalette() { $("palette").hidden = true; }
+$("find").addEventListener("click", openPalette);
+$("cmd").addEventListener("input", () => { cmdAt = 0; renderCmds(); });
+$("cmd").addEventListener("keydown", ev => {
+  const list = cmdList();
+  if (ev.key === "ArrowDown") { ev.preventDefault(); cmdAt = Math.min(cmdAt + 1, list.length - 1); renderCmds(); }
+  else if (ev.key === "ArrowUp") { ev.preventDefault(); cmdAt = Math.max(cmdAt - 1, 0); renderCmds(); }
+  else if (ev.key === "Enter") { ev.preventDefault(); const c = list[cmdAt]; if (c && !cmdWhy(c)) { closePalette(); c.go(); } }
+});
+$("palette").addEventListener("click", ev => { if (ev.target === $("palette")) closePalette(); });
+$("settings").addEventListener("click", ev => { if (ev.target === $("settings")) closeSettings(); });
+function closeSettings() { $("settings").hidden = true; keepLlm(); renderStatus(); }
+$("setClose").addEventListener("click", closeSettings);
+// Confluence에서는 초점이 이 화면 안에 있거나 아무 데도 없을 때만 단축키를 받는다. Confluence의 단축키를 가로채지 않는다.
+document.addEventListener("keydown", ev => {
+  const here = root.contains(document.activeElement) || document.activeElement === document.body;
+  if (IN_CONFLUENCE && !here) return;
+  if ((ev.ctrlKey || ev.metaKey) && ev.shiftKey && ev.key.toLowerCase() === "p") { ev.preventDefault(); ev.stopPropagation(); openPalette(); }
+  else if (ev.key === "Escape") {
+    if (!$("palette").hidden) { ev.stopPropagation(); closePalette(); }
+    else if (!$("settings").hidden) { ev.stopPropagation(); closeSettings(); }
+    else if (menuOpen) { ev.stopPropagation(); menuOpen = false; renderEditor(); }
+  }
+});
+root.addEventListener("click", () => { if (menuOpen) { menuOpen = false; renderEditor(); } });
+
+// 빠른 말. 누르면 그 말이 그대로 문답에 들어간다.
+for (const c of ["제안해 줘", "고유어를 뽑아봐", "점검해봐", "다음 정의 트리 레벨로", "빠진 내용을 물어봐"])
+  $("chips").append(btn("", c, () => send(c, c === "점검해봐" ? checkText(state.defs) : "")));
+function submit() { const text = $("say").value.trim(); if (busy || !sample || !text) return; $("say").value = ""; send(text); }
+$("send").addEventListener("click", submit);
+$("say").addEventListener("keydown", ev => { if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing) { ev.preventDefault(); submit(); } });
+$("give").addEventListener("click", () => {
+  const mat = $("material").value.trim(); if (busy || !sample || !mat) return;
+  state.material = mat; addTurn("note", "사용자의 자료를 건넸습니다 (" + mat.length + "자)."); send("사용자의 자료를 건넵니다.");
+});
+const toggle = (b, box) => $(b).addEventListener("click", () => { const on = $(box).hidden; $(box).hidden = !on; $(b).setAttribute("aria-pressed", String(on)); });
+toggle("aTree", "sidebar"); toggle("aChat", "chat"); toggle("aCheck", "bottom");
+$("aMat").addEventListener("click", () => { $("sidebar").hidden = false; $("aTree").setAttribute("aria-pressed", "true"); $("material").focus(); });
+$("aSet").addEventListener("click", () => run("settings"));
+$("tCheck").addEventListener("click", () => { bottomTab = "check"; renderBottom(); });
+$("tCand").addEventListener("click", () => { bottomTab = "cand"; renderBottom(); });
+$("recheck").addEventListener("click", () => run("check"));
+$("hand").addEventListener("click", () => run("hand"));
+$("copy").addEventListener("click", async () => {
+  try { await navigator.clipboard.writeText(treeText(state.defs) + "\n"); $("copy").textContent = "복사했습니다"; }
+  catch (e) { $("copy").textContent = "복사하지 못했습니다"; }
+  setTimeout(() => { $("copy").textContent = "정의 트리 복사"; }, 1600);
+});
+let armed = false;
+$("reset").addEventListener("click", () => {
+  if (busy) return;
+  if (!armed && (state.turns.length || state.defs.length)) {
+    armed = true; $("reset").textContent = "한 번 더 누르면 지웁니다";
+    setTimeout(() => { armed = false; $("reset").textContent = "새로 시작"; }, 3000); return;
+  }
+  armed = false; $("reset").textContent = "새로 시작";
+  state = { turns: [], defs: [], material: "", fresh: [], cands: [] }; sel = { def: null, line: -1 }; $("material").value = ""; save(); renderTalk(); renderAll();
+});
+$("full").addEventListener("click", () => { const on = root.classList.toggle("full"); $("full").textContent = on ? "작게 보기" : "크게 보기"; });
+
+function start(kept) {
+  try {
+    const s = kept && kept.turns ? kept : JSON.parse(localStorage.getItem(KEY) || "null");
+    if (s && Array.isArray(s.turns) && Array.isArray(s.defs)) state = { turns: s.turns, defs: s.defs, material: s.material || "", fresh: [], cands: Array.isArray(s.cands) ? s.cands : [] };
+  } catch (e) { /* 저장된 것이 없으면 빈 채로 시작 */ }
+  $("material").value = state.material;
+  renderTalk(); renderAll(); setBusy(false);
+  const ownLlm = () => {
+    OWN_LLM = true; $("aSet").hidden = false; $("full").hidden = !IN_CONFLUENCE;
+    try {
+      const s = JSON.parse(localStorage.getItem(LLM_KEY) || "null") || {};
+      $("url").value = s.url || ""; $("model").value = s.model || ""; $("key").value = s.key || ""; $("remember").checked = !!s.remember; $("mcp").value = s.mcp || "";
+    } catch (e) { /* 저장된 설정이 없으면 비워 둔다 */ }
+    if (!$("url").value) $("settings").hidden = false;
+    sample = askLlm; setBusy(false); renderStatus();
+  };
+  if (IN_CONFLUENCE || !(window.claude && window.claude.use)) return ownLlm();
+  const hot = window.claude && window.claude.hot;
+  if (hot && hot.snapshot) hot.snapshot(() => state);
+  // Claude 화면에서는 Claude에게 묻는다. Claude에게 물을 수 없는 화면이면 사용자가 적은 주소의 LLM에게 묻는다.
+  window.claude.use("sample").then(s => { if (s) { sample = s; setBusy(false); } else ownLlm(); });
+}
+if (!IN_CONFLUENCE && window.claude && window.claude.hot && window.claude.hot.ready) window.claude.hot.ready(start);
+else start((window.claude && window.claude.hot && window.claude.hot.data) || {});
+
+})();

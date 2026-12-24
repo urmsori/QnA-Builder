@@ -1,11 +1,11 @@
 # Build
 제작
 
-제작 프로그램이 노트에서 프롬프트, Skill, 웹 페이지, Confluence HTML Macro를 만든다.
+제작 프로그램이 v1 노트에서 프롬프트, Skill, 웹 페이지, Confluence HTML Macro를 만든다.
 
 ## 입력
 
-- 노트
+- v1 노트
 - 웹 페이지 원본
 
 ## 출력

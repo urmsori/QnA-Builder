@@ -27,10 +27,13 @@
           </bpmn:lane>
           <bpmn:lane id="Lane_note_authoring" name="노트 작성">
             <bpmn:flowNodeRef>Task_note_authoring_tree_edit</bpmn:flowNodeRef>
+            <bpmn:flowNodeRef>Task_note_authoring_v0_reflection</bpmn:flowNodeRef>
+            <bpmn:flowNodeRef>Task_note_authoring_v1_reflection</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Task_note_authoring_doc_sync</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>End_Task_note_authoring_doc_sync</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Join_Task_note_authoring_tree_edit</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Split_Task_note_authoring_tree_edit</bpmn:flowNodeRef>
+            <bpmn:flowNodeRef>Split_Task_note_authoring_v1_reflection</bpmn:flowNodeRef>
           </bpmn:lane>
           <bpmn:lane id="Lane_note_verification" name="노트 검증">
             <bpmn:flowNodeRef>Task_note_verification_tree_check</bpmn:flowNodeRef>
@@ -56,7 +59,6 @@
             <bpmn:flowNodeRef>Task_experiment_verification_grading</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Task_experiment_verification_comparison</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Task_experiment_verification_apply_decision</bpmn:flowNodeRef>
-            <bpmn:flowNodeRef>End_Task_experiment_verification_apply_decision</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Join_Task_experiment_verification_solo_run</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Split_Task_experiment_verification_solo_run</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Join_Task_experiment_verification_comparison</bpmn:flowNodeRef>
@@ -84,6 +86,7 @@
           <bpmn:lane id="Lane_release_authoring" name="배포 작성">
             <bpmn:flowNodeRef>Task_release_authoring_artifact_update</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>End_Task_release_authoring_artifact_update</bpmn:flowNodeRef>
+            <bpmn:flowNodeRef>Task_release_authoring_skill_export</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Task_release_authoring_version_folder</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Task_release_authoring_commit_push</bpmn:flowNodeRef>
             <bpmn:flowNodeRef>Task_release_authoring_github_release</bpmn:flowNodeRef>
@@ -111,16 +114,26 @@
     <bpmn:dataObjectReference id="Data_Task_note_authoring_tree_edit_0" name="노트" dataObjectRef="Data_Task_note_authoring_tree_edit_0_Object" />
     <bpmn:dataObject id="Data_Task_experiment_authoring_program_edit_0_Object" name="실험 프로그램" />
     <bpmn:dataObjectReference id="Data_Task_experiment_authoring_program_edit_0" name="실험 프로그램" dataObjectRef="Data_Task_experiment_authoring_program_edit_0_Object" />
-    <bpmn:dataObject id="Data_Task_note_authoring_doc_sync_0_Object" name="공유 문서" />
-    <bpmn:dataObjectReference id="Data_Task_note_authoring_doc_sync_0" name="공유 문서" dataObjectRef="Data_Task_note_authoring_doc_sync_0_Object" />
     <bpmn:dataObject id="Data_Task_note_verification_tree_check_0_Object" name="점검 제안" />
     <bpmn:dataObjectReference id="Data_Task_note_verification_tree_check_0" name="점검 제안" dataObjectRef="Data_Task_note_verification_tree_check_0_Object" />
     <bpmn:dataObject id="Data_Task_experiment_design_variant_design_0_Object" name="변형 노트" />
     <bpmn:dataObjectReference id="Data_Task_experiment_design_variant_design_0" name="변형 노트" dataObjectRef="Data_Task_experiment_design_variant_design_0_Object" />
-    <bpmn:dataObject id="Data_Task_build_output_authoring_build_0_Object" name="빌드 산출물" />
-    <bpmn:dataObjectReference id="Data_Task_build_output_authoring_build_0" name="빌드 산출물" dataObjectRef="Data_Task_build_output_authoring_build_0_Object" />
     <bpmn:dataObject id="Data_Task_experiment_verification_solo_run_0_Object" name="실험 출력" />
     <bpmn:dataObjectReference id="Data_Task_experiment_verification_solo_run_0" name="실험 출력" dataObjectRef="Data_Task_experiment_verification_solo_run_0_Object" />
+    <bpmn:dataObject id="Data_Task_experiment_verification_grading_0_Object" name="채점 결과" />
+    <bpmn:dataObjectReference id="Data_Task_experiment_verification_grading_0" name="채점 결과" dataObjectRef="Data_Task_experiment_verification_grading_0_Object" />
+    <bpmn:dataObject id="Data_Task_experiment_verification_comparison_0_Object" name="실험 결과" />
+    <bpmn:dataObjectReference id="Data_Task_experiment_verification_comparison_0" name="실험 결과" dataObjectRef="Data_Task_experiment_verification_comparison_0_Object" />
+    <bpmn:dataObject id="Data_Task_experiment_verification_apply_decision_0_Object" name="적용할 변형" />
+    <bpmn:dataObjectReference id="Data_Task_experiment_verification_apply_decision_0" name="적용할 변형" dataObjectRef="Data_Task_experiment_verification_apply_decision_0_Object" />
+    <bpmn:dataObject id="Data_Task_note_authoring_v0_reflection_0_Object" name="v0 노트" />
+    <bpmn:dataObjectReference id="Data_Task_note_authoring_v0_reflection_0" name="v0 노트" dataObjectRef="Data_Task_note_authoring_v0_reflection_0_Object" />
+    <bpmn:dataObject id="Data_Task_note_authoring_v1_reflection_0_Object" name="v1 노트" />
+    <bpmn:dataObjectReference id="Data_Task_note_authoring_v1_reflection_0" name="v1 노트" dataObjectRef="Data_Task_note_authoring_v1_reflection_0_Object" />
+    <bpmn:dataObject id="Data_Task_note_authoring_doc_sync_0_Object" name="공유 문서" />
+    <bpmn:dataObjectReference id="Data_Task_note_authoring_doc_sync_0" name="공유 문서" dataObjectRef="Data_Task_note_authoring_doc_sync_0_Object" />
+    <bpmn:dataObject id="Data_Task_build_output_authoring_build_0_Object" name="빌드 산출물" />
+    <bpmn:dataObjectReference id="Data_Task_build_output_authoring_build_0" name="빌드 산출물" dataObjectRef="Data_Task_build_output_authoring_build_0_Object" />
     <bpmn:dataObject id="Data_Task_build_output_verification_hands_on_use_0_Object" name="걸리는 곳" />
     <bpmn:dataObjectReference id="Data_Task_build_output_verification_hands_on_use_0" name="걸리는 곳" dataObjectRef="Data_Task_build_output_verification_hands_on_use_0_Object" />
     <bpmn:dataObject id="Data_Task_build_output_verification_hands_on_use_1_Object" name="화면 사진" />
@@ -129,12 +142,8 @@
     <bpmn:dataObjectReference id="Data_Task_build_output_verification_scripted_test_0" name="시험 결과" dataObjectRef="Data_Task_build_output_verification_scripted_test_0_Object" />
     <bpmn:dataObject id="Data_Task_release_authoring_artifact_update_0_Object" name="웹 페이지 아티팩트" />
     <bpmn:dataObjectReference id="Data_Task_release_authoring_artifact_update_0" name="웹 페이지 아티팩트" dataObjectRef="Data_Task_release_authoring_artifact_update_0_Object" />
-    <bpmn:dataObject id="Data_Task_experiment_verification_grading_0_Object" name="채점 결과" />
-    <bpmn:dataObjectReference id="Data_Task_experiment_verification_grading_0" name="채점 결과" dataObjectRef="Data_Task_experiment_verification_grading_0_Object" />
-    <bpmn:dataObject id="Data_Task_experiment_verification_comparison_0_Object" name="실험 결과" />
-    <bpmn:dataObjectReference id="Data_Task_experiment_verification_comparison_0" name="실험 결과" dataObjectRef="Data_Task_experiment_verification_comparison_0_Object" />
-    <bpmn:dataObject id="Data_Task_experiment_verification_apply_decision_0_Object" name="적용할 변형" />
-    <bpmn:dataObjectReference id="Data_Task_experiment_verification_apply_decision_0" name="적용할 변형" dataObjectRef="Data_Task_experiment_verification_apply_decision_0_Object" />
+    <bpmn:dataObject id="Data_Task_release_authoring_skill_export_0_Object" name="스킬 플러그인 파일" />
+    <bpmn:dataObjectReference id="Data_Task_release_authoring_skill_export_0" name="스킬 플러그인 파일" dataObjectRef="Data_Task_release_authoring_skill_export_0_Object" />
     <bpmn:dataObject id="Data_Task_release_authoring_version_folder_0_Object" name="버전 폴더" />
     <bpmn:dataObjectReference id="Data_Task_release_authoring_version_folder_0" name="버전 폴더" dataObjectRef="Data_Task_release_authoring_version_folder_0_Object" />
     <bpmn:dataObject id="Data_Task_release_authoring_commit_push_0_Object" name="올린 커밋" />
@@ -144,7 +153,7 @@
     <bpmn:dataObject id="Data_Task_release_verification_report_0_Object" name="보고" />
     <bpmn:dataObjectReference id="Data_Task_release_verification_report_0" name="보고" dataObjectRef="Data_Task_release_verification_report_0_Object" />
     <bpmn:startEvent id="Start_Task_note_analysis_request_reading_0" name="">
-      <bpmn:outgoing>Flow_16</bpmn:outgoing>
+      <bpmn:outgoing>Flow_17</bpmn:outgoing>
     </bpmn:startEvent>
     <bpmn:task id="Task_note_analysis_request_reading" name="요청 읽기">
       <bpmn:documentation>사용자의 말에서 고칠 내용을 찾는다. 뜻이 여럿으로 읽히면 사용자에게 묻는다.
@@ -155,8 +164,8 @@
 2. 이미 정한 규칙과 어긋나는지 본다.
 3. 고칠 내용을 한 문장씩 적는다.
 4. 한 번에 하나만 고친다.</bpmn:documentation>
-      <bpmn:incoming>Flow_16</bpmn:incoming>
-      <bpmn:incoming>Flow_57</bpmn:incoming>
+      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:incoming>Flow_62</bpmn:incoming>
       <bpmn:outgoing>Flow_0</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_note_analysis_request_reading_Io">
         <bpmn:dataInput id="Task_note_analysis_request_reading_In_0" name="사용자의 요청" />
@@ -184,7 +193,7 @@
 1. 고칠 내용에 맞는 이론을 검색한다.
 2. 출처를 적는다.
 3. 찾지 못하면 찾지 못했다고 적는다.</bpmn:documentation>
-      <bpmn:incoming>Flow_17</bpmn:incoming>
+      <bpmn:incoming>Flow_18</bpmn:incoming>
       <bpmn:outgoing>Flow_1</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_note_analysis_theory_search_Io">
         <bpmn:dataInput id="Task_note_analysis_theory_search_In_0" name="고칠 내용" />
@@ -209,8 +218,8 @@
 1. 실험 차례마다 낸 정의와 정의 트리 레벨을 센다.
 2. 문답 빌더가 낸 것과 프로그램이 받은 것을 견준다.
 3. 문제를 노트의 문제와 프로그램의 문제로 나눈다.</bpmn:documentation>
-      <bpmn:incoming>Flow_18</bpmn:incoming>
-      <bpmn:incoming>Flow_56</bpmn:incoming>
+      <bpmn:incoming>Flow_19</bpmn:incoming>
+      <bpmn:incoming>Flow_60</bpmn:incoming>
       <bpmn:outgoing>Flow_2</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_experiment_analysis_run_trace_Io">
         <bpmn:dataInput id="Task_experiment_analysis_run_trace_In_0" name="고칠 내용" />
@@ -232,9 +241,9 @@
 입력: 고칠 내용
 재입력: 걸리는 곳
 출력: 웹 페이지 원본</bpmn:documentation>
-      <bpmn:incoming>Flow_19</bpmn:incoming>
-      <bpmn:incoming>Flow_55</bpmn:incoming>
-      <bpmn:outgoing>Flow_31</bpmn:outgoing>
+      <bpmn:incoming>Flow_20</bpmn:incoming>
+      <bpmn:incoming>Flow_59</bpmn:incoming>
+      <bpmn:outgoing>Flow_40</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_build_output_authoring_page_edit_Io">
         <bpmn:dataInput id="Task_build_output_authoring_page_edit_In_0" name="고칠 내용" />
         <bpmn:dataOutput id="Task_build_output_authoring_page_edit_Out_0" name="웹 페이지 원본" />
@@ -253,15 +262,14 @@
     <bpmn:task id="Task_note_authoring_tree_edit" name="정의 트리 수정">
       <bpmn:documentation>노트의 정의 문장을 고친다.
 입력: 고칠 내용, 찾은 이론
-재입력: 점검 제안, 적용할 변형
+재입력: 점검 제안
 출력: 노트
 1. 고칠 정의를 찾는다.
 2. 정의 문장을 쓰거나 고친다.
 3. 겹치는 정의 문장을 지운다.
 4. 다른 정의 이름에 링크를 건다.</bpmn:documentation>
       <bpmn:incoming>Flow_3</bpmn:incoming>
-      <bpmn:incoming>Flow_58</bpmn:incoming>
-      <bpmn:incoming>Flow_59</bpmn:incoming>
+      <bpmn:incoming>Flow_63</bpmn:incoming>
       <bpmn:outgoing>Flow_4</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_note_authoring_tree_edit_Io">
         <bpmn:dataInput id="Task_note_authoring_tree_edit_In_0" name="고칠 내용" />
@@ -287,8 +295,8 @@
 1. 프로그램을 고친다.
 2. 지난 실험 출력을 넣어 확인한다.
 3. 프로그램이 정하는 것을 적는다.</bpmn:documentation>
-      <bpmn:incoming>Flow_22</bpmn:incoming>
-      <bpmn:outgoing>Flow_33</bpmn:outgoing>
+      <bpmn:incoming>Flow_23</bpmn:incoming>
+      <bpmn:outgoing>Flow_30</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_experiment_authoring_program_edit_Io">
         <bpmn:dataInput id="Task_experiment_authoring_program_edit_In_0" name="찾은 문제" />
         <bpmn:dataOutput id="Task_experiment_authoring_program_edit_Out_0" name="실험 프로그램" />
@@ -304,41 +312,15 @@
         <bpmn:targetRef>Data_Task_experiment_authoring_program_edit_0</bpmn:targetRef>
       </bpmn:dataOutputAssociation>
     </bpmn:task>
-    <bpmn:task id="Task_note_authoring_doc_sync" name="공유 문서 맞추기">
-      <bpmn:documentation>공유 문서를 저장소의 노트와 같게 고친다.
-입력: 노트
-출력: 공유 문서
-1. 공유 문서의 지금 내용을 읽는다.
-2. 노트와 다른 목록을 바꾼다.</bpmn:documentation>
-      <bpmn:incoming>Flow_23</bpmn:incoming>
-      <bpmn:outgoing>Flow_24</bpmn:outgoing>
-      <bpmn:ioSpecification id="Task_note_authoring_doc_sync_Io">
-        <bpmn:dataInput id="Task_note_authoring_doc_sync_In_0" name="노트" />
-        <bpmn:dataOutput id="Task_note_authoring_doc_sync_Out_0" name="공유 문서" />
-        <bpmn:inputSet>
-          <bpmn:dataInputRefs>Task_note_authoring_doc_sync_In_0</bpmn:dataInputRefs>
-        </bpmn:inputSet>
-        <bpmn:outputSet>
-          <bpmn:dataOutputRefs>Task_note_authoring_doc_sync_Out_0</bpmn:dataOutputRefs>
-        </bpmn:outputSet>
-      </bpmn:ioSpecification>
-      <bpmn:dataOutputAssociation id="Data_Task_note_authoring_doc_sync_0_Association">
-        <bpmn:sourceRef>Task_note_authoring_doc_sync_Out_0</bpmn:sourceRef>
-        <bpmn:targetRef>Data_Task_note_authoring_doc_sync_0</bpmn:targetRef>
-      </bpmn:dataOutputAssociation>
-    </bpmn:task>
-    <bpmn:endEvent id="End_Task_note_authoring_doc_sync">
-      <bpmn:incoming>Flow_24</bpmn:incoming>
-    </bpmn:endEvent>
     <bpmn:task id="Task_note_verification_tree_check" name="정의 트리 점검">
       <bpmn:documentation>정의 이름 쓰임 점검 도구로 노트를 읽는다. 도구의 말은 제안이다.
 입력: 노트
 출력: 점검 제안
 1. 점검 도구를 돌린다.
 2. 제안마다 고칠지 그대로 둘지 정한다.</bpmn:documentation>
-      <bpmn:incoming>Flow_25</bpmn:incoming>
-      <bpmn:outgoing>Flow_26</bpmn:outgoing>
-      <bpmn:outgoing>Flow_58</bpmn:outgoing>
+      <bpmn:incoming>Flow_24</bpmn:incoming>
+      <bpmn:outgoing>Flow_25</bpmn:outgoing>
+      <bpmn:outgoing>Flow_63</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_note_verification_tree_check_Io">
         <bpmn:dataInput id="Task_note_verification_tree_check_In_0" name="노트" />
         <bpmn:dataOutput id="Task_note_verification_tree_check_Out_0" name="점검 제안" />
@@ -355,17 +337,19 @@
       </bpmn:dataOutputAssociation>
     </bpmn:task>
     <bpmn:endEvent id="End_Task_note_verification_tree_check">
-      <bpmn:incoming>Flow_26</bpmn:incoming>
+      <bpmn:incoming>Flow_25</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:task id="Task_experiment_design_variant_design" name="변형 정하기">
       <bpmn:documentation>노트에 넣어 볼 정의 문장을 정한다.
 입력: 찾은 문제, 찾은 이론, 노트
+재입력: v0 노트
 출력: 변형 노트
 1. 변형마다 넣을 정의 문장을 적는다.
 2. 변형 하나에 한 가지만 바꾼다.
 3. 기준이 될 노트를 정한다.</bpmn:documentation>
       <bpmn:incoming>Flow_5</bpmn:incoming>
-      <bpmn:outgoing>Flow_32</bpmn:outgoing>
+      <bpmn:incoming>Flow_61</bpmn:incoming>
+      <bpmn:outgoing>Flow_29</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_experiment_design_variant_design_Io">
         <bpmn:dataInput id="Task_experiment_design_variant_design_In_0" name="찾은 문제" />
         <bpmn:dataInput id="Task_experiment_design_variant_design_In_1" name="찾은 이론" />
@@ -385,40 +369,15 @@
         <bpmn:targetRef>Data_Task_experiment_design_variant_design_0</bpmn:targetRef>
       </bpmn:dataOutputAssociation>
     </bpmn:task>
-    <bpmn:task id="Task_build_output_authoring_build" name="제작">
-      <bpmn:documentation>제작 프로그램이 노트에서 프롬프트, Skill, 웹 페이지, Confluence HTML Macro를 만든다.
-입력: 노트, 웹 페이지 원본
-출력: 빌드 산출물
-1. 제작 프로그램을 돌린다.
-2. 산출물의 수와 크기를 본다.</bpmn:documentation>
-      <bpmn:incoming>Flow_6</bpmn:incoming>
-      <bpmn:outgoing>Flow_7</bpmn:outgoing>
-      <bpmn:ioSpecification id="Task_build_output_authoring_build_Io">
-        <bpmn:dataInput id="Task_build_output_authoring_build_In_0" name="노트" />
-        <bpmn:dataInput id="Task_build_output_authoring_build_In_1" name="웹 페이지 원본" />
-        <bpmn:dataOutput id="Task_build_output_authoring_build_Out_0" name="빌드 산출물" />
-        <bpmn:inputSet>
-          <bpmn:dataInputRefs>Task_build_output_authoring_build_In_0</bpmn:dataInputRefs>
-          <bpmn:dataInputRefs>Task_build_output_authoring_build_In_1</bpmn:dataInputRefs>
-        </bpmn:inputSet>
-        <bpmn:outputSet>
-          <bpmn:dataOutputRefs>Task_build_output_authoring_build_Out_0</bpmn:dataOutputRefs>
-        </bpmn:outputSet>
-      </bpmn:ioSpecification>
-      <bpmn:dataOutputAssociation id="Data_Task_build_output_authoring_build_0_Association">
-        <bpmn:sourceRef>Task_build_output_authoring_build_Out_0</bpmn:sourceRef>
-        <bpmn:targetRef>Data_Task_build_output_authoring_build_0</bpmn:targetRef>
-      </bpmn:dataOutputAssociation>
-    </bpmn:task>
     <bpmn:task id="Task_experiment_verification_solo_run" name="혼자 정리 실험">
       <bpmn:documentation>문답 빌더가 실험 시나리오의 자료만으로 정의 트리를 쓴다.
 입력: 변형 노트, 실험 프로그램, 실험 시나리오
 출력: 실험 출력
 1. 변형마다 모델 둘, 실험 시나리오 둘, 세 번씩 돌린다.
 2. 끝날 때까지 기다린다.</bpmn:documentation>
-      <bpmn:incoming>Flow_8</bpmn:incoming>
-      <bpmn:outgoing>Flow_9</bpmn:outgoing>
-      <bpmn:outgoing>Flow_56</bpmn:outgoing>
+      <bpmn:incoming>Flow_6</bpmn:incoming>
+      <bpmn:outgoing>Flow_7</bpmn:outgoing>
+      <bpmn:outgoing>Flow_60</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_experiment_verification_solo_run_Io">
         <bpmn:dataInput id="Task_experiment_verification_solo_run_In_0" name="변형 노트" />
         <bpmn:dataInput id="Task_experiment_verification_solo_run_In_1" name="실험 프로그램" />
@@ -442,89 +401,12 @@
         <bpmn:targetRef>Data_Task_experiment_verification_solo_run_0</bpmn:targetRef>
       </bpmn:dataOutputAssociation>
     </bpmn:task>
-    <bpmn:task id="Task_build_output_verification_hands_on_use" name="직접 사용">
-      <bpmn:documentation>브라우저에서 키보드와 마우스로 써 보며 걸리는 곳을 찾는다.
-입력: 빌드 산출물
-출력: 걸리는 곳, 화면 사진
-1. 처음 여는 사용자처럼 설정부터 한다.
-2. 문답을 하고 정의 트리를 고친다.
-3. 좁은 화면으로도 써 본다.
-4. 화면을 찍어 겹치거나 잘린 곳을 본다.</bpmn:documentation>
-      <bpmn:incoming>Flow_34</bpmn:incoming>
-      <bpmn:outgoing>Flow_47</bpmn:outgoing>
-      <bpmn:outgoing>Flow_55</bpmn:outgoing>
-      <bpmn:ioSpecification id="Task_build_output_verification_hands_on_use_Io">
-        <bpmn:dataInput id="Task_build_output_verification_hands_on_use_In_0" name="빌드 산출물" />
-        <bpmn:dataOutput id="Task_build_output_verification_hands_on_use_Out_0" name="걸리는 곳" />
-        <bpmn:dataOutput id="Task_build_output_verification_hands_on_use_Out_1" name="화면 사진" />
-        <bpmn:inputSet>
-          <bpmn:dataInputRefs>Task_build_output_verification_hands_on_use_In_0</bpmn:dataInputRefs>
-        </bpmn:inputSet>
-        <bpmn:outputSet>
-          <bpmn:dataOutputRefs>Task_build_output_verification_hands_on_use_Out_0</bpmn:dataOutputRefs>
-          <bpmn:dataOutputRefs>Task_build_output_verification_hands_on_use_Out_1</bpmn:dataOutputRefs>
-        </bpmn:outputSet>
-      </bpmn:ioSpecification>
-      <bpmn:dataOutputAssociation id="Data_Task_build_output_verification_hands_on_use_0_Association">
-        <bpmn:sourceRef>Task_build_output_verification_hands_on_use_Out_0</bpmn:sourceRef>
-        <bpmn:targetRef>Data_Task_build_output_verification_hands_on_use_0</bpmn:targetRef>
-      </bpmn:dataOutputAssociation>
-      <bpmn:dataOutputAssociation id="Data_Task_build_output_verification_hands_on_use_1_Association">
-        <bpmn:sourceRef>Task_build_output_verification_hands_on_use_Out_1</bpmn:sourceRef>
-        <bpmn:targetRef>Data_Task_build_output_verification_hands_on_use_1</bpmn:targetRef>
-      </bpmn:dataOutputAssociation>
-    </bpmn:task>
-    <bpmn:task id="Task_build_output_verification_scripted_test" name="대본 시험">
-      <bpmn:documentation>정해진 답을 내는 흉내 서버로 화면의 동작을 확인한다.
-입력: 빌드 산출물
-출력: 시험 결과</bpmn:documentation>
-      <bpmn:incoming>Flow_35</bpmn:incoming>
-      <bpmn:outgoing>Flow_10</bpmn:outgoing>
-      <bpmn:ioSpecification id="Task_build_output_verification_scripted_test_Io">
-        <bpmn:dataInput id="Task_build_output_verification_scripted_test_In_0" name="빌드 산출물" />
-        <bpmn:dataOutput id="Task_build_output_verification_scripted_test_Out_0" name="시험 결과" />
-        <bpmn:inputSet>
-          <bpmn:dataInputRefs>Task_build_output_verification_scripted_test_In_0</bpmn:dataInputRefs>
-        </bpmn:inputSet>
-        <bpmn:outputSet>
-          <bpmn:dataOutputRefs>Task_build_output_verification_scripted_test_Out_0</bpmn:dataOutputRefs>
-        </bpmn:outputSet>
-      </bpmn:ioSpecification>
-      <bpmn:dataOutputAssociation id="Data_Task_build_output_verification_scripted_test_0_Association">
-        <bpmn:sourceRef>Task_build_output_verification_scripted_test_Out_0</bpmn:sourceRef>
-        <bpmn:targetRef>Data_Task_build_output_verification_scripted_test_0</bpmn:targetRef>
-      </bpmn:dataOutputAssociation>
-    </bpmn:task>
-    <bpmn:task id="Task_release_authoring_artifact_update" name="아티팩트 갱신">
-      <bpmn:documentation>Claude의 웹 페이지 아티팩트를 새 웹 페이지로 바꾼다.
-입력: 빌드 산출물
-출력: 웹 페이지 아티팩트</bpmn:documentation>
-      <bpmn:incoming>Flow_36</bpmn:incoming>
-      <bpmn:outgoing>Flow_37</bpmn:outgoing>
-      <bpmn:ioSpecification id="Task_release_authoring_artifact_update_Io">
-        <bpmn:dataInput id="Task_release_authoring_artifact_update_In_0" name="빌드 산출물" />
-        <bpmn:dataOutput id="Task_release_authoring_artifact_update_Out_0" name="웹 페이지 아티팩트" />
-        <bpmn:inputSet>
-          <bpmn:dataInputRefs>Task_release_authoring_artifact_update_In_0</bpmn:dataInputRefs>
-        </bpmn:inputSet>
-        <bpmn:outputSet>
-          <bpmn:dataOutputRefs>Task_release_authoring_artifact_update_Out_0</bpmn:dataOutputRefs>
-        </bpmn:outputSet>
-      </bpmn:ioSpecification>
-      <bpmn:dataOutputAssociation id="Data_Task_release_authoring_artifact_update_0_Association">
-        <bpmn:sourceRef>Task_release_authoring_artifact_update_Out_0</bpmn:sourceRef>
-        <bpmn:targetRef>Data_Task_release_authoring_artifact_update_0</bpmn:targetRef>
-      </bpmn:dataOutputAssociation>
-    </bpmn:task>
-    <bpmn:endEvent id="End_Task_release_authoring_artifact_update">
-      <bpmn:incoming>Flow_37</bpmn:incoming>
-    </bpmn:endEvent>
     <bpmn:task id="Task_experiment_verification_grading" name="채점">
       <bpmn:documentation>채점 모델이 실험 시나리오와 정의 트리를 읽고 바른 수와 지어낸 수를 센다.
 입력: 실험 출력, 실험 시나리오
 출력: 채점 결과</bpmn:documentation>
-      <bpmn:incoming>Flow_38</bpmn:incoming>
-      <bpmn:outgoing>Flow_40</bpmn:outgoing>
+      <bpmn:incoming>Flow_31</bpmn:incoming>
+      <bpmn:outgoing>Flow_33</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_experiment_verification_grading_Io">
         <bpmn:dataInput id="Task_experiment_verification_grading_In_0" name="실험 출력" />
         <bpmn:dataInput id="Task_experiment_verification_grading_In_1" name="실험 시나리오" />
@@ -554,8 +436,8 @@
 2. 정의 트리 레벨별 정의 문장 수와 몰림을 잰다.
 3. 정의 트리를 읽어 본다.
 4. 재지 못한 것을 적는다.</bpmn:documentation>
-      <bpmn:incoming>Flow_11</bpmn:incoming>
-      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:incoming>Flow_8</bpmn:incoming>
+      <bpmn:outgoing>Flow_9</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_experiment_verification_comparison_Io">
         <bpmn:dataInput id="Task_experiment_verification_comparison_In_0" name="실험 출력" />
         <bpmn:dataInput id="Task_experiment_verification_comparison_In_1" name="채점 결과" />
@@ -580,9 +462,8 @@
 1. 기준과 가를 수 있는 차이인지 본다.
 2. 가르기 어려우면 다시 돌려 확인한다.
 3. 적용할 변형을 정한다.</bpmn:documentation>
-      <bpmn:incoming>Flow_41</bpmn:incoming>
-      <bpmn:outgoing>Flow_42</bpmn:outgoing>
-      <bpmn:outgoing>Flow_59</bpmn:outgoing>
+      <bpmn:incoming>Flow_34</bpmn:incoming>
+      <bpmn:outgoing>Flow_35</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_experiment_verification_apply_decision_Io">
         <bpmn:dataInput id="Task_experiment_verification_apply_decision_In_0" name="실험 결과" />
         <bpmn:dataOutput id="Task_experiment_verification_apply_decision_Out_0" name="적용할 변형" />
@@ -598,19 +479,221 @@
         <bpmn:targetRef>Data_Task_experiment_verification_apply_decision_0</bpmn:targetRef>
       </bpmn:dataOutputAssociation>
     </bpmn:task>
-    <bpmn:endEvent id="End_Task_experiment_verification_apply_decision">
-      <bpmn:incoming>Flow_42</bpmn:incoming>
+    <bpmn:task id="Task_note_authoring_v0_reflection" name="v0 반영">
+      <bpmn:documentation>실험으로 고른 변형을 v0의 새 버전 폴더에 노트로 둔다.
+입력: 적용할 변형
+출력: v0 노트
+1. v0/vN/vN.Y/vN.Y.Z 폴더를 만든다.
+2. 고른 정의 문장을 넣은 노트를 둔다.
+3. 점검 도구로 링크를 걸고 제안을 본다.
+4. 결과.md에 바꾼 것과 실험 결과를 적는다.</bpmn:documentation>
+      <bpmn:incoming>Flow_35</bpmn:incoming>
+      <bpmn:outgoing>Flow_36</bpmn:outgoing>
+      <bpmn:outgoing>Flow_61</bpmn:outgoing>
+      <bpmn:ioSpecification id="Task_note_authoring_v0_reflection_Io">
+        <bpmn:dataInput id="Task_note_authoring_v0_reflection_In_0" name="적용할 변형" />
+        <bpmn:dataOutput id="Task_note_authoring_v0_reflection_Out_0" name="v0 노트" />
+        <bpmn:inputSet>
+          <bpmn:dataInputRefs>Task_note_authoring_v0_reflection_In_0</bpmn:dataInputRefs>
+        </bpmn:inputSet>
+        <bpmn:outputSet>
+          <bpmn:dataOutputRefs>Task_note_authoring_v0_reflection_Out_0</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Data_Task_note_authoring_v0_reflection_0_Association">
+        <bpmn:sourceRef>Task_note_authoring_v0_reflection_Out_0</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_note_authoring_v0_reflection_0</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:task id="Task_note_authoring_v1_reflection" name="v1 반영">
+      <bpmn:documentation>v0 노트를 v1의 새 버전 폴더에 노트로 옮긴다.
+입력: v0 노트
+출력: v1 노트
+1. v1의 앞 버전 폴더를 복사해 새 버전 폴더를 만든다.
+2. v0 노트를 v1의 노트로 둔다.
+3. v0와 v1의 노트가 다른 곳이 뜻한 곳뿐인지 견준다.
+4. 실험 프로그램에서 고친 동작이 있으면 웹 페이지 원본에도 넣을 내용으로 적는다.</bpmn:documentation>
+      <bpmn:incoming>Flow_36</bpmn:incoming>
+      <bpmn:outgoing>Flow_10</bpmn:outgoing>
+      <bpmn:ioSpecification id="Task_note_authoring_v1_reflection_Io">
+        <bpmn:dataInput id="Task_note_authoring_v1_reflection_In_0" name="v0 노트" />
+        <bpmn:dataOutput id="Task_note_authoring_v1_reflection_Out_0" name="v1 노트" />
+        <bpmn:inputSet>
+          <bpmn:dataInputRefs>Task_note_authoring_v1_reflection_In_0</bpmn:dataInputRefs>
+        </bpmn:inputSet>
+        <bpmn:outputSet>
+          <bpmn:dataOutputRefs>Task_note_authoring_v1_reflection_Out_0</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Data_Task_note_authoring_v1_reflection_0_Association">
+        <bpmn:sourceRef>Task_note_authoring_v1_reflection_Out_0</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_note_authoring_v1_reflection_0</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:task id="Task_note_authoring_doc_sync" name="공유 문서 맞추기">
+      <bpmn:documentation>공유 문서를 저장소의 v1 노트와 같게 고친다.
+입력: v1 노트
+출력: 공유 문서
+1. 공유 문서의 지금 내용을 읽는다.
+2. 노트와 다른 목록을 바꾼다.</bpmn:documentation>
+      <bpmn:incoming>Flow_37</bpmn:incoming>
+      <bpmn:outgoing>Flow_38</bpmn:outgoing>
+      <bpmn:ioSpecification id="Task_note_authoring_doc_sync_Io">
+        <bpmn:dataInput id="Task_note_authoring_doc_sync_In_0" name="v1 노트" />
+        <bpmn:dataOutput id="Task_note_authoring_doc_sync_Out_0" name="공유 문서" />
+        <bpmn:inputSet>
+          <bpmn:dataInputRefs>Task_note_authoring_doc_sync_In_0</bpmn:dataInputRefs>
+        </bpmn:inputSet>
+        <bpmn:outputSet>
+          <bpmn:dataOutputRefs>Task_note_authoring_doc_sync_Out_0</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Data_Task_note_authoring_doc_sync_0_Association">
+        <bpmn:sourceRef>Task_note_authoring_doc_sync_Out_0</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_note_authoring_doc_sync_0</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Task_note_authoring_doc_sync">
+      <bpmn:incoming>Flow_38</bpmn:incoming>
     </bpmn:endEvent>
+    <bpmn:task id="Task_build_output_authoring_build" name="제작">
+      <bpmn:documentation>제작 프로그램이 v1 노트에서 프롬프트, Skill, 웹 페이지, Confluence HTML Macro를 만든다.
+입력: v1 노트, 웹 페이지 원본
+출력: 빌드 산출물
+1. 제작 프로그램을 돌린다.
+2. 산출물의 수와 크기를 본다.</bpmn:documentation>
+      <bpmn:incoming>Flow_11</bpmn:incoming>
+      <bpmn:outgoing>Flow_12</bpmn:outgoing>
+      <bpmn:ioSpecification id="Task_build_output_authoring_build_Io">
+        <bpmn:dataInput id="Task_build_output_authoring_build_In_0" name="v1 노트" />
+        <bpmn:dataInput id="Task_build_output_authoring_build_In_1" name="웹 페이지 원본" />
+        <bpmn:dataOutput id="Task_build_output_authoring_build_Out_0" name="빌드 산출물" />
+        <bpmn:inputSet>
+          <bpmn:dataInputRefs>Task_build_output_authoring_build_In_0</bpmn:dataInputRefs>
+          <bpmn:dataInputRefs>Task_build_output_authoring_build_In_1</bpmn:dataInputRefs>
+        </bpmn:inputSet>
+        <bpmn:outputSet>
+          <bpmn:dataOutputRefs>Task_build_output_authoring_build_Out_0</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Data_Task_build_output_authoring_build_0_Association">
+        <bpmn:sourceRef>Task_build_output_authoring_build_Out_0</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_build_output_authoring_build_0</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:task id="Task_build_output_verification_hands_on_use" name="직접 사용">
+      <bpmn:documentation>브라우저에서 키보드와 마우스로 써 보며 걸리는 곳을 찾는다.
+입력: 빌드 산출물
+출력: 걸리는 곳, 화면 사진
+1. 처음 여는 사용자처럼 설정부터 한다.
+2. 문답을 하고 정의 트리를 고친다.
+3. 좁은 화면으로도 써 본다.
+4. 화면을 찍어 겹치거나 잘린 곳을 본다.</bpmn:documentation>
+      <bpmn:incoming>Flow_41</bpmn:incoming>
+      <bpmn:outgoing>Flow_50</bpmn:outgoing>
+      <bpmn:outgoing>Flow_59</bpmn:outgoing>
+      <bpmn:ioSpecification id="Task_build_output_verification_hands_on_use_Io">
+        <bpmn:dataInput id="Task_build_output_verification_hands_on_use_In_0" name="빌드 산출물" />
+        <bpmn:dataOutput id="Task_build_output_verification_hands_on_use_Out_0" name="걸리는 곳" />
+        <bpmn:dataOutput id="Task_build_output_verification_hands_on_use_Out_1" name="화면 사진" />
+        <bpmn:inputSet>
+          <bpmn:dataInputRefs>Task_build_output_verification_hands_on_use_In_0</bpmn:dataInputRefs>
+        </bpmn:inputSet>
+        <bpmn:outputSet>
+          <bpmn:dataOutputRefs>Task_build_output_verification_hands_on_use_Out_0</bpmn:dataOutputRefs>
+          <bpmn:dataOutputRefs>Task_build_output_verification_hands_on_use_Out_1</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Data_Task_build_output_verification_hands_on_use_0_Association">
+        <bpmn:sourceRef>Task_build_output_verification_hands_on_use_Out_0</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_build_output_verification_hands_on_use_0</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+      <bpmn:dataOutputAssociation id="Data_Task_build_output_verification_hands_on_use_1_Association">
+        <bpmn:sourceRef>Task_build_output_verification_hands_on_use_Out_1</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_build_output_verification_hands_on_use_1</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:task id="Task_build_output_verification_scripted_test" name="대본 시험">
+      <bpmn:documentation>정해진 답을 내는 흉내 서버로 화면의 동작을 확인한다.
+입력: 빌드 산출물
+출력: 시험 결과</bpmn:documentation>
+      <bpmn:incoming>Flow_42</bpmn:incoming>
+      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:ioSpecification id="Task_build_output_verification_scripted_test_Io">
+        <bpmn:dataInput id="Task_build_output_verification_scripted_test_In_0" name="빌드 산출물" />
+        <bpmn:dataOutput id="Task_build_output_verification_scripted_test_Out_0" name="시험 결과" />
+        <bpmn:inputSet>
+          <bpmn:dataInputRefs>Task_build_output_verification_scripted_test_In_0</bpmn:dataInputRefs>
+        </bpmn:inputSet>
+        <bpmn:outputSet>
+          <bpmn:dataOutputRefs>Task_build_output_verification_scripted_test_Out_0</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Data_Task_build_output_verification_scripted_test_0_Association">
+        <bpmn:sourceRef>Task_build_output_verification_scripted_test_Out_0</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_build_output_verification_scripted_test_0</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:task id="Task_release_authoring_artifact_update" name="아티팩트 갱신">
+      <bpmn:documentation>Claude의 웹 페이지 아티팩트를 새 웹 페이지로 바꾼다.
+입력: 빌드 산출물
+출력: 웹 페이지 아티팩트</bpmn:documentation>
+      <bpmn:incoming>Flow_43</bpmn:incoming>
+      <bpmn:outgoing>Flow_44</bpmn:outgoing>
+      <bpmn:ioSpecification id="Task_release_authoring_artifact_update_Io">
+        <bpmn:dataInput id="Task_release_authoring_artifact_update_In_0" name="빌드 산출물" />
+        <bpmn:dataOutput id="Task_release_authoring_artifact_update_Out_0" name="웹 페이지 아티팩트" />
+        <bpmn:inputSet>
+          <bpmn:dataInputRefs>Task_release_authoring_artifact_update_In_0</bpmn:dataInputRefs>
+        </bpmn:inputSet>
+        <bpmn:outputSet>
+          <bpmn:dataOutputRefs>Task_release_authoring_artifact_update_Out_0</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Data_Task_release_authoring_artifact_update_0_Association">
+        <bpmn:sourceRef>Task_release_authoring_artifact_update_Out_0</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_release_authoring_artifact_update_0</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
+    <bpmn:endEvent id="End_Task_release_authoring_artifact_update">
+      <bpmn:incoming>Flow_44</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:task id="Task_release_authoring_skill_export" name="Claude Skill 내보내기">
+      <bpmn:documentation>빌드 산출물의 Skill을 Claude에 저장할 수 있는 파일로 묶어 사용자에게 보낸다.
+입력: 빌드 산출물
+출력: 스킬 플러그인 파일
+1. Skill 폴더를 플러그인 폴더의 skills 아래에 넣는다.
+2. plugin.json에 이름과 버전을 적는다.
+3. qna-builder.plugin 파일로 묶어 대화창에 보낸다.
+4. 사용자가 파일 카드의 Save plugin을 누른다.
+5. 저장소의 .claude/skills/qna-builder도 같은 Skill로 바꾼다.</bpmn:documentation>
+      <bpmn:incoming>Flow_45</bpmn:incoming>
+      <bpmn:outgoing>Flow_57</bpmn:outgoing>
+      <bpmn:ioSpecification id="Task_release_authoring_skill_export_Io">
+        <bpmn:dataInput id="Task_release_authoring_skill_export_In_0" name="빌드 산출물" />
+        <bpmn:dataOutput id="Task_release_authoring_skill_export_Out_0" name="스킬 플러그인 파일" />
+        <bpmn:inputSet>
+          <bpmn:dataInputRefs>Task_release_authoring_skill_export_In_0</bpmn:dataInputRefs>
+        </bpmn:inputSet>
+        <bpmn:outputSet>
+          <bpmn:dataOutputRefs>Task_release_authoring_skill_export_Out_0</bpmn:dataOutputRefs>
+        </bpmn:outputSet>
+      </bpmn:ioSpecification>
+      <bpmn:dataOutputAssociation id="Data_Task_release_authoring_skill_export_0_Association">
+        <bpmn:sourceRef>Task_release_authoring_skill_export_Out_0</bpmn:sourceRef>
+        <bpmn:targetRef>Data_Task_release_authoring_skill_export_0</bpmn:targetRef>
+      </bpmn:dataOutputAssociation>
+    </bpmn:task>
     <bpmn:task id="Task_release_authoring_version_folder" name="버전 폴더 작성">
       <bpmn:documentation>vN/vN.Y/vN.Y.Z 폴더에 노트, 산출물, 결과를 둔다.
-입력: 노트, 빌드 산출물, 실험 결과, 시험 결과, 화면 사진
+입력: v1 노트, 빌드 산출물, 실험 결과, 시험 결과, 화면 사진
 출력: 버전 폴더
 1. 앞 버전을 그대로 두고 새 폴더를 만든다.
 2. 결과.md나 README.md에 바꾼 것과 확인한 것을 적는다.</bpmn:documentation>
-      <bpmn:incoming>Flow_13</bpmn:incoming>
-      <bpmn:outgoing>Flow_48</bpmn:outgoing>
+      <bpmn:incoming>Flow_14</bpmn:incoming>
+      <bpmn:outgoing>Flow_51</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_release_authoring_version_folder_Io">
-        <bpmn:dataInput id="Task_release_authoring_version_folder_In_0" name="노트" />
+        <bpmn:dataInput id="Task_release_authoring_version_folder_In_0" name="v1 노트" />
         <bpmn:dataInput id="Task_release_authoring_version_folder_In_1" name="빌드 산출물" />
         <bpmn:dataInput id="Task_release_authoring_version_folder_In_2" name="실험 결과" />
         <bpmn:dataInput id="Task_release_authoring_version_folder_In_3" name="시험 결과" />
@@ -636,8 +719,8 @@
       <bpmn:documentation>작업 브랜치에 커밋하고 올린다.
 입력: 버전 폴더
 출력: 올린 커밋</bpmn:documentation>
-      <bpmn:incoming>Flow_48</bpmn:incoming>
-      <bpmn:outgoing>Flow_14</bpmn:outgoing>
+      <bpmn:incoming>Flow_51</bpmn:incoming>
+      <bpmn:outgoing>Flow_15</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_release_authoring_commit_push_Io">
         <bpmn:dataInput id="Task_release_authoring_commit_push_In_0" name="버전 폴더" />
         <bpmn:dataOutput id="Task_release_authoring_commit_push_Out_0" name="올린 커밋" />
@@ -660,8 +743,8 @@
 1. 릴리스.json의 태그와 폴더를 고쳐 올린다.
 2. Actions가 끝났는지 본다.
 3. 릴리스의 파일을 확인한다.</bpmn:documentation>
-      <bpmn:incoming>Flow_49</bpmn:incoming>
-      <bpmn:outgoing>Flow_50</bpmn:outgoing>
+      <bpmn:incoming>Flow_52</bpmn:incoming>
+      <bpmn:outgoing>Flow_53</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_release_authoring_github_release_Io">
         <bpmn:dataInput id="Task_release_authoring_github_release_In_0" name="올린 커밋" />
         <bpmn:dataOutput id="Task_release_authoring_github_release_Out_0" name="릴리스" />
@@ -678,27 +761,29 @@
       </bpmn:dataOutputAssociation>
     </bpmn:task>
     <bpmn:endEvent id="End_Task_release_authoring_github_release">
-      <bpmn:incoming>Flow_50</bpmn:incoming>
+      <bpmn:incoming>Flow_53</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:task id="Task_release_verification_report" name="보고">
       <bpmn:documentation>한 것, 확인한 것, 확인하지 못한 것, 프로그램이 정한 것을 사용자에게 알린다.
-입력: 실험 결과, 시험 결과, 올린 커밋
+입력: 실험 결과, 시험 결과, 올린 커밋, 스킬 플러그인 파일
 출력: 보고
 1. 결론을 먼저 적는다.
 2. 확인하지 못한 것을 따로 적는다.
 3. 사용자가 정할 것을 하나 묻는다.</bpmn:documentation>
-      <bpmn:incoming>Flow_15</bpmn:incoming>
-      <bpmn:outgoing>Flow_54</bpmn:outgoing>
-      <bpmn:outgoing>Flow_57</bpmn:outgoing>
+      <bpmn:incoming>Flow_16</bpmn:incoming>
+      <bpmn:outgoing>Flow_58</bpmn:outgoing>
+      <bpmn:outgoing>Flow_62</bpmn:outgoing>
       <bpmn:ioSpecification id="Task_release_verification_report_Io">
         <bpmn:dataInput id="Task_release_verification_report_In_0" name="실험 결과" />
         <bpmn:dataInput id="Task_release_verification_report_In_1" name="시험 결과" />
         <bpmn:dataInput id="Task_release_verification_report_In_2" name="올린 커밋" />
+        <bpmn:dataInput id="Task_release_verification_report_In_3" name="스킬 플러그인 파일" />
         <bpmn:dataOutput id="Task_release_verification_report_Out_0" name="보고" />
         <bpmn:inputSet>
           <bpmn:dataInputRefs>Task_release_verification_report_In_0</bpmn:dataInputRefs>
           <bpmn:dataInputRefs>Task_release_verification_report_In_1</bpmn:dataInputRefs>
           <bpmn:dataInputRefs>Task_release_verification_report_In_2</bpmn:dataInputRefs>
+          <bpmn:dataInputRefs>Task_release_verification_report_In_3</bpmn:dataInputRefs>
         </bpmn:inputSet>
         <bpmn:outputSet>
           <bpmn:dataOutputRefs>Task_release_verification_report_Out_0</bpmn:dataOutputRefs>
@@ -710,100 +795,105 @@
       </bpmn:dataOutputAssociation>
     </bpmn:task>
     <bpmn:endEvent id="End_Task_release_verification_report">
-      <bpmn:incoming>Flow_54</bpmn:incoming>
+      <bpmn:incoming>Flow_58</bpmn:incoming>
     </bpmn:endEvent>
     <bpmn:parallelGateway id="Split_Task_note_analysis_request_reading">
       <bpmn:incoming>Flow_0</bpmn:incoming>
-      <bpmn:outgoing>Flow_17</bpmn:outgoing>
       <bpmn:outgoing>Flow_18</bpmn:outgoing>
       <bpmn:outgoing>Flow_19</bpmn:outgoing>
       <bpmn:outgoing>Flow_20</bpmn:outgoing>
+      <bpmn:outgoing>Flow_21</bpmn:outgoing>
     </bpmn:parallelGateway>
     <bpmn:parallelGateway id="Split_Task_note_analysis_theory_search">
       <bpmn:incoming>Flow_1</bpmn:incoming>
-      <bpmn:outgoing>Flow_21</bpmn:outgoing>
-      <bpmn:outgoing>Flow_28</bpmn:outgoing>
-    </bpmn:parallelGateway>
-    <bpmn:parallelGateway id="Split_Task_experiment_analysis_run_trace">
-      <bpmn:incoming>Flow_2</bpmn:incoming>
       <bpmn:outgoing>Flow_22</bpmn:outgoing>
       <bpmn:outgoing>Flow_27</bpmn:outgoing>
     </bpmn:parallelGateway>
+    <bpmn:parallelGateway id="Split_Task_experiment_analysis_run_trace">
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_23</bpmn:outgoing>
+      <bpmn:outgoing>Flow_26</bpmn:outgoing>
+    </bpmn:parallelGateway>
     <bpmn:parallelGateway id="Join_Task_note_authoring_tree_edit">
-      <bpmn:incoming>Flow_20</bpmn:incoming>
       <bpmn:incoming>Flow_21</bpmn:incoming>
+      <bpmn:incoming>Flow_22</bpmn:incoming>
       <bpmn:outgoing>Flow_3</bpmn:outgoing>
     </bpmn:parallelGateway>
     <bpmn:parallelGateway id="Split_Task_note_authoring_tree_edit">
       <bpmn:incoming>Flow_4</bpmn:incoming>
-      <bpmn:outgoing>Flow_23</bpmn:outgoing>
-      <bpmn:outgoing>Flow_25</bpmn:outgoing>
-      <bpmn:outgoing>Flow_29</bpmn:outgoing>
-      <bpmn:outgoing>Flow_30</bpmn:outgoing>
-      <bpmn:outgoing>Flow_43</bpmn:outgoing>
+      <bpmn:outgoing>Flow_24</bpmn:outgoing>
+      <bpmn:outgoing>Flow_28</bpmn:outgoing>
     </bpmn:parallelGateway>
     <bpmn:parallelGateway id="Join_Task_experiment_design_variant_design">
+      <bpmn:incoming>Flow_26</bpmn:incoming>
       <bpmn:incoming>Flow_27</bpmn:incoming>
       <bpmn:incoming>Flow_28</bpmn:incoming>
-      <bpmn:incoming>Flow_29</bpmn:incoming>
       <bpmn:outgoing>Flow_5</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:parallelGateway id="Join_Task_build_output_authoring_build">
+    <bpmn:parallelGateway id="Join_Task_experiment_verification_solo_run">
+      <bpmn:incoming>Flow_29</bpmn:incoming>
       <bpmn:incoming>Flow_30</bpmn:incoming>
-      <bpmn:incoming>Flow_31</bpmn:incoming>
       <bpmn:outgoing>Flow_6</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:parallelGateway id="Split_Task_build_output_authoring_build">
+    <bpmn:parallelGateway id="Split_Task_experiment_verification_solo_run">
       <bpmn:incoming>Flow_7</bpmn:incoming>
-      <bpmn:outgoing>Flow_34</bpmn:outgoing>
-      <bpmn:outgoing>Flow_35</bpmn:outgoing>
-      <bpmn:outgoing>Flow_36</bpmn:outgoing>
-      <bpmn:outgoing>Flow_44</bpmn:outgoing>
+      <bpmn:outgoing>Flow_31</bpmn:outgoing>
+      <bpmn:outgoing>Flow_32</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:parallelGateway id="Join_Task_experiment_verification_solo_run">
+    <bpmn:parallelGateway id="Join_Task_experiment_verification_comparison">
       <bpmn:incoming>Flow_32</bpmn:incoming>
       <bpmn:incoming>Flow_33</bpmn:incoming>
       <bpmn:outgoing>Flow_8</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:parallelGateway id="Split_Task_experiment_verification_solo_run">
+    <bpmn:parallelGateway id="Split_Task_experiment_verification_comparison">
       <bpmn:incoming>Flow_9</bpmn:incoming>
-      <bpmn:outgoing>Flow_38</bpmn:outgoing>
-      <bpmn:outgoing>Flow_39</bpmn:outgoing>
+      <bpmn:outgoing>Flow_34</bpmn:outgoing>
+      <bpmn:outgoing>Flow_48</bpmn:outgoing>
+      <bpmn:outgoing>Flow_54</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:parallelGateway id="Split_Task_build_output_verification_scripted_test">
+    <bpmn:parallelGateway id="Split_Task_note_authoring_v1_reflection">
       <bpmn:incoming>Flow_10</bpmn:incoming>
+      <bpmn:outgoing>Flow_37</bpmn:outgoing>
+      <bpmn:outgoing>Flow_39</bpmn:outgoing>
       <bpmn:outgoing>Flow_46</bpmn:outgoing>
-      <bpmn:outgoing>Flow_52</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:parallelGateway id="Join_Task_experiment_verification_comparison">
+    <bpmn:parallelGateway id="Join_Task_build_output_authoring_build">
       <bpmn:incoming>Flow_39</bpmn:incoming>
       <bpmn:incoming>Flow_40</bpmn:incoming>
       <bpmn:outgoing>Flow_11</bpmn:outgoing>
     </bpmn:parallelGateway>
-    <bpmn:parallelGateway id="Split_Task_experiment_verification_comparison">
+    <bpmn:parallelGateway id="Split_Task_build_output_authoring_build">
       <bpmn:incoming>Flow_12</bpmn:incoming>
       <bpmn:outgoing>Flow_41</bpmn:outgoing>
+      <bpmn:outgoing>Flow_42</bpmn:outgoing>
+      <bpmn:outgoing>Flow_43</bpmn:outgoing>
       <bpmn:outgoing>Flow_45</bpmn:outgoing>
-      <bpmn:outgoing>Flow_51</bpmn:outgoing>
+      <bpmn:outgoing>Flow_47</bpmn:outgoing>
+    </bpmn:parallelGateway>
+    <bpmn:parallelGateway id="Split_Task_build_output_verification_scripted_test">
+      <bpmn:incoming>Flow_13</bpmn:incoming>
+      <bpmn:outgoing>Flow_49</bpmn:outgoing>
+      <bpmn:outgoing>Flow_55</bpmn:outgoing>
     </bpmn:parallelGateway>
     <bpmn:parallelGateway id="Join_Task_release_authoring_version_folder">
-      <bpmn:incoming>Flow_43</bpmn:incoming>
-      <bpmn:incoming>Flow_44</bpmn:incoming>
-      <bpmn:incoming>Flow_45</bpmn:incoming>
       <bpmn:incoming>Flow_46</bpmn:incoming>
       <bpmn:incoming>Flow_47</bpmn:incoming>
-      <bpmn:outgoing>Flow_13</bpmn:outgoing>
+      <bpmn:incoming>Flow_48</bpmn:incoming>
+      <bpmn:incoming>Flow_49</bpmn:incoming>
+      <bpmn:incoming>Flow_50</bpmn:incoming>
+      <bpmn:outgoing>Flow_14</bpmn:outgoing>
     </bpmn:parallelGateway>
     <bpmn:parallelGateway id="Split_Task_release_authoring_commit_push">
-      <bpmn:incoming>Flow_14</bpmn:incoming>
-      <bpmn:outgoing>Flow_49</bpmn:outgoing>
-      <bpmn:outgoing>Flow_53</bpmn:outgoing>
+      <bpmn:incoming>Flow_15</bpmn:incoming>
+      <bpmn:outgoing>Flow_52</bpmn:outgoing>
+      <bpmn:outgoing>Flow_56</bpmn:outgoing>
     </bpmn:parallelGateway>
     <bpmn:parallelGateway id="Join_Task_release_verification_report">
-      <bpmn:incoming>Flow_51</bpmn:incoming>
-      <bpmn:incoming>Flow_52</bpmn:incoming>
-      <bpmn:incoming>Flow_53</bpmn:incoming>
-      <bpmn:outgoing>Flow_15</bpmn:outgoing>
+      <bpmn:incoming>Flow_54</bpmn:incoming>
+      <bpmn:incoming>Flow_55</bpmn:incoming>
+      <bpmn:incoming>Flow_56</bpmn:incoming>
+      <bpmn:incoming>Flow_57</bpmn:incoming>
+      <bpmn:outgoing>Flow_16</bpmn:outgoing>
     </bpmn:parallelGateway>
     <bpmn:sequenceFlow id="Flow_0" sourceRef="Task_note_analysis_request_reading" targetRef="Split_Task_note_analysis_request_reading" />
     <bpmn:sequenceFlow id="Flow_1" sourceRef="Task_note_analysis_theory_search" targetRef="Split_Task_note_analysis_theory_search" />
@@ -811,110 +901,114 @@
     <bpmn:sequenceFlow id="Flow_3" sourceRef="Join_Task_note_authoring_tree_edit" targetRef="Task_note_authoring_tree_edit" />
     <bpmn:sequenceFlow id="Flow_4" sourceRef="Task_note_authoring_tree_edit" targetRef="Split_Task_note_authoring_tree_edit" />
     <bpmn:sequenceFlow id="Flow_5" sourceRef="Join_Task_experiment_design_variant_design" targetRef="Task_experiment_design_variant_design" />
-    <bpmn:sequenceFlow id="Flow_6" sourceRef="Join_Task_build_output_authoring_build" targetRef="Task_build_output_authoring_build" />
-    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_build_output_authoring_build" targetRef="Split_Task_build_output_authoring_build" />
-    <bpmn:sequenceFlow id="Flow_8" sourceRef="Join_Task_experiment_verification_solo_run" targetRef="Task_experiment_verification_solo_run" />
-    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_experiment_verification_solo_run" targetRef="Split_Task_experiment_verification_solo_run" />
-    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_build_output_verification_scripted_test" targetRef="Split_Task_build_output_verification_scripted_test" />
-    <bpmn:sequenceFlow id="Flow_11" sourceRef="Join_Task_experiment_verification_comparison" targetRef="Task_experiment_verification_comparison" />
-    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_experiment_verification_comparison" targetRef="Split_Task_experiment_verification_comparison" />
-    <bpmn:sequenceFlow id="Flow_13" sourceRef="Join_Task_release_authoring_version_folder" targetRef="Task_release_authoring_version_folder" />
-    <bpmn:sequenceFlow id="Flow_14" sourceRef="Task_release_authoring_commit_push" targetRef="Split_Task_release_authoring_commit_push" />
-    <bpmn:sequenceFlow id="Flow_15" sourceRef="Join_Task_release_verification_report" targetRef="Task_release_verification_report" />
-    <bpmn:sequenceFlow id="Flow_16" sourceRef="Start_Task_note_analysis_request_reading_0" targetRef="Task_note_analysis_request_reading" />
-    <bpmn:sequenceFlow id="Flow_17" sourceRef="Split_Task_note_analysis_request_reading" targetRef="Task_note_analysis_theory_search" />
-    <bpmn:sequenceFlow id="Flow_18" sourceRef="Split_Task_note_analysis_request_reading" targetRef="Task_experiment_analysis_run_trace" />
-    <bpmn:sequenceFlow id="Flow_19" sourceRef="Split_Task_note_analysis_request_reading" targetRef="Task_build_output_authoring_page_edit" />
-    <bpmn:sequenceFlow id="Flow_20" sourceRef="Split_Task_note_analysis_request_reading" targetRef="Join_Task_note_authoring_tree_edit" />
-    <bpmn:sequenceFlow id="Flow_21" sourceRef="Split_Task_note_analysis_theory_search" targetRef="Join_Task_note_authoring_tree_edit" />
-    <bpmn:sequenceFlow id="Flow_22" sourceRef="Split_Task_experiment_analysis_run_trace" targetRef="Task_experiment_authoring_program_edit" />
-    <bpmn:sequenceFlow id="Flow_23" sourceRef="Split_Task_note_authoring_tree_edit" targetRef="Task_note_authoring_doc_sync" />
-    <bpmn:sequenceFlow id="Flow_24" sourceRef="Task_note_authoring_doc_sync" targetRef="End_Task_note_authoring_doc_sync" />
-    <bpmn:sequenceFlow id="Flow_25" sourceRef="Split_Task_note_authoring_tree_edit" targetRef="Task_note_verification_tree_check" />
-    <bpmn:sequenceFlow id="Flow_26" sourceRef="Task_note_verification_tree_check" targetRef="End_Task_note_verification_tree_check" />
-    <bpmn:sequenceFlow id="Flow_27" sourceRef="Split_Task_experiment_analysis_run_trace" targetRef="Join_Task_experiment_design_variant_design" />
-    <bpmn:sequenceFlow id="Flow_28" sourceRef="Split_Task_note_analysis_theory_search" targetRef="Join_Task_experiment_design_variant_design" />
-    <bpmn:sequenceFlow id="Flow_29" sourceRef="Split_Task_note_authoring_tree_edit" targetRef="Join_Task_experiment_design_variant_design" />
-    <bpmn:sequenceFlow id="Flow_30" sourceRef="Split_Task_note_authoring_tree_edit" targetRef="Join_Task_build_output_authoring_build" />
-    <bpmn:sequenceFlow id="Flow_31" sourceRef="Task_build_output_authoring_page_edit" targetRef="Join_Task_build_output_authoring_build" />
-    <bpmn:sequenceFlow id="Flow_32" sourceRef="Task_experiment_design_variant_design" targetRef="Join_Task_experiment_verification_solo_run" />
-    <bpmn:sequenceFlow id="Flow_33" sourceRef="Task_experiment_authoring_program_edit" targetRef="Join_Task_experiment_verification_solo_run" />
-    <bpmn:sequenceFlow id="Flow_34" sourceRef="Split_Task_build_output_authoring_build" targetRef="Task_build_output_verification_hands_on_use" />
-    <bpmn:sequenceFlow id="Flow_35" sourceRef="Split_Task_build_output_authoring_build" targetRef="Task_build_output_verification_scripted_test" />
-    <bpmn:sequenceFlow id="Flow_36" sourceRef="Split_Task_build_output_authoring_build" targetRef="Task_release_authoring_artifact_update" />
-    <bpmn:sequenceFlow id="Flow_37" sourceRef="Task_release_authoring_artifact_update" targetRef="End_Task_release_authoring_artifact_update" />
-    <bpmn:sequenceFlow id="Flow_38" sourceRef="Split_Task_experiment_verification_solo_run" targetRef="Task_experiment_verification_grading" />
-    <bpmn:sequenceFlow id="Flow_39" sourceRef="Split_Task_experiment_verification_solo_run" targetRef="Join_Task_experiment_verification_comparison" />
-    <bpmn:sequenceFlow id="Flow_40" sourceRef="Task_experiment_verification_grading" targetRef="Join_Task_experiment_verification_comparison" />
-    <bpmn:sequenceFlow id="Flow_41" sourceRef="Split_Task_experiment_verification_comparison" targetRef="Task_experiment_verification_apply_decision" />
-    <bpmn:sequenceFlow id="Flow_42" sourceRef="Task_experiment_verification_apply_decision" targetRef="End_Task_experiment_verification_apply_decision" />
-    <bpmn:sequenceFlow id="Flow_43" sourceRef="Split_Task_note_authoring_tree_edit" targetRef="Join_Task_release_authoring_version_folder" />
-    <bpmn:sequenceFlow id="Flow_44" sourceRef="Split_Task_build_output_authoring_build" targetRef="Join_Task_release_authoring_version_folder" />
-    <bpmn:sequenceFlow id="Flow_45" sourceRef="Split_Task_experiment_verification_comparison" targetRef="Join_Task_release_authoring_version_folder" />
-    <bpmn:sequenceFlow id="Flow_46" sourceRef="Split_Task_build_output_verification_scripted_test" targetRef="Join_Task_release_authoring_version_folder" />
-    <bpmn:sequenceFlow id="Flow_47" sourceRef="Task_build_output_verification_hands_on_use" targetRef="Join_Task_release_authoring_version_folder" />
-    <bpmn:sequenceFlow id="Flow_48" sourceRef="Task_release_authoring_version_folder" targetRef="Task_release_authoring_commit_push" />
-    <bpmn:sequenceFlow id="Flow_49" sourceRef="Split_Task_release_authoring_commit_push" targetRef="Task_release_authoring_github_release" />
-    <bpmn:sequenceFlow id="Flow_50" sourceRef="Task_release_authoring_github_release" targetRef="End_Task_release_authoring_github_release" />
-    <bpmn:sequenceFlow id="Flow_51" sourceRef="Split_Task_experiment_verification_comparison" targetRef="Join_Task_release_verification_report" />
-    <bpmn:sequenceFlow id="Flow_52" sourceRef="Split_Task_build_output_verification_scripted_test" targetRef="Join_Task_release_verification_report" />
-    <bpmn:sequenceFlow id="Flow_53" sourceRef="Split_Task_release_authoring_commit_push" targetRef="Join_Task_release_verification_report" />
-    <bpmn:sequenceFlow id="Flow_54" sourceRef="Task_release_verification_report" targetRef="End_Task_release_verification_report" />
-    <bpmn:sequenceFlow id="Flow_55" name="재입력" sourceRef="Task_build_output_verification_hands_on_use" targetRef="Task_build_output_authoring_page_edit" />
-    <bpmn:sequenceFlow id="Flow_56" name="재입력" sourceRef="Task_experiment_verification_solo_run" targetRef="Task_experiment_analysis_run_trace" />
-    <bpmn:sequenceFlow id="Flow_57" name="재입력" sourceRef="Task_release_verification_report" targetRef="Task_note_analysis_request_reading" />
-    <bpmn:sequenceFlow id="Flow_58" name="재입력" sourceRef="Task_note_verification_tree_check" targetRef="Task_note_authoring_tree_edit" />
-    <bpmn:sequenceFlow id="Flow_59" name="재입력" sourceRef="Task_experiment_verification_apply_decision" targetRef="Task_note_authoring_tree_edit" />
+    <bpmn:sequenceFlow id="Flow_6" sourceRef="Join_Task_experiment_verification_solo_run" targetRef="Task_experiment_verification_solo_run" />
+    <bpmn:sequenceFlow id="Flow_7" sourceRef="Task_experiment_verification_solo_run" targetRef="Split_Task_experiment_verification_solo_run" />
+    <bpmn:sequenceFlow id="Flow_8" sourceRef="Join_Task_experiment_verification_comparison" targetRef="Task_experiment_verification_comparison" />
+    <bpmn:sequenceFlow id="Flow_9" sourceRef="Task_experiment_verification_comparison" targetRef="Split_Task_experiment_verification_comparison" />
+    <bpmn:sequenceFlow id="Flow_10" sourceRef="Task_note_authoring_v1_reflection" targetRef="Split_Task_note_authoring_v1_reflection" />
+    <bpmn:sequenceFlow id="Flow_11" sourceRef="Join_Task_build_output_authoring_build" targetRef="Task_build_output_authoring_build" />
+    <bpmn:sequenceFlow id="Flow_12" sourceRef="Task_build_output_authoring_build" targetRef="Split_Task_build_output_authoring_build" />
+    <bpmn:sequenceFlow id="Flow_13" sourceRef="Task_build_output_verification_scripted_test" targetRef="Split_Task_build_output_verification_scripted_test" />
+    <bpmn:sequenceFlow id="Flow_14" sourceRef="Join_Task_release_authoring_version_folder" targetRef="Task_release_authoring_version_folder" />
+    <bpmn:sequenceFlow id="Flow_15" sourceRef="Task_release_authoring_commit_push" targetRef="Split_Task_release_authoring_commit_push" />
+    <bpmn:sequenceFlow id="Flow_16" sourceRef="Join_Task_release_verification_report" targetRef="Task_release_verification_report" />
+    <bpmn:sequenceFlow id="Flow_17" sourceRef="Start_Task_note_analysis_request_reading_0" targetRef="Task_note_analysis_request_reading" />
+    <bpmn:sequenceFlow id="Flow_18" sourceRef="Split_Task_note_analysis_request_reading" targetRef="Task_note_analysis_theory_search" />
+    <bpmn:sequenceFlow id="Flow_19" sourceRef="Split_Task_note_analysis_request_reading" targetRef="Task_experiment_analysis_run_trace" />
+    <bpmn:sequenceFlow id="Flow_20" sourceRef="Split_Task_note_analysis_request_reading" targetRef="Task_build_output_authoring_page_edit" />
+    <bpmn:sequenceFlow id="Flow_21" sourceRef="Split_Task_note_analysis_request_reading" targetRef="Join_Task_note_authoring_tree_edit" />
+    <bpmn:sequenceFlow id="Flow_22" sourceRef="Split_Task_note_analysis_theory_search" targetRef="Join_Task_note_authoring_tree_edit" />
+    <bpmn:sequenceFlow id="Flow_23" sourceRef="Split_Task_experiment_analysis_run_trace" targetRef="Task_experiment_authoring_program_edit" />
+    <bpmn:sequenceFlow id="Flow_24" sourceRef="Split_Task_note_authoring_tree_edit" targetRef="Task_note_verification_tree_check" />
+    <bpmn:sequenceFlow id="Flow_25" sourceRef="Task_note_verification_tree_check" targetRef="End_Task_note_verification_tree_check" />
+    <bpmn:sequenceFlow id="Flow_26" sourceRef="Split_Task_experiment_analysis_run_trace" targetRef="Join_Task_experiment_design_variant_design" />
+    <bpmn:sequenceFlow id="Flow_27" sourceRef="Split_Task_note_analysis_theory_search" targetRef="Join_Task_experiment_design_variant_design" />
+    <bpmn:sequenceFlow id="Flow_28" sourceRef="Split_Task_note_authoring_tree_edit" targetRef="Join_Task_experiment_design_variant_design" />
+    <bpmn:sequenceFlow id="Flow_29" sourceRef="Task_experiment_design_variant_design" targetRef="Join_Task_experiment_verification_solo_run" />
+    <bpmn:sequenceFlow id="Flow_30" sourceRef="Task_experiment_authoring_program_edit" targetRef="Join_Task_experiment_verification_solo_run" />
+    <bpmn:sequenceFlow id="Flow_31" sourceRef="Split_Task_experiment_verification_solo_run" targetRef="Task_experiment_verification_grading" />
+    <bpmn:sequenceFlow id="Flow_32" sourceRef="Split_Task_experiment_verification_solo_run" targetRef="Join_Task_experiment_verification_comparison" />
+    <bpmn:sequenceFlow id="Flow_33" sourceRef="Task_experiment_verification_grading" targetRef="Join_Task_experiment_verification_comparison" />
+    <bpmn:sequenceFlow id="Flow_34" sourceRef="Split_Task_experiment_verification_comparison" targetRef="Task_experiment_verification_apply_decision" />
+    <bpmn:sequenceFlow id="Flow_35" sourceRef="Task_experiment_verification_apply_decision" targetRef="Task_note_authoring_v0_reflection" />
+    <bpmn:sequenceFlow id="Flow_36" sourceRef="Task_note_authoring_v0_reflection" targetRef="Task_note_authoring_v1_reflection" />
+    <bpmn:sequenceFlow id="Flow_37" sourceRef="Split_Task_note_authoring_v1_reflection" targetRef="Task_note_authoring_doc_sync" />
+    <bpmn:sequenceFlow id="Flow_38" sourceRef="Task_note_authoring_doc_sync" targetRef="End_Task_note_authoring_doc_sync" />
+    <bpmn:sequenceFlow id="Flow_39" sourceRef="Split_Task_note_authoring_v1_reflection" targetRef="Join_Task_build_output_authoring_build" />
+    <bpmn:sequenceFlow id="Flow_40" sourceRef="Task_build_output_authoring_page_edit" targetRef="Join_Task_build_output_authoring_build" />
+    <bpmn:sequenceFlow id="Flow_41" sourceRef="Split_Task_build_output_authoring_build" targetRef="Task_build_output_verification_hands_on_use" />
+    <bpmn:sequenceFlow id="Flow_42" sourceRef="Split_Task_build_output_authoring_build" targetRef="Task_build_output_verification_scripted_test" />
+    <bpmn:sequenceFlow id="Flow_43" sourceRef="Split_Task_build_output_authoring_build" targetRef="Task_release_authoring_artifact_update" />
+    <bpmn:sequenceFlow id="Flow_44" sourceRef="Task_release_authoring_artifact_update" targetRef="End_Task_release_authoring_artifact_update" />
+    <bpmn:sequenceFlow id="Flow_45" sourceRef="Split_Task_build_output_authoring_build" targetRef="Task_release_authoring_skill_export" />
+    <bpmn:sequenceFlow id="Flow_46" sourceRef="Split_Task_note_authoring_v1_reflection" targetRef="Join_Task_release_authoring_version_folder" />
+    <bpmn:sequenceFlow id="Flow_47" sourceRef="Split_Task_build_output_authoring_build" targetRef="Join_Task_release_authoring_version_folder" />
+    <bpmn:sequenceFlow id="Flow_48" sourceRef="Split_Task_experiment_verification_comparison" targetRef="Join_Task_release_authoring_version_folder" />
+    <bpmn:sequenceFlow id="Flow_49" sourceRef="Split_Task_build_output_verification_scripted_test" targetRef="Join_Task_release_authoring_version_folder" />
+    <bpmn:sequenceFlow id="Flow_50" sourceRef="Task_build_output_verification_hands_on_use" targetRef="Join_Task_release_authoring_version_folder" />
+    <bpmn:sequenceFlow id="Flow_51" sourceRef="Task_release_authoring_version_folder" targetRef="Task_release_authoring_commit_push" />
+    <bpmn:sequenceFlow id="Flow_52" sourceRef="Split_Task_release_authoring_commit_push" targetRef="Task_release_authoring_github_release" />
+    <bpmn:sequenceFlow id="Flow_53" sourceRef="Task_release_authoring_github_release" targetRef="End_Task_release_authoring_github_release" />
+    <bpmn:sequenceFlow id="Flow_54" sourceRef="Split_Task_experiment_verification_comparison" targetRef="Join_Task_release_verification_report" />
+    <bpmn:sequenceFlow id="Flow_55" sourceRef="Split_Task_build_output_verification_scripted_test" targetRef="Join_Task_release_verification_report" />
+    <bpmn:sequenceFlow id="Flow_56" sourceRef="Split_Task_release_authoring_commit_push" targetRef="Join_Task_release_verification_report" />
+    <bpmn:sequenceFlow id="Flow_57" sourceRef="Task_release_authoring_skill_export" targetRef="Join_Task_release_verification_report" />
+    <bpmn:sequenceFlow id="Flow_58" sourceRef="Task_release_verification_report" targetRef="End_Task_release_verification_report" />
+    <bpmn:sequenceFlow id="Flow_59" name="재입력" sourceRef="Task_build_output_verification_hands_on_use" targetRef="Task_build_output_authoring_page_edit" />
+    <bpmn:sequenceFlow id="Flow_60" name="재입력" sourceRef="Task_experiment_verification_solo_run" targetRef="Task_experiment_analysis_run_trace" />
+    <bpmn:sequenceFlow id="Flow_61" name="재입력" sourceRef="Task_note_authoring_v0_reflection" targetRef="Task_experiment_design_variant_design" />
+    <bpmn:sequenceFlow id="Flow_62" name="재입력" sourceRef="Task_release_verification_report" targetRef="Task_note_analysis_request_reading" />
+    <bpmn:sequenceFlow id="Flow_63" name="재입력" sourceRef="Task_note_verification_tree_check" targetRef="Task_note_authoring_tree_edit" />
   </bpmn:process>
   <bpmndi:BPMNDiagram id="Diagram_qna_builder_work_process">
     <bpmndi:BPMNPlane id="Plane_qna_builder_work_process" bpmnElement="Collaboration_qna_builder_work_process">
       <bpmndi:BPMNShape id="Participant_qna_builder_work_process_di" bpmnElement="Participant_qna_builder_work_process" isHorizontal="true" bioc:stroke="#d9dce1">
-        <dc:Bounds x="0" y="0" width="4172" height="2772" />
+        <dc:Bounds x="0" y="0" width="5862" height="2970" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_note_di" bpmnElement="Lane_note" isHorizontal="true" bioc:stroke="#d9dce1">
-        <dc:Bounds x="30" y="0" width="4142" height="752" />
+        <dc:Bounds x="30" y="0" width="5832" height="736" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_note_analysis_di" bpmnElement="Lane_note_analysis" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="1" width="4111" height="307" />
+        <dc:Bounds x="60" y="1" width="5801" height="307" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_note_authoring_di" bpmnElement="Lane_note_authoring" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="308" width="4111" height="230" />
+        <dc:Bounds x="60" y="308" width="5801" height="214" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_note_verification_di" bpmnElement="Lane_note_verification" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="538" width="4111" height="213" />
+        <dc:Bounds x="60" y="522" width="5801" height="213" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_experiment_di" bpmnElement="Lane_experiment" isHorizontal="true" bioc:stroke="#d9dce1">
-        <dc:Bounds x="30" y="752" width="4142" height="950" />
+        <dc:Bounds x="30" y="736" width="5832" height="950" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_experiment_analysis_di" bpmnElement="Lane_experiment_analysis" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="753" width="4111" height="221" />
+        <dc:Bounds x="60" y="737" width="5801" height="221" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_experiment_design_di" bpmnElement="Lane_experiment_design" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="974" width="4111" height="206" />
+        <dc:Bounds x="60" y="958" width="5801" height="214" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_experiment_authoring_di" bpmnElement="Lane_experiment_authoring" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="1180" width="4111" height="214" />
+        <dc:Bounds x="60" y="1172" width="5801" height="214" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_experiment_verification_di" bpmnElement="Lane_experiment_verification" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="1394" width="4111" height="307" />
+        <dc:Bounds x="60" y="1386" width="5801" height="299" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_build_output_di" bpmnElement="Lane_build_output" isHorizontal="true" bioc:stroke="#d9dce1">
-        <dc:Bounds x="30" y="1702" width="4142" height="650" />
+        <dc:Bounds x="30" y="1686" width="5832" height="650" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_build_output_authoring_di" bpmnElement="Lane_build_output_authoring" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="1703" width="4111" height="221" />
+        <dc:Bounds x="60" y="1687" width="5801" height="221" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_build_output_verification_di" bpmnElement="Lane_build_output_verification" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="1924" width="4111" height="427" />
+        <dc:Bounds x="60" y="1908" width="5801" height="427" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_release_di" bpmnElement="Lane_release" isHorizontal="true" bioc:stroke="#d9dce1">
-        <dc:Bounds x="30" y="2352" width="4142" height="420" />
+        <dc:Bounds x="30" y="2336" width="5832" height="634" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_release_authoring_di" bpmnElement="Lane_release_authoring" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="2353" width="4111" height="205" />
+        <dc:Bounds x="60" y="2337" width="5801" height="419" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Lane_release_verification_di" bpmnElement="Lane_release_verification" isHorizontal="true" bioc:stroke="#eceef1">
-        <dc:Bounds x="60" y="2558" width="4111" height="213" />
+        <dc:Bounds x="60" y="2756" width="5801" height="213" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Start_Task_note_analysis_request_reading_0_di" bpmnElement="Start_Task_note_analysis_request_reading_0">
         <dc:Bounds x="232" y="146" width="36" height="36" />
@@ -926,79 +1020,85 @@
         <dc:Bounds x="816" y="124" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_experiment_analysis_run_trace_di" bpmnElement="Task_experiment_analysis_run_trace">
-        <dc:Bounds x="816" y="790" width="196" height="80" />
+        <dc:Bounds x="816" y="774" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_build_output_authoring_page_edit_di" bpmnElement="Task_build_output_authoring_page_edit">
-        <dc:Bounds x="816" y="1740" width="196" height="80" />
+        <dc:Bounds x="816" y="1724" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_note_authoring_tree_edit_di" bpmnElement="Task_note_authoring_tree_edit">
-        <dc:Bounds x="1160" y="354" width="196" height="80" />
+        <dc:Bounds x="1160" y="338" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_experiment_authoring_program_edit_di" bpmnElement="Task_experiment_authoring_program_edit">
-        <dc:Bounds x="1160" y="1210" width="196" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_note_authoring_doc_sync_di" bpmnElement="Task_note_authoring_doc_sync">
-        <dc:Bounds x="1534" y="354" width="196" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_Task_note_authoring_doc_sync_di" bpmnElement="End_Task_note_authoring_doc_sync">
-        <dc:Bounds x="1958" y="376" width="36" height="36" />
+        <dc:Bounds x="1160" y="1202" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_note_verification_tree_check_di" bpmnElement="Task_note_verification_tree_check">
-        <dc:Bounds x="1534" y="568" width="196" height="80" />
+        <dc:Bounds x="1524" y="552" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Task_note_verification_tree_check_di" bpmnElement="End_Task_note_verification_tree_check">
-        <dc:Bounds x="1958" y="590" width="36" height="36" />
+        <dc:Bounds x="1948" y="574" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_experiment_design_variant_design_di" bpmnElement="Task_experiment_design_variant_design">
-        <dc:Bounds x="1534" y="996" width="196" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_build_output_authoring_build_di" bpmnElement="Task_build_output_authoring_build">
-        <dc:Bounds x="1534" y="1740" width="196" height="80" />
+        <dc:Bounds x="1524" y="988" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_experiment_verification_solo_run_di" bpmnElement="Task_experiment_verification_solo_run">
-        <dc:Bounds x="1878" y="1518" width="196" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_build_output_verification_hands_on_use_di" bpmnElement="Task_build_output_verification_hands_on_use">
-        <dc:Bounds x="1878" y="1954" width="196" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_build_output_verification_scripted_test_di" bpmnElement="Task_build_output_verification_scripted_test">
-        <dc:Bounds x="1878" y="2168" width="196" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Task_release_authoring_artifact_update_di" bpmnElement="Task_release_authoring_artifact_update">
-        <dc:Bounds x="1878" y="2374" width="196" height="80" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_Task_release_authoring_artifact_update_di" bpmnElement="End_Task_release_authoring_artifact_update">
-        <dc:Bounds x="2292" y="2396" width="36" height="36" />
+        <dc:Bounds x="1868" y="1502" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_experiment_verification_grading_di" bpmnElement="Task_experiment_verification_grading">
-        <dc:Bounds x="2212" y="1518" width="196" height="80" />
+        <dc:Bounds x="2202" y="1502" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_experiment_verification_comparison_di" bpmnElement="Task_experiment_verification_comparison">
-        <dc:Bounds x="2546" y="1518" width="196" height="80" />
+        <dc:Bounds x="2536" y="1502" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_experiment_verification_apply_decision_di" bpmnElement="Task_experiment_verification_apply_decision">
-        <dc:Bounds x="2920" y="1518" width="196" height="80" />
+        <dc:Bounds x="2870" y="1502" width="196" height="80" />
       </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="End_Task_experiment_verification_apply_decision_di" bpmnElement="End_Task_experiment_verification_apply_decision">
-        <dc:Bounds x="3320" y="1540" width="36" height="36" />
+      <bpmndi:BPMNShape id="Task_note_authoring_v0_reflection_di" bpmnElement="Task_note_authoring_v0_reflection">
+        <dc:Bounds x="3204" y="338" width="196" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_note_authoring_v1_reflection_di" bpmnElement="Task_note_authoring_v1_reflection">
+        <dc:Bounds x="3524" y="338" width="196" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_note_authoring_doc_sync_di" bpmnElement="Task_note_authoring_doc_sync">
+        <dc:Bounds x="3868" y="338" width="196" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Task_note_authoring_doc_sync_di" bpmnElement="End_Task_note_authoring_doc_sync">
+        <dc:Bounds x="4282" y="360" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_build_output_authoring_build_di" bpmnElement="Task_build_output_authoring_build">
+        <dc:Bounds x="3868" y="1724" width="196" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_build_output_verification_hands_on_use_di" bpmnElement="Task_build_output_verification_hands_on_use">
+        <dc:Bounds x="4202" y="1938" width="196" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_build_output_verification_scripted_test_di" bpmnElement="Task_build_output_verification_scripted_test">
+        <dc:Bounds x="4202" y="2152" width="196" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_release_authoring_artifact_update_di" bpmnElement="Task_release_authoring_artifact_update">
+        <dc:Bounds x="4202" y="2358" width="196" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Task_release_authoring_artifact_update_di" bpmnElement="End_Task_release_authoring_artifact_update">
+        <dc:Bounds x="4666" y="2380" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_release_authoring_skill_export_di" bpmnElement="Task_release_authoring_skill_export">
+        <dc:Bounds x="4202" y="2572" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_release_authoring_version_folder_di" bpmnElement="Task_release_authoring_version_folder">
-        <dc:Bounds x="2920" y="2374" width="196" height="80" />
+        <dc:Bounds x="4586" y="2572" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_release_authoring_commit_push_di" bpmnElement="Task_release_authoring_commit_push">
-        <dc:Bounds x="3240" y="2374" width="196" height="80" />
+        <dc:Bounds x="4920" y="2358" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_release_authoring_github_release_di" bpmnElement="Task_release_authoring_github_release">
-        <dc:Bounds x="3594" y="2374" width="196" height="80" />
+        <dc:Bounds x="5284" y="2358" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Task_release_authoring_github_release_di" bpmnElement="End_Task_release_authoring_github_release">
-        <dc:Bounds x="3994" y="2396" width="36" height="36" />
+        <dc:Bounds x="5684" y="2380" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Task_release_verification_report_di" bpmnElement="Task_release_verification_report">
-        <dc:Bounds x="3594" y="2588" width="196" height="80" />
+        <dc:Bounds x="5284" y="2786" width="196" height="80" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="End_Task_release_verification_report_di" bpmnElement="End_Task_release_verification_report">
-        <dc:Bounds x="3994" y="2610" width="36" height="36" />
+        <dc:Bounds x="5684" y="2808" width="36" height="36" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Split_Task_note_analysis_request_reading_di" bpmnElement="Split_Task_note_analysis_request_reading">
         <dc:Bounds x="680" y="144" width="40" height="40" />
@@ -1007,46 +1107,49 @@
         <dc:Bounds x="1024" y="144" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Split_Task_experiment_analysis_run_trace_di" bpmnElement="Split_Task_experiment_analysis_run_trace">
-        <dc:Bounds x="1024" y="810" width="40" height="40" />
+        <dc:Bounds x="1024" y="794" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Join_Task_note_authoring_tree_edit_di" bpmnElement="Join_Task_note_authoring_tree_edit">
-        <dc:Bounds x="1108" y="374" width="40" height="40" />
+        <dc:Bounds x="1108" y="358" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Split_Task_note_authoring_tree_edit_di" bpmnElement="Split_Task_note_authoring_tree_edit">
-        <dc:Bounds x="1368" y="374" width="40" height="40" />
+        <dc:Bounds x="1368" y="358" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Join_Task_experiment_design_variant_design_di" bpmnElement="Join_Task_experiment_design_variant_design">
-        <dc:Bounds x="1482" y="1016" width="40" height="40" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Join_Task_build_output_authoring_build_di" bpmnElement="Join_Task_build_output_authoring_build">
-        <dc:Bounds x="1482" y="1760" width="40" height="40" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Split_Task_build_output_authoring_build_di" bpmnElement="Split_Task_build_output_authoring_build">
-        <dc:Bounds x="1742" y="1760" width="40" height="40" />
+        <dc:Bounds x="1472" y="1008" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Join_Task_experiment_verification_solo_run_di" bpmnElement="Join_Task_experiment_verification_solo_run">
-        <dc:Bounds x="1826" y="1538" width="40" height="40" />
+        <dc:Bounds x="1816" y="1522" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Split_Task_experiment_verification_solo_run_di" bpmnElement="Split_Task_experiment_verification_solo_run">
-        <dc:Bounds x="2086" y="1538" width="40" height="40" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNShape id="Split_Task_build_output_verification_scripted_test_di" bpmnElement="Split_Task_build_output_verification_scripted_test">
-        <dc:Bounds x="2086" y="2188" width="40" height="40" />
+        <dc:Bounds x="2076" y="1522" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Join_Task_experiment_verification_comparison_di" bpmnElement="Join_Task_experiment_verification_comparison">
-        <dc:Bounds x="2494" y="1538" width="40" height="40" />
+        <dc:Bounds x="2484" y="1522" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Split_Task_experiment_verification_comparison_di" bpmnElement="Split_Task_experiment_verification_comparison">
-        <dc:Bounds x="2754" y="1538" width="40" height="40" />
+        <dc:Bounds x="2744" y="1522" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Split_Task_note_authoring_v1_reflection_di" bpmnElement="Split_Task_note_authoring_v1_reflection">
+        <dc:Bounds x="3732" y="358" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Join_Task_build_output_authoring_build_di" bpmnElement="Join_Task_build_output_authoring_build">
+        <dc:Bounds x="3816" y="1744" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Split_Task_build_output_authoring_build_di" bpmnElement="Split_Task_build_output_authoring_build">
+        <dc:Bounds x="4076" y="1744" width="40" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Split_Task_build_output_verification_scripted_test_di" bpmnElement="Split_Task_build_output_verification_scripted_test">
+        <dc:Bounds x="4410" y="2172" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Join_Task_release_authoring_version_folder_di" bpmnElement="Join_Task_release_authoring_version_folder">
-        <dc:Bounds x="2868" y="2394" width="40" height="40" />
+        <dc:Bounds x="4534" y="2592" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Split_Task_release_authoring_commit_push_di" bpmnElement="Split_Task_release_authoring_commit_push">
-        <dc:Bounds x="3448" y="2394" width="40" height="40" />
+        <dc:Bounds x="5128" y="2378" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Join_Task_release_verification_report_di" bpmnElement="Join_Task_release_verification_report">
-        <dc:Bounds x="3542" y="2608" width="40" height="40" />
+        <dc:Bounds x="5232" y="2806" width="40" height="40" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNShape id="Ext_Task_note_analysis_request_reading_0_di" bpmnElement="Ext_Task_note_analysis_request_reading_0">
         <dc:Bounds x="482" y="40" width="36" height="46" />
@@ -1073,164 +1176,185 @@
         <di:waypoint x="844" y="224" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_experiment_analysis_run_trace_0_di" bpmnElement="Data_Task_experiment_analysis_run_trace_0">
-        <dc:Bounds x="826" y="890" width="36" height="46" />
+        <dc:Bounds x="826" y="874" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_experiment_analysis_run_trace_0_Association_di" bpmnElement="Data_Task_experiment_analysis_run_trace_0_Association">
-        <di:waypoint x="844" y="870" />
-        <di:waypoint x="844" y="890" />
+        <di:waypoint x="844" y="854" />
+        <di:waypoint x="844" y="874" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_build_output_authoring_page_edit_0_di" bpmnElement="Data_Task_build_output_authoring_page_edit_0">
-        <dc:Bounds x="826" y="1840" width="36" height="46" />
+        <dc:Bounds x="826" y="1824" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_build_output_authoring_page_edit_0_Association_di" bpmnElement="Data_Task_build_output_authoring_page_edit_0_Association">
-        <di:waypoint x="844" y="1820" />
-        <di:waypoint x="844" y="1840" />
+        <di:waypoint x="844" y="1804" />
+        <di:waypoint x="844" y="1824" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_note_authoring_tree_edit_0_di" bpmnElement="Data_Task_note_authoring_tree_edit_0">
-        <dc:Bounds x="1170" y="454" width="36" height="46" />
+        <dc:Bounds x="1170" y="438" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_note_authoring_tree_edit_0_Association_di" bpmnElement="Data_Task_note_authoring_tree_edit_0_Association">
-        <di:waypoint x="1188" y="434" />
-        <di:waypoint x="1188" y="454" />
+        <di:waypoint x="1188" y="418" />
+        <di:waypoint x="1188" y="438" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_experiment_authoring_program_edit_0_di" bpmnElement="Data_Task_experiment_authoring_program_edit_0">
-        <dc:Bounds x="1170" y="1310" width="36" height="46" />
+        <dc:Bounds x="1170" y="1302" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_experiment_authoring_program_edit_0_Association_di" bpmnElement="Data_Task_experiment_authoring_program_edit_0_Association">
-        <di:waypoint x="1188" y="1290" />
-        <di:waypoint x="1188" y="1310" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="Data_Task_note_authoring_doc_sync_0_di" bpmnElement="Data_Task_note_authoring_doc_sync_0">
-        <dc:Bounds x="1544" y="454" width="36" height="46" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Data_Task_note_authoring_doc_sync_0_Association_di" bpmnElement="Data_Task_note_authoring_doc_sync_0_Association">
-        <di:waypoint x="1562" y="434" />
-        <di:waypoint x="1562" y="454" />
+        <di:waypoint x="1188" y="1282" />
+        <di:waypoint x="1188" y="1302" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_note_verification_tree_check_0_di" bpmnElement="Data_Task_note_verification_tree_check_0">
-        <dc:Bounds x="1544" y="668" width="36" height="46" />
+        <dc:Bounds x="1534" y="652" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_note_verification_tree_check_0_Association_di" bpmnElement="Data_Task_note_verification_tree_check_0_Association">
-        <di:waypoint x="1562" y="648" />
-        <di:waypoint x="1562" y="668" />
+        <di:waypoint x="1552" y="632" />
+        <di:waypoint x="1552" y="652" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_experiment_design_variant_design_0_di" bpmnElement="Data_Task_experiment_design_variant_design_0">
-        <dc:Bounds x="1544" y="1096" width="36" height="46" />
+        <dc:Bounds x="1534" y="1088" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_experiment_design_variant_design_0_Association_di" bpmnElement="Data_Task_experiment_design_variant_design_0_Association">
-        <di:waypoint x="1562" y="1076" />
-        <di:waypoint x="1562" y="1096" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="Data_Task_build_output_authoring_build_0_di" bpmnElement="Data_Task_build_output_authoring_build_0">
-        <dc:Bounds x="1544" y="1840" width="36" height="46" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Data_Task_build_output_authoring_build_0_Association_di" bpmnElement="Data_Task_build_output_authoring_build_0_Association">
-        <di:waypoint x="1562" y="1820" />
-        <di:waypoint x="1562" y="1840" />
+        <di:waypoint x="1552" y="1068" />
+        <di:waypoint x="1552" y="1088" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Ext_Task_experiment_verification_solo_run_0_di" bpmnElement="Ext_Task_experiment_verification_solo_run_0">
-        <dc:Bounds x="1888" y="1434" width="36" height="46" />
+        <dc:Bounds x="1878" y="1418" width="36" height="46" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="1861" y="1415" width="90" height="14" />
+          <dc:Bounds x="1851" y="1399" width="90" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Ext_Task_experiment_verification_solo_run_0_Association_di" bpmnElement="Ext_Task_experiment_verification_solo_run_0_Association">
-        <di:waypoint x="1906" y="1480" />
-        <di:waypoint x="1906" y="1518" />
+        <di:waypoint x="1896" y="1464" />
+        <di:waypoint x="1896" y="1502" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_experiment_verification_solo_run_0_di" bpmnElement="Data_Task_experiment_verification_solo_run_0">
-        <dc:Bounds x="1888" y="1618" width="36" height="46" />
+        <dc:Bounds x="1878" y="1602" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_experiment_verification_solo_run_0_Association_di" bpmnElement="Data_Task_experiment_verification_solo_run_0_Association">
-        <di:waypoint x="1906" y="1598" />
-        <di:waypoint x="1906" y="1618" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="Data_Task_build_output_verification_hands_on_use_0_di" bpmnElement="Data_Task_build_output_verification_hands_on_use_0">
-        <dc:Bounds x="1888" y="2054" width="36" height="46" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Data_Task_build_output_verification_hands_on_use_0_Association_di" bpmnElement="Data_Task_build_output_verification_hands_on_use_0_Association">
-        <di:waypoint x="1906" y="2034" />
-        <di:waypoint x="1906" y="2054" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="Data_Task_build_output_verification_hands_on_use_1_di" bpmnElement="Data_Task_build_output_verification_hands_on_use_1">
-        <dc:Bounds x="1982" y="2054" width="36" height="46" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Data_Task_build_output_verification_hands_on_use_1_Association_di" bpmnElement="Data_Task_build_output_verification_hands_on_use_1_Association">
-        <di:waypoint x="2000" y="2034" />
-        <di:waypoint x="2000" y="2054" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="Data_Task_build_output_verification_scripted_test_0_di" bpmnElement="Data_Task_build_output_verification_scripted_test_0">
-        <dc:Bounds x="1888" y="2268" width="36" height="46" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Data_Task_build_output_verification_scripted_test_0_Association_di" bpmnElement="Data_Task_build_output_verification_scripted_test_0_Association">
-        <di:waypoint x="1906" y="2248" />
-        <di:waypoint x="1906" y="2268" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNShape id="Data_Task_release_authoring_artifact_update_0_di" bpmnElement="Data_Task_release_authoring_artifact_update_0">
-        <dc:Bounds x="1888" y="2474" width="36" height="46" />
-      </bpmndi:BPMNShape>
-      <bpmndi:BPMNEdge id="Data_Task_release_authoring_artifact_update_0_Association_di" bpmnElement="Data_Task_release_authoring_artifact_update_0_Association">
-        <di:waypoint x="1906" y="2454" />
-        <di:waypoint x="1906" y="2474" />
+        <di:waypoint x="1896" y="1582" />
+        <di:waypoint x="1896" y="1602" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Ext_Task_experiment_verification_grading_0_di" bpmnElement="Ext_Task_experiment_verification_grading_0">
-        <dc:Bounds x="2222" y="1434" width="36" height="46" />
+        <dc:Bounds x="2212" y="1418" width="36" height="46" />
         <bpmndi:BPMNLabel>
-          <dc:Bounds x="2195" y="1415" width="90" height="14" />
+          <dc:Bounds x="2185" y="1399" width="90" height="14" />
         </bpmndi:BPMNLabel>
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Ext_Task_experiment_verification_grading_0_Association_di" bpmnElement="Ext_Task_experiment_verification_grading_0_Association">
-        <di:waypoint x="2240" y="1480" />
-        <di:waypoint x="2240" y="1518" />
+        <di:waypoint x="2230" y="1464" />
+        <di:waypoint x="2230" y="1502" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_experiment_verification_grading_0_di" bpmnElement="Data_Task_experiment_verification_grading_0">
-        <dc:Bounds x="2222" y="1618" width="36" height="46" />
+        <dc:Bounds x="2212" y="1602" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_experiment_verification_grading_0_Association_di" bpmnElement="Data_Task_experiment_verification_grading_0_Association">
-        <di:waypoint x="2240" y="1598" />
-        <di:waypoint x="2240" y="1618" />
+        <di:waypoint x="2230" y="1582" />
+        <di:waypoint x="2230" y="1602" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_experiment_verification_comparison_0_di" bpmnElement="Data_Task_experiment_verification_comparison_0">
-        <dc:Bounds x="2556" y="1618" width="36" height="46" />
+        <dc:Bounds x="2546" y="1602" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_experiment_verification_comparison_0_Association_di" bpmnElement="Data_Task_experiment_verification_comparison_0_Association">
-        <di:waypoint x="2574" y="1598" />
-        <di:waypoint x="2574" y="1618" />
+        <di:waypoint x="2564" y="1582" />
+        <di:waypoint x="2564" y="1602" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_experiment_verification_apply_decision_0_di" bpmnElement="Data_Task_experiment_verification_apply_decision_0">
-        <dc:Bounds x="2930" y="1618" width="36" height="46" />
+        <dc:Bounds x="2880" y="1602" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_experiment_verification_apply_decision_0_Association_di" bpmnElement="Data_Task_experiment_verification_apply_decision_0_Association">
-        <di:waypoint x="2948" y="1598" />
-        <di:waypoint x="2948" y="1618" />
+        <di:waypoint x="2898" y="1582" />
+        <di:waypoint x="2898" y="1602" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_note_authoring_v0_reflection_0_di" bpmnElement="Data_Task_note_authoring_v0_reflection_0">
+        <dc:Bounds x="3214" y="438" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_note_authoring_v0_reflection_0_Association_di" bpmnElement="Data_Task_note_authoring_v0_reflection_0_Association">
+        <di:waypoint x="3232" y="418" />
+        <di:waypoint x="3232" y="438" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_note_authoring_v1_reflection_0_di" bpmnElement="Data_Task_note_authoring_v1_reflection_0">
+        <dc:Bounds x="3534" y="438" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_note_authoring_v1_reflection_0_Association_di" bpmnElement="Data_Task_note_authoring_v1_reflection_0_Association">
+        <di:waypoint x="3552" y="418" />
+        <di:waypoint x="3552" y="438" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_note_authoring_doc_sync_0_di" bpmnElement="Data_Task_note_authoring_doc_sync_0">
+        <dc:Bounds x="3878" y="438" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_note_authoring_doc_sync_0_Association_di" bpmnElement="Data_Task_note_authoring_doc_sync_0_Association">
+        <di:waypoint x="3896" y="418" />
+        <di:waypoint x="3896" y="438" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_build_output_authoring_build_0_di" bpmnElement="Data_Task_build_output_authoring_build_0">
+        <dc:Bounds x="3878" y="1824" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_build_output_authoring_build_0_Association_di" bpmnElement="Data_Task_build_output_authoring_build_0_Association">
+        <di:waypoint x="3896" y="1804" />
+        <di:waypoint x="3896" y="1824" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_build_output_verification_hands_on_use_0_di" bpmnElement="Data_Task_build_output_verification_hands_on_use_0">
+        <dc:Bounds x="4212" y="2038" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_build_output_verification_hands_on_use_0_Association_di" bpmnElement="Data_Task_build_output_verification_hands_on_use_0_Association">
+        <di:waypoint x="4230" y="2018" />
+        <di:waypoint x="4230" y="2038" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_build_output_verification_hands_on_use_1_di" bpmnElement="Data_Task_build_output_verification_hands_on_use_1">
+        <dc:Bounds x="4306" y="2038" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_build_output_verification_hands_on_use_1_Association_di" bpmnElement="Data_Task_build_output_verification_hands_on_use_1_Association">
+        <di:waypoint x="4324" y="2018" />
+        <di:waypoint x="4324" y="2038" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_build_output_verification_scripted_test_0_di" bpmnElement="Data_Task_build_output_verification_scripted_test_0">
+        <dc:Bounds x="4212" y="2252" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_build_output_verification_scripted_test_0_Association_di" bpmnElement="Data_Task_build_output_verification_scripted_test_0_Association">
+        <di:waypoint x="4230" y="2232" />
+        <di:waypoint x="4230" y="2252" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_release_authoring_artifact_update_0_di" bpmnElement="Data_Task_release_authoring_artifact_update_0">
+        <dc:Bounds x="4212" y="2458" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_release_authoring_artifact_update_0_Association_di" bpmnElement="Data_Task_release_authoring_artifact_update_0_Association">
+        <di:waypoint x="4230" y="2438" />
+        <di:waypoint x="4230" y="2458" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="Data_Task_release_authoring_skill_export_0_di" bpmnElement="Data_Task_release_authoring_skill_export_0">
+        <dc:Bounds x="4212" y="2672" width="36" height="46" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Data_Task_release_authoring_skill_export_0_Association_di" bpmnElement="Data_Task_release_authoring_skill_export_0_Association">
+        <di:waypoint x="4230" y="2652" />
+        <di:waypoint x="4230" y="2672" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_release_authoring_version_folder_0_di" bpmnElement="Data_Task_release_authoring_version_folder_0">
-        <dc:Bounds x="2930" y="2474" width="36" height="46" />
+        <dc:Bounds x="4596" y="2672" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_release_authoring_version_folder_0_Association_di" bpmnElement="Data_Task_release_authoring_version_folder_0_Association">
-        <di:waypoint x="2948" y="2454" />
-        <di:waypoint x="2948" y="2474" />
+        <di:waypoint x="4614" y="2652" />
+        <di:waypoint x="4614" y="2672" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_release_authoring_commit_push_0_di" bpmnElement="Data_Task_release_authoring_commit_push_0">
-        <dc:Bounds x="3250" y="2474" width="36" height="46" />
+        <dc:Bounds x="4930" y="2458" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_release_authoring_commit_push_0_Association_di" bpmnElement="Data_Task_release_authoring_commit_push_0_Association">
-        <di:waypoint x="3268" y="2454" />
-        <di:waypoint x="3268" y="2474" />
+        <di:waypoint x="4948" y="2438" />
+        <di:waypoint x="4948" y="2458" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_release_authoring_github_release_0_di" bpmnElement="Data_Task_release_authoring_github_release_0">
-        <dc:Bounds x="3604" y="2474" width="36" height="46" />
+        <dc:Bounds x="5294" y="2458" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_release_authoring_github_release_0_Association_di" bpmnElement="Data_Task_release_authoring_github_release_0_Association">
-        <di:waypoint x="3622" y="2454" />
-        <di:waypoint x="3622" y="2474" />
+        <di:waypoint x="5312" y="2438" />
+        <di:waypoint x="5312" y="2458" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNShape id="Data_Task_release_verification_report_0_di" bpmnElement="Data_Task_release_verification_report_0">
-        <dc:Bounds x="3604" y="2688" width="36" height="46" />
+        <dc:Bounds x="5294" y="2886" width="36" height="46" />
       </bpmndi:BPMNShape>
       <bpmndi:BPMNEdge id="Data_Task_release_verification_report_0_Association_di" bpmnElement="Data_Task_release_verification_report_0_Association">
-        <di:waypoint x="3622" y="2668" />
-        <di:waypoint x="3622" y="2688" />
+        <di:waypoint x="5312" y="2866" />
+        <di:waypoint x="5312" y="2886" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_0_di" bpmnElement="Flow_0">
         <di:waypoint x="668" y="164" />
@@ -1241,330 +1365,354 @@
         <di:waypoint x="1024" y="164" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
-        <di:waypoint x="1012" y="830" />
-        <di:waypoint x="1024" y="830" />
+        <di:waypoint x="1012" y="814" />
+        <di:waypoint x="1024" y="814" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
-        <di:waypoint x="1148" y="394" />
-        <di:waypoint x="1160" y="394" />
+        <di:waypoint x="1148" y="378" />
+        <di:waypoint x="1160" y="378" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_4_di" bpmnElement="Flow_4">
-        <di:waypoint x="1356" y="394" />
-        <di:waypoint x="1368" y="394" />
+        <di:waypoint x="1356" y="378" />
+        <di:waypoint x="1368" y="378" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_5_di" bpmnElement="Flow_5">
-        <di:waypoint x="1522" y="1036" />
-        <di:waypoint x="1534" y="1036" />
+        <di:waypoint x="1512" y="1028" />
+        <di:waypoint x="1524" y="1028" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_6_di" bpmnElement="Flow_6">
-        <di:waypoint x="1522" y="1780" />
-        <di:waypoint x="1534" y="1780" />
+        <di:waypoint x="1856" y="1542" />
+        <di:waypoint x="1868" y="1542" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_7_di" bpmnElement="Flow_7">
-        <di:waypoint x="1730" y="1780" />
-        <di:waypoint x="1742" y="1780" />
+        <di:waypoint x="2064" y="1542" />
+        <di:waypoint x="2076" y="1542" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_8_di" bpmnElement="Flow_8">
-        <di:waypoint x="1866" y="1558" />
-        <di:waypoint x="1878" y="1558" />
+        <di:waypoint x="2524" y="1542" />
+        <di:waypoint x="2536" y="1542" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_9_di" bpmnElement="Flow_9">
-        <di:waypoint x="2074" y="1558" />
-        <di:waypoint x="2086" y="1558" />
+        <di:waypoint x="2732" y="1542" />
+        <di:waypoint x="2744" y="1542" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_10_di" bpmnElement="Flow_10">
-        <di:waypoint x="2074" y="2208" />
-        <di:waypoint x="2086" y="2208" />
+        <di:waypoint x="3720" y="378" />
+        <di:waypoint x="3732" y="378" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_11_di" bpmnElement="Flow_11">
-        <di:waypoint x="2534" y="1558" />
-        <di:waypoint x="2546" y="1558" />
+        <di:waypoint x="3856" y="1764" />
+        <di:waypoint x="3868" y="1764" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_12_di" bpmnElement="Flow_12">
-        <di:waypoint x="2742" y="1558" />
-        <di:waypoint x="2754" y="1558" />
+        <di:waypoint x="4064" y="1764" />
+        <di:waypoint x="4076" y="1764" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_13_di" bpmnElement="Flow_13">
-        <di:waypoint x="2908" y="2414" />
-        <di:waypoint x="2920" y="2414" />
+        <di:waypoint x="4398" y="2192" />
+        <di:waypoint x="4410" y="2192" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_14_di" bpmnElement="Flow_14">
-        <di:waypoint x="3436" y="2414" />
-        <di:waypoint x="3448" y="2414" />
+        <di:waypoint x="4574" y="2612" />
+        <di:waypoint x="4586" y="2612" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_15_di" bpmnElement="Flow_15">
-        <di:waypoint x="3582" y="2628" />
-        <di:waypoint x="3594" y="2628" />
+        <di:waypoint x="5116" y="2398" />
+        <di:waypoint x="5128" y="2398" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_16_di" bpmnElement="Flow_16">
+        <di:waypoint x="5272" y="2826" />
+        <di:waypoint x="5284" y="2826" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17">
         <di:waypoint x="268" y="164" />
         <di:waypoint x="472" y="164" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_17_di" bpmnElement="Flow_17" bioc:stroke="#0b7285">
-        <di:waypoint x="720" y="164" />
-        <di:waypoint x="816" y="164" />
-      </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_18_di" bpmnElement="Flow_18" bioc:stroke="#0b7285">
         <di:waypoint x="720" y="164" />
-        <di:waypoint x="744" y="164" />
-        <di:waypoint x="744" y="830" />
-        <di:waypoint x="816" y="830" />
+        <di:waypoint x="816" y="164" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_19_di" bpmnElement="Flow_19" bioc:stroke="#0b7285">
         <di:waypoint x="720" y="164" />
         <di:waypoint x="744" y="164" />
-        <di:waypoint x="744" y="1780" />
-        <di:waypoint x="816" y="1780" />
+        <di:waypoint x="744" y="814" />
+        <di:waypoint x="816" y="814" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_20_di" bpmnElement="Flow_20" bioc:stroke="#0b7285">
         <di:waypoint x="720" y="164" />
         <di:waypoint x="744" y="164" />
+        <di:waypoint x="744" y="1764" />
+        <di:waypoint x="816" y="1764" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21" bioc:stroke="#0b7285">
+        <di:waypoint x="720" y="164" />
+        <di:waypoint x="744" y="164" />
         <di:waypoint x="744" y="16" />
         <di:waypoint x="1078" y="16" />
-        <di:waypoint x="1078" y="398" />
-        <di:waypoint x="1112" y="398" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_21_di" bpmnElement="Flow_21" bioc:stroke="#4c6a92">
-        <di:waypoint x="1064" y="164" />
-        <di:waypoint x="1088" y="164" />
-        <di:waypoint x="1088" y="390" />
-        <di:waypoint x="1112" y="390" />
+        <di:waypoint x="1078" y="382" />
+        <di:waypoint x="1112" y="382" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_22_di" bpmnElement="Flow_22" bioc:stroke="#4c6a92">
-        <di:waypoint x="1064" y="830" />
-        <di:waypoint x="1088" y="830" />
-        <di:waypoint x="1088" y="1250" />
-        <di:waypoint x="1160" y="1250" />
+        <di:waypoint x="1064" y="164" />
+        <di:waypoint x="1088" y="164" />
+        <di:waypoint x="1088" y="374" />
+        <di:waypoint x="1112" y="374" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23" bioc:stroke="#0b7285">
-        <di:waypoint x="1408" y="394" />
-        <di:waypoint x="1534" y="394" />
+      <bpmndi:BPMNEdge id="Flow_23_di" bpmnElement="Flow_23" bioc:stroke="#4c6a92">
+        <di:waypoint x="1064" y="814" />
+        <di:waypoint x="1088" y="814" />
+        <di:waypoint x="1088" y="1242" />
+        <di:waypoint x="1160" y="1242" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24">
-        <di:waypoint x="1730" y="394" />
-        <di:waypoint x="1958" y="394" />
+      <bpmndi:BPMNEdge id="Flow_24_di" bpmnElement="Flow_24" bioc:stroke="#0b7285">
+        <di:waypoint x="1408" y="378" />
+        <di:waypoint x="1432" y="378" />
+        <di:waypoint x="1432" y="592" />
+        <di:waypoint x="1524" y="592" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25" bioc:stroke="#0b7285">
-        <di:waypoint x="1408" y="394" />
-        <di:waypoint x="1462" y="394" />
-        <di:waypoint x="1462" y="608" />
-        <di:waypoint x="1534" y="608" />
+      <bpmndi:BPMNEdge id="Flow_25_di" bpmnElement="Flow_25">
+        <di:waypoint x="1720" y="592" />
+        <di:waypoint x="1948" y="592" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26">
-        <di:waypoint x="1730" y="608" />
-        <di:waypoint x="1958" y="608" />
+      <bpmndi:BPMNEdge id="Flow_26_di" bpmnElement="Flow_26" bioc:stroke="#4c6a92">
+        <di:waypoint x="1064" y="814" />
+        <di:waypoint x="1088" y="814" />
+        <di:waypoint x="1088" y="752" />
+        <di:waypoint x="1422" y="752" />
+        <di:waypoint x="1422" y="1036" />
+        <di:waypoint x="1480" y="1036" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_27_di" bpmnElement="Flow_27" bioc:stroke="#4c6a92">
-        <di:waypoint x="1064" y="830" />
-        <di:waypoint x="1088" y="830" />
-        <di:waypoint x="1088" y="768" />
-        <di:waypoint x="1422" y="768" />
-        <di:waypoint x="1422" y="1044" />
-        <di:waypoint x="1490" y="1044" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28" bioc:stroke="#4c6a92">
         <di:waypoint x="1064" y="164" />
         <di:waypoint x="1088" y="164" />
         <di:waypoint x="1088" y="8" />
         <di:waypoint x="1452" y="8" />
-        <di:waypoint x="1452" y="1036" />
-        <di:waypoint x="1482" y="1036" />
+        <di:waypoint x="1452" y="1020" />
+        <di:waypoint x="1480" y="1020" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_29_di" bpmnElement="Flow_29" bioc:stroke="#0b7285">
-        <di:waypoint x="1408" y="394" />
-        <di:waypoint x="1462" y="394" />
-        <di:waypoint x="1462" y="1028" />
-        <di:waypoint x="1490" y="1028" />
+      <bpmndi:BPMNEdge id="Flow_28_di" bpmnElement="Flow_28" bioc:stroke="#0b7285">
+        <di:waypoint x="1408" y="378" />
+        <di:waypoint x="1432" y="378" />
+        <di:waypoint x="1432" y="1028" />
+        <di:waypoint x="1472" y="1028" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_30_di" bpmnElement="Flow_30" bioc:stroke="#0b7285">
-        <di:waypoint x="1408" y="394" />
-        <di:waypoint x="1462" y="394" />
-        <di:waypoint x="1462" y="1776" />
-        <di:waypoint x="1486" y="1776" />
+      <bpmndi:BPMNEdge id="Flow_29_di" bpmnElement="Flow_29" bioc:stroke="#8a5a00">
+        <di:waypoint x="1720" y="1028" />
+        <di:waypoint x="1796" y="1028" />
+        <di:waypoint x="1796" y="1538" />
+        <di:waypoint x="1820" y="1538" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_30_di" bpmnElement="Flow_30">
+        <di:waypoint x="1356" y="1242" />
+        <di:waypoint x="1422" y="1242" />
+        <di:waypoint x="1422" y="1180" />
+        <di:waypoint x="1786" y="1180" />
+        <di:waypoint x="1786" y="1546" />
+        <di:waypoint x="1820" y="1546" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_31_di" bpmnElement="Flow_31">
-        <di:waypoint x="1012" y="1780" />
-        <di:waypoint x="1088" y="1780" />
-        <di:waypoint x="1088" y="1718" />
-        <di:waypoint x="1422" y="1718" />
-        <di:waypoint x="1422" y="1784" />
-        <di:waypoint x="1486" y="1784" />
+        <di:waypoint x="2116" y="1542" />
+        <di:waypoint x="2202" y="1542" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_32_di" bpmnElement="Flow_32" bioc:stroke="#8a5a00">
-        <di:waypoint x="1730" y="1036" />
-        <di:waypoint x="1806" y="1036" />
-        <di:waypoint x="1806" y="1554" />
-        <di:waypoint x="1830" y="1554" />
+      <bpmndi:BPMNEdge id="Flow_32_di" bpmnElement="Flow_32">
+        <di:waypoint x="2116" y="1542" />
+        <di:waypoint x="2130" y="1542" />
+        <di:waypoint x="2130" y="1394" />
+        <di:waypoint x="2464" y="1394" />
+        <di:waypoint x="2464" y="1534" />
+        <di:waypoint x="2492" y="1534" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_33_di" bpmnElement="Flow_33">
-        <di:waypoint x="1356" y="1250" />
-        <di:waypoint x="1442" y="1250" />
-        <di:waypoint x="1442" y="1188" />
-        <di:waypoint x="1796" y="1188" />
-        <di:waypoint x="1796" y="1562" />
-        <di:waypoint x="1830" y="1562" />
+        <di:waypoint x="2398" y="1542" />
+        <di:waypoint x="2484" y="1542" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_34_di" bpmnElement="Flow_34">
-        <di:waypoint x="1782" y="1780" />
-        <di:waypoint x="1796" y="1780" />
-        <di:waypoint x="1796" y="1994" />
-        <di:waypoint x="1878" y="1994" />
+        <di:waypoint x="2784" y="1542" />
+        <di:waypoint x="2870" y="1542" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_35_di" bpmnElement="Flow_35">
-        <di:waypoint x="1782" y="1780" />
-        <di:waypoint x="1796" y="1780" />
-        <di:waypoint x="1796" y="2208" />
-        <di:waypoint x="1878" y="2208" />
+      <bpmndi:BPMNEdge id="Flow_35_di" bpmnElement="Flow_35" bioc:stroke="#2b8a3e">
+        <di:waypoint x="3066" y="1542" />
+        <di:waypoint x="3132" y="1542" />
+        <di:waypoint x="3132" y="378" />
+        <di:waypoint x="3204" y="378" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_36_di" bpmnElement="Flow_36">
-        <di:waypoint x="1782" y="1780" />
-        <di:waypoint x="1796" y="1780" />
-        <di:waypoint x="1796" y="2414" />
-        <di:waypoint x="1878" y="2414" />
+        <di:waypoint x="3400" y="378" />
+        <di:waypoint x="3524" y="378" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_37_di" bpmnElement="Flow_37">
-        <di:waypoint x="2074" y="2414" />
-        <di:waypoint x="2292" y="2414" />
+      <bpmndi:BPMNEdge id="Flow_37_di" bpmnElement="Flow_37" bioc:stroke="#0b7285">
+        <di:waypoint x="3772" y="378" />
+        <di:waypoint x="3868" y="378" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_38_di" bpmnElement="Flow_38">
-        <di:waypoint x="2126" y="1558" />
-        <di:waypoint x="2212" y="1558" />
+        <di:waypoint x="4064" y="378" />
+        <di:waypoint x="4282" y="378" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_39_di" bpmnElement="Flow_39">
-        <di:waypoint x="2126" y="1558" />
-        <di:waypoint x="2140" y="1558" />
-        <di:waypoint x="2140" y="1402" />
-        <di:waypoint x="2474" y="1402" />
-        <di:waypoint x="2474" y="1550" />
-        <di:waypoint x="2502" y="1550" />
+      <bpmndi:BPMNEdge id="Flow_39_di" bpmnElement="Flow_39" bioc:stroke="#0b7285">
+        <di:waypoint x="3772" y="378" />
+        <di:waypoint x="3796" y="378" />
+        <di:waypoint x="3796" y="1760" />
+        <di:waypoint x="3820" y="1760" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_40_di" bpmnElement="Flow_40">
-        <di:waypoint x="2408" y="1558" />
-        <di:waypoint x="2494" y="1558" />
+        <di:waypoint x="1012" y="1764" />
+        <di:waypoint x="1088" y="1764" />
+        <di:waypoint x="1088" y="1702" />
+        <di:waypoint x="3786" y="1702" />
+        <di:waypoint x="3786" y="1768" />
+        <di:waypoint x="3820" y="1768" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_41_di" bpmnElement="Flow_41" bioc:stroke="#2b8a3e">
-        <di:waypoint x="2794" y="1558" />
-        <di:waypoint x="2920" y="1558" />
+        <di:waypoint x="4116" y="1764" />
+        <di:waypoint x="4130" y="1764" />
+        <di:waypoint x="4130" y="1978" />
+        <di:waypoint x="4202" y="1978" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_42_di" bpmnElement="Flow_42">
-        <di:waypoint x="3116" y="1558" />
-        <di:waypoint x="3320" y="1558" />
+      <bpmndi:BPMNEdge id="Flow_42_di" bpmnElement="Flow_42" bioc:stroke="#2b8a3e">
+        <di:waypoint x="4116" y="1764" />
+        <di:waypoint x="4130" y="1764" />
+        <di:waypoint x="4130" y="2192" />
+        <di:waypoint x="4202" y="2192" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_43_di" bpmnElement="Flow_43" bioc:stroke="#0b7285">
-        <di:waypoint x="1408" y="394" />
-        <di:waypoint x="1462" y="394" />
-        <di:waypoint x="1462" y="332" />
-        <di:waypoint x="2828" y="332" />
-        <di:waypoint x="2828" y="2414" />
-        <di:waypoint x="2868" y="2414" />
+      <bpmndi:BPMNEdge id="Flow_43_di" bpmnElement="Flow_43" bioc:stroke="#2b8a3e">
+        <di:waypoint x="4116" y="1764" />
+        <di:waypoint x="4130" y="1764" />
+        <di:waypoint x="4130" y="2398" />
+        <di:waypoint x="4202" y="2398" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_44_di" bpmnElement="Flow_44">
-        <di:waypoint x="1782" y="1780" />
-        <di:waypoint x="1796" y="1780" />
-        <di:waypoint x="1796" y="1710" />
-        <di:waypoint x="2818" y="1710" />
-        <di:waypoint x="2818" y="2422" />
-        <di:waypoint x="2876" y="2422" />
+        <di:waypoint x="4398" y="2398" />
+        <di:waypoint x="4666" y="2398" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_45_di" bpmnElement="Flow_45" bioc:stroke="#2b8a3e">
-        <di:waypoint x="2794" y="1558" />
-        <di:waypoint x="2838" y="1558" />
-        <di:waypoint x="2838" y="2406" />
-        <di:waypoint x="2876" y="2406" />
+        <di:waypoint x="4116" y="1764" />
+        <di:waypoint x="4130" y="1764" />
+        <di:waypoint x="4130" y="2612" />
+        <di:waypoint x="4202" y="2612" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_46_di" bpmnElement="Flow_46" bioc:stroke="#4c6a92">
-        <di:waypoint x="2126" y="2208" />
-        <di:waypoint x="2140" y="2208" />
-        <di:waypoint x="2140" y="2146" />
-        <di:waypoint x="2848" y="2146" />
-        <di:waypoint x="2848" y="2398" />
-        <di:waypoint x="2884" y="2398" />
+      <bpmndi:BPMNEdge id="Flow_46_di" bpmnElement="Flow_46" bioc:stroke="#0b7285">
+        <di:waypoint x="3772" y="378" />
+        <di:waypoint x="3796" y="378" />
+        <di:waypoint x="3796" y="316" />
+        <di:waypoint x="4504" y="316" />
+        <di:waypoint x="4504" y="2598.4" />
+        <di:waypoint x="4547.6" y="2598.4" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_47_di" bpmnElement="Flow_47" bioc:stroke="#8a5a00">
-        <di:waypoint x="2074" y="1994" />
-        <di:waypoint x="2140" y="1994" />
-        <di:waypoint x="2140" y="1932" />
-        <di:waypoint x="2808" y="1932" />
-        <di:waypoint x="2808" y="2430" />
-        <di:waypoint x="2884" y="2430" />
+      <bpmndi:BPMNEdge id="Flow_47_di" bpmnElement="Flow_47" bioc:stroke="#2b8a3e">
+        <di:waypoint x="4116" y="1764" />
+        <di:waypoint x="4130" y="1764" />
+        <di:waypoint x="4130" y="1694" />
+        <di:waypoint x="4494" y="1694" />
+        <di:waypoint x="4494" y="2601.8" />
+        <di:waypoint x="4544.2" y="2601.8" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_48_di" bpmnElement="Flow_48">
-        <di:waypoint x="3116" y="2414" />
-        <di:waypoint x="3240" y="2414" />
+        <di:waypoint x="2784" y="1542" />
+        <di:waypoint x="2798" y="1542" />
+        <di:waypoint x="2798" y="1394" />
+        <di:waypoint x="4514" y="1394" />
+        <di:waypoint x="4514" y="2595" />
+        <di:waypoint x="4551" y="2595" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_49_di" bpmnElement="Flow_49">
-        <di:waypoint x="3488" y="2414" />
-        <di:waypoint x="3594" y="2414" />
+      <bpmndi:BPMNEdge id="Flow_49_di" bpmnElement="Flow_49" bioc:stroke="#4c6a92">
+        <di:waypoint x="4450" y="2192" />
+        <di:waypoint x="4484" y="2192" />
+        <di:waypoint x="4484" y="2605.2" />
+        <di:waypoint x="4540.8" y="2605.2" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_50_di" bpmnElement="Flow_50">
-        <di:waypoint x="3790" y="2414" />
-        <di:waypoint x="3994" y="2414" />
+      <bpmndi:BPMNEdge id="Flow_50_di" bpmnElement="Flow_50" bioc:stroke="#8a5a00">
+        <di:waypoint x="4398" y="1978" />
+        <di:waypoint x="4474" y="1978" />
+        <di:waypoint x="4474" y="2608.6" />
+        <di:waypoint x="4537.4" y="2608.6" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_51_di" bpmnElement="Flow_51" bioc:stroke="#2b8a3e">
-        <di:waypoint x="2794" y="1558" />
-        <di:waypoint x="2838" y="1558" />
-        <di:waypoint x="2838" y="1402" />
-        <di:waypoint x="3512" y="1402" />
-        <di:waypoint x="3512" y="2628" />
-        <di:waypoint x="3542" y="2628" />
+      <bpmndi:BPMNEdge id="Flow_51_di" bpmnElement="Flow_51" bioc:stroke="#8a5a00">
+        <di:waypoint x="4782" y="2612" />
+        <di:waypoint x="4848" y="2612" />
+        <di:waypoint x="4848" y="2398" />
+        <di:waypoint x="4920" y="2398" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_52_di" bpmnElement="Flow_52" bioc:stroke="#4c6a92">
-        <di:waypoint x="2126" y="2208" />
-        <di:waypoint x="2140" y="2208" />
-        <di:waypoint x="2140" y="2146" />
-        <di:waypoint x="3502" y="2146" />
-        <di:waypoint x="3502" y="2636" />
-        <di:waypoint x="3550" y="2636" />
+      <bpmndi:BPMNEdge id="Flow_52_di" bpmnElement="Flow_52" bioc:stroke="#0b7285">
+        <di:waypoint x="5168" y="2398" />
+        <di:waypoint x="5284" y="2398" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_53_di" bpmnElement="Flow_53">
-        <di:waypoint x="3488" y="2414" />
-        <di:waypoint x="3522" y="2414" />
-        <di:waypoint x="3522" y="2620" />
-        <di:waypoint x="3550" y="2620" />
+        <di:waypoint x="5480" y="2398" />
+        <di:waypoint x="5684" y="2398" />
       </bpmndi:BPMNEdge>
       <bpmndi:BPMNEdge id="Flow_54_di" bpmnElement="Flow_54">
-        <di:waypoint x="3790" y="2628" />
-        <di:waypoint x="3994" y="2628" />
+        <di:waypoint x="2784" y="1542" />
+        <di:waypoint x="2798" y="1542" />
+        <di:waypoint x="2798" y="1394" />
+        <di:waypoint x="5212" y="1394" />
+        <di:waypoint x="5212" y="2814" />
+        <di:waypoint x="5244" y="2814" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_55_di" bpmnElement="Flow_55" bioc:stroke="#7a3fb5">
-        <di:waypoint x="1996" y="1954" />
-        <di:waypoint x="1996" y="1932" />
-        <di:waypoint x="1078" y="1932" />
-        <di:waypoint x="1078" y="1710" />
-        <di:waypoint x="1004" y="1710" />
-        <di:waypoint x="1004" y="1740" />
+      <bpmndi:BPMNEdge id="Flow_55_di" bpmnElement="Flow_55" bioc:stroke="#4c6a92">
+        <di:waypoint x="4450" y="2192" />
+        <di:waypoint x="4484" y="2192" />
+        <di:waypoint x="4484" y="2130" />
+        <di:waypoint x="5202" y="2130" />
+        <di:waypoint x="5202" y="2822" />
+        <di:waypoint x="5236" y="2822" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_56_di" bpmnElement="Flow_56" bioc:stroke="#7a3fb5">
-        <di:waypoint x="1996" y="1518" />
-        <di:waypoint x="1996" y="1402" />
-        <di:waypoint x="1078" y="1402" />
-        <di:waypoint x="1078" y="760" />
-        <di:waypoint x="1004" y="760" />
-        <di:waypoint x="1004" y="790" />
+      <bpmndi:BPMNEdge id="Flow_56_di" bpmnElement="Flow_56" bioc:stroke="#0b7285">
+        <di:waypoint x="5168" y="2398" />
+        <di:waypoint x="5192" y="2398" />
+        <di:waypoint x="5192" y="2830" />
+        <di:waypoint x="5236" y="2830" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_57_di" bpmnElement="Flow_57" bioc:stroke="#7a3fb5">
-        <di:waypoint x="3712" y="2588" />
-        <di:waypoint x="3712" y="2566" />
-        <di:waypoint x="734" y="2566" />
+      <bpmndi:BPMNEdge id="Flow_57_di" bpmnElement="Flow_57" bioc:stroke="#2b8a3e">
+        <di:waypoint x="4398" y="2612" />
+        <di:waypoint x="4464" y="2612" />
+        <di:waypoint x="4464" y="2550" />
+        <di:waypoint x="5182" y="2550" />
+        <di:waypoint x="5182" y="2838" />
+        <di:waypoint x="5244" y="2838" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_58_di" bpmnElement="Flow_58">
+        <di:waypoint x="5480" y="2826" />
+        <di:waypoint x="5684" y="2826" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_59_di" bpmnElement="Flow_59" bioc:stroke="#7a3fb5">
+        <di:waypoint x="4320" y="1938" />
+        <di:waypoint x="4320" y="1916" />
+        <di:waypoint x="1078" y="1916" />
+        <di:waypoint x="1078" y="1694" />
+        <di:waypoint x="1004" y="1694" />
+        <di:waypoint x="1004" y="1724" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_60_di" bpmnElement="Flow_60" bioc:stroke="#7a3fb5">
+        <di:waypoint x="1986" y="1502" />
+        <di:waypoint x="1986" y="1394" />
+        <di:waypoint x="1078" y="1394" />
+        <di:waypoint x="1078" y="744" />
+        <di:waypoint x="1004" y="744" />
+        <di:waypoint x="1004" y="774" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_61_di" bpmnElement="Flow_61" bioc:stroke="#7a3fb5">
+        <di:waypoint x="3322" y="338" />
+        <di:waypoint x="3322" y="316" />
+        <di:waypoint x="1786" y="316" />
+        <di:waypoint x="1786" y="966" />
+        <di:waypoint x="1712" y="966" />
+        <di:waypoint x="1712" y="988" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_62_di" bpmnElement="Flow_62" bioc:stroke="#7a3fb5">
+        <di:waypoint x="5402" y="2786" />
+        <di:waypoint x="5402" y="2764" />
+        <di:waypoint x="734" y="2764" />
         <di:waypoint x="734" y="8" />
         <di:waypoint x="660" y="8" />
         <di:waypoint x="660" y="124" />
       </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_58_di" bpmnElement="Flow_58" bioc:stroke="#7a3fb5">
-        <di:waypoint x="1652" y="568" />
-        <di:waypoint x="1652" y="546" />
-        <di:waypoint x="1442" y="546" />
+      <bpmndi:BPMNEdge id="Flow_63_di" bpmnElement="Flow_63" bioc:stroke="#7a3fb5">
+        <di:waypoint x="1642" y="552" />
+        <di:waypoint x="1642" y="530" />
+        <di:waypoint x="1442" y="530" />
         <di:waypoint x="1442" y="316" />
         <di:waypoint x="1348" y="316" />
-        <di:waypoint x="1348" y="354" />
-      </bpmndi:BPMNEdge>
-      <bpmndi:BPMNEdge id="Flow_59_di" bpmnElement="Flow_59" bioc:stroke="#7a3fb5">
-        <di:waypoint x="3038" y="1518" />
-        <di:waypoint x="3038" y="1410" />
-        <di:waypoint x="1432" y="1410" />
-        <di:waypoint x="1432" y="324" />
-        <di:waypoint x="1339" y="324" />
-        <di:waypoint x="1339" y="354" />
+        <di:waypoint x="1348" y="338" />
       </bpmndi:BPMNEdge>
     </bpmndi:BPMNPlane>
   </bpmndi:BPMNDiagram>

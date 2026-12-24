@@ -379,12 +379,12 @@ def grade(scenario_text, talk_text, tree_text, model, timeout):
 
 # ---------------------------------------------------------------- 끝난 실험의 값 세기
 
-RESULT_PATTERN = os.path.join("결과", "혼자_정리", "*", "*", "*", "정의_트리.md")
+SOLO_RESULTS, SCREEN_RESULTS = "혼자_정리", "화면_정리"
 
 
-def result_files(folder):
-    """<폴더>/결과/혼자_정리/<모델>/<시나리오 이름>/<번호>/정의_트리.md에 맞는 파일. 경로의 순서대로."""
-    return sorted(glob.glob(os.path.join(glob.escape(folder), RESULT_PATTERN)))
+def result_files(folder, program=SOLO_RESULTS):
+    """<폴더>/결과/<혼자_정리 또는 화면_정리>/<모델>/<시나리오 이름>/<번호>/정의_트리.md에 맞는 파일. 경로의 순서대로."""
+    return sorted(glob.glob(os.path.join(glob.escape(folder), "결과", program, "*", "*", "*", "정의_트리.md")))
 
 
 def path_parts(path):

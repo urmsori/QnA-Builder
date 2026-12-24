@@ -470,6 +470,193 @@ def test_multi():
     fake.close()
 
 
+# ================================================================ 화면 정리
+def test_screen_server():
+    """화면 LLM 서버. 브라우저 없이 요청을 직접 보내 본다."""
+    import urllib.error
+    import urllib.request
+    import 화면_정리 as 화면
+    fake = Fake({"문답 빌더": ["  ===말===\n안녕  \n", {"out": "x", "exit": 2}]})
+    page_path = os.path.join(fake.dir, "페이지.html")
+    공통.write(page_path, "<!doctype html><title>문답 빌더</title>한글")
+    log_path = os.path.join(fake.dir, "화면_LLM.jsonl")
+    old_env, old_sleep = dict(os.environ), 공통.sleep
+    os.environ.clear()
+    os.environ.update(fake.env)
+    waited = []
+    공통.sleep = waited.append
+    stderr, sys.stderr = sys.stderr, open(os.path.join(fake.dir, "오류.txt"), "w", encoding="utf-8")
+    server = 화면.LlmServer(page_path, "sonnet", log_path)
+    base = "http://127.0.0.1:%d" % server.port
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+    def ask(path, body=None):
+        request = urllib.request.Request(base + path, data=body, headers={"Content-Type": "application/json"} if body else {})
+        try:
+            with opener.open(request, timeout=60) as got:
+                return got.status, got.headers.get("Content-Type"), got.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            return error.code, error.headers.get("Content-Type"), error.read().decode("utf-8")
+
+    try:
+        check("서버: 127.0.0.1의 비어 있는 포트", (server.server.server_address[0], server.port > 0), ("127.0.0.1", True))
+        check("서버: GET /에 웹 페이지 파일의 내용", ask("/"), (200, "text/html; charset=utf-8", 공통.read(page_path)))
+        body = json.dumps({"model": "아무 모델", "stream": True, "temperature": 0,
+                           "messages": [{"role": "user", "content": "첫 글\n"}, {"role": "user", "content": "둘째 글"}]}).encode("utf-8")
+        status, kind, text = ask("/v1/chat/completions", body)
+        check("서버: 답을 한 번에 JSON으로 응답", (status, kind, json.loads(text)),
+              (200, "application/json; charset=utf-8", {"choices": [{"message": {"role": "assistant", "content": "===말===\n안녕"}}]}))
+        first = fake.log("문답 빌더")[0]
+        check("서버: content를 빈 줄 하나를 사이에 두고 이은 글을 고치지 않고 전달, 시스템 프롬프트는 빈 글",
+              (first["stdin"], first["system"]), ("첫 글\n\n\n둘째 글", ""))
+        check("서버: 호출의 명령과 환경 변수는 실험 LLM 호출과 동일, model은 무시",
+              (first["argv"], first["env"]),
+              (["-p", "--tools", "", "--strict-mcp-config", "--system-prompt-file", first["system_path"], "--model", "sonnet"],
+               {"CLAUDE_CODE_EXTRA_BODY": '{"output_config":{"effort":"low"}}'}))
+        status, kind, text = ask("/v1/chat/completions", body)
+        check("서버: 다섯 번 모두 실패하면 500과 실패한 까닭", (status, "다섯 번 모두 실패" in text, len(fake.log("문답 빌더")), waited),
+              (500, True, 6, [10, 20, 30, 40]))
+        check("서버: 실패한 까닭을 기억", server.failures, [text])
+        lines = [json.loads(line) for line in 공통.read(log_path).split("\n") if line]
+        check("서버: POST 요청마다 화면_LLM.jsonl의 끝에 추가", (len(lines), list(lines[0].items()), list(lines[1])),
+              (2, [("입력", "첫 글\n\n\n둘째 글"), ("답", "===말===\n안녕")], ["입력", "답"]))
+        check("서버: 한글 그대로", "\\u" in 공통.read(log_path), False)
+        check("서버: 처리한 POST 요청의 수", server.posts, 2)
+    finally:
+        server.close()
+        sys.stderr.close()
+        sys.stderr = stderr
+        공통.sleep = old_sleep
+        os.environ.clear()
+        os.environ.update(old_env)
+    fake.close()
+
+
+def test_screen():
+    """화면 정리 프로그램. 실제 브라우저로 웹 페이지 파일을 열고 LLM만 가짜로 바꿔 끼운다."""
+    try:
+        import playwright  # noqa: F401
+        missing = False
+    except ImportError:
+        missing = True
+    scenario_path = os.path.join(SCENARIOS, "빵집_예약.md")
+    scenario = 공통.read(scenario_path)
+    material = 공통.scenario_material(scenario)
+
+    fake = Fake({})
+    blocked = os.path.join(fake.dir, "막음")
+    os.makedirs(os.path.join(blocked, "playwright"))
+    공통.write(os.path.join(blocked, "playwright", "__init__.py"), "raise ImportError('없음')\n")
+    done = fake.run("화면_정리.py", scenario_path, fake.out, env={"PYTHONPATH": blocked})
+    check("화면: 화면 실험 설치물이 없으면 두 설치 명령을 표준 오류에 적고 종료 값 1",
+          (done.returncode, "python3 -m pip install playwright\n" in done.stderr, "python3 -m playwright install chromium\n" in done.stderr),
+          (1, True, True))
+    fake.close()
+    if missing:
+        print("화면 실험 설치물(playwright)이 없어 브라우저를 쓰는 확인은 건너뜁니다.")
+        return
+
+    fake = Fake({
+        "문답 빌더": [
+            "===정의===\n# 빵집 예약\n- [예약 주문]을 받는 페이지\n## 예약 주문\n- 손님이 하는 주문\n===말===\n정리했습니다.",
+            "===정의===\n# 빵집 예약\n## 결제\n- 가게에서 지불",
+            "===말===\n더 없습니다.",
+        ],
+        "채점": [GRADED],
+    })
+    done = fake.run("화면_정리.py", scenario_path, os.path.join(fake.out, "없던", "폴더"), "sonnet", "10")
+    fake.out = os.path.join(fake.out, "없던", "폴더")
+    check("화면: 끝까지 실행, 결과 폴더가 없으면 생성", (done.returncode, done.stderr.count("실패"), done.stderr.count("오류")), (0, 0, 0))
+    calls = fake.log("문답 빌더")
+    check("화면: 정의 트리가 바뀌지 않은 차례에서 종료", len(calls), 3)
+    check("화면: 문답 빌더 구실의 모델, 빈 시스템 프롬프트", (calls[0]["argv"][-1], calls[0]["system"]), ("sonnet", ""))
+    check("화면: 화면이 웹 페이지 파일에 담긴 문답 빌더 프롬프트와 사용자의 자료를 보냄",
+          (calls[0]["stdin"].startswith("# 문답 빌더\n"), material in calls[0]["stdin"], "사용자의_자료.md" in calls[0]["stdin"]), (True, True, True))
+    check("화면: 사용자의_자료.md", fake.file("사용자의_자료.md"), material + "\n")
+    check("화면: 문답.md", fake.file("문답.md"),
+          "사용자: 사용자의 자료 「사용자의_자료.md」를 건넵니다.\n\n문답 빌더: 정리했습니다.\n\n사용자: 이어서 작성해 주세요.\n\n"
+          "문답 빌더: 정의 트리를 고쳤습니다.\n\n사용자: 이어서 작성해 주세요.\n\n문답 빌더: 더 없습니다.\n")
+    check("화면: 정의_트리.md", fake.file("정의_트리.md"),
+          "# 빵집 예약\n- [예약 주문]을 받는 페이지\n\n## 예약 주문\n- 손님이 하는 주문\n\n## 결제\n- 가게에서 지불\n")
+    work = json.loads(fake.file("작업.json"))
+    check("화면: 작업.json은 마지막에 읽은 값", (work["kind"], len(work["turns"]), work["turns"][0]["who"], work["defs"][2], work["mats"]),
+          ("qna-builder", 6, "user", [2, "결제", ["- 가게에서 지불"]], [["사용자의_자료.md", material]]))
+    lines = [json.loads(line) for line in fake.file("화면_LLM.jsonl").split("\n") if line]
+    check("화면: 화면_LLM.jsonl", ([list(line) for line in lines], [line["입력"] for line in lines], lines[1]["답"]),
+          ([["입력", "답"]] * 3, [c["stdin"] for c in calls], "===정의===\n# 빵집 예약\n## 결제\n- 가게에서 지불"))
+    check("화면: 화면 그림", [os.path.isfile(os.path.join(fake.out, "화면_%d.png" % n)) for n in (1, 2, 3, 4)], [True, True, True, False])
+    check("화면: 화면 그림은 PNG", open(os.path.join(fake.out, "화면_1.png"), "rb").read(8), b"\x89PNG\r\n\x1a\n")
+    grow = json.loads(fake.file("자람.json"))
+    check("화면: 자람.json", [[(k, v) for k, v in g.items() if k != "초"] for g in grow],
+          [[("차례", 1), ("정의", 2), ("정의 문장", 2), ("호출", 1)], [("차례", 2), ("정의", 3), ("정의 문장", 3), ("호출", 2)],
+           [("차례", 3), ("정의", 3), ("정의 문장", 3), ("호출", 3)]])
+    check("화면: 자람.json의 객체 구성", list(grow[0]), ["차례", "초", "정의", "정의 문장", "호출"])
+    result = json.loads(fake.file("결과.json"))
+    check("화면: 결과.json", list(result.items()),
+          [("웹 페이지", os.path.join(ROOT, "dist", "qna-builder-web-page.html")), ("모델", "sonnet"), ("바른", "7"), ("지어낸", "0"),
+           ("분", result["분"]), ("차례", 3), ("호출", 3), ("정의", 3), ("정의 문장", 3), ("이어서 작성", 2), ("화면 오류", 0)])
+    check("화면: 한글 그대로, 화면에도 출력", ("\\u" in fake.file("결과.json"), done.stdout), (False, fake.file("결과.json")))
+    grader = fake.log("채점")[0]
+    check("화면: 채점 구실", (grader["argv"][-1], grader["system"], grader["stdin"]),
+          ("opus", "너는 채점자이다.", 공통.grade_input(scenario, fake.file("문답.md")[:-1], fake.file("정의_트리.md")[:-1])))
+    check("화면: 채점.md", fake.file("채점.md"), GRADED + "\n")
+    check("화면: 오류가 없으면 오류.md 없음", os.path.exists(os.path.join(fake.out, "오류.md")), False)
+    fake.close()
+
+    # 차례 상한, 모델 생략, PAGE
+    fake = Fake({"문답 빌더": ["===정의===\n# 가\n- a", "===정의===\n## 나\n- b", "===정의===\n## 다\n- c"], "채점": [GRADED]})
+    page_path = os.path.join(fake.dir, "옛_페이지.html")
+    shutil.copy(os.path.join(ROOT, "dist", "qna-builder-web-page.html"), page_path)
+    done = fake.run("화면_정리.py", scenario_path, fake.out, env={"PAGE": page_path})
+    result = json.loads(fake.file("결과.json"))
+    check("화면: 모델을 생략하면 opus, PAGE는 웹 페이지 파일의 경로",
+          (done.returncode, result["모델"], fake.log("문답 빌더")[0]["argv"][-1], result["웹 페이지"]), (0, "opus", "opus", page_path))
+    fake.close()
+    fake = Fake({"문답 빌더": ["===정의===\n# 가\n- a", "===정의===\n## 나\n- b", "===정의===\n## 다\n- c"], "채점": [GRADED]})
+    fake.run("화면_정리.py", scenario_path, fake.out, "sonnet", "2")
+    result = json.loads(fake.file("결과.json"))
+    check("화면: 차례 상한까지 반복", (len(fake.log("문답 빌더")), result["차례"], result["이어서 작성"], result["정의"]), (2, 2, 1, 2))
+    fake.close()
+
+    # 화면 실험 오류: 화면 LLM 서버가 500으로 응답하면 문답의 마지막 말이 사용자의 말
+    import 화면_정리 as 화면
+    fake = Fake({"문답 빌더": ["===정의===\n# 가\n- a\n===말===\n첫 답", {"out": "x", "exit": 2}], "채점": [GRADED]})
+    old_env, old_sleep = dict(os.environ), 공통.sleep
+    os.environ.clear()
+    os.environ.update(fake.env)
+    공통.sleep = lambda seconds: None
+    stderr, sys.stderr = sys.stderr, open(os.path.join(fake.dir, "오류.txt"), "w", encoding="utf-8")
+    try:
+        code = 화면.main([scenario_path, fake.out, "sonnet", "5"])
+    finally:
+        sys.stderr.close()
+        sys.stderr = stderr
+        공통.sleep = old_sleep
+        os.environ.clear()
+        os.environ.update(old_env)
+    error = fake.file("오류.md")
+    check("화면 오류: 종료 값 1, 채점과 결과.json을 건너뜀",
+          (code, len(fake.log("채점")), os.path.exists(os.path.join(fake.out, "결과.json")), os.path.exists(os.path.join(fake.out, "채점.md"))),
+          (1, 0, False, False))
+    check("화면 오류: 오류.md에 차례 번호, 까닭, 서버가 실패한 까닭, JavaScript 오류",
+          ("- 차례: 2\n" in error, "- 까닭: 답을 다 받은 뒤에도 문답의 마지막 말이 사용자의 말입니다." in error,
+           "다섯 번 모두 실패" in error.split("## 화면 LLM 서버가 실패한 까닭")[1], "## 화면에서 난 JavaScript 오류\n(없음)\n" in error),
+          (True, True, True, True))
+    check("화면 오류: 까닭을 표준 오류에", "화면 실험 오류 (차례 2): 답을 다 받은 뒤에도" in 공통.read(os.path.join(fake.dir, "오류.txt")), True)
+    check("화면 오류: 화면_오류.png", open(os.path.join(fake.out, "화면_오류.png"), "rb").read(4), b"\x89PNG")
+    check("화면 오류: 그때까지 저장한 파일은 그대로", (fake.file("정의_트리.md"), fake.file("문답.md"), len(json.loads(fake.file("자람.json")))),
+          ("# 가\n- a\n", "사용자: 사용자의 자료 「사용자의_자료.md」를 건넵니다.\n\n문답 빌더: 첫 답\n", 1))
+    check("화면 오류: 작업.json은 마지막에 읽은 값", json.loads(fake.file("작업.json"))["turns"][-1],
+          {"who": "user", "text": "이어서 작성해 주세요."})
+    fake.close()
+
+    # 화면 작업 읽기: 값이 없으면 빈 목록
+    class NoPage:
+        def evaluate(self, script, name):
+            return None
+    check("화면 작업 읽기: 값이 없으면 turns와 defs는 빈 목록", (화면.read_work(NoPage()), 화면.STORED), ({"turns": [], "defs": []}, "qna-builder-v1"))
+
+
 # ================================================================ 변형 견주기, 정의 트리 모양
 def test_compare():
     base = tempfile.mkdtemp(prefix="확인_")
@@ -497,6 +684,23 @@ def test_compare():
     check("견주기: 모든 모델 줄", out[3], "V *         2 | 15.0 | 1.5 | 4.0 | 7.5 | 2.7 | 2.0 | 0.0 | 0.75 | 1.17 | 1.5 | 1.42 | 2")
     check("견주기: 실험이 하나도 없는 줄은 생략", out[4:], [""])
 
+    screen = os.path.join(base, "화면_변형")
+
+    def put_screen(model, number, tree, result):
+        at = os.path.join(screen, "결과", "화면_정리", model, "빵집", number)
+        os.makedirs(at)
+        공통.write(os.path.join(at, "정의_트리.md"), tree)
+        if result:
+            공통.write_json(os.path.join(at, "결과.json"), result)
+
+    put_screen("sonnet", "1", "# 가\n- a\n\n## 나\n- a\n- b\n\n### 라\n- a\n- b\n- c\n", {"바른": "10", "지어낸": "1"})
+    put_screen("sonnet", "2", "# 가\n- a\n", None)
+    out = run("변형_견주기.py", "화면=" + screen).split("\n")
+    check("견주기: 경로의 혼자_정리 자리가 화면_정리인 파일도 탐색 (결과.json이 없는 폴더는 제외)", out[1:],
+          ["화면 sonnet   1 | 10.0 | 1.0 | 3.0 | 6.0 | 2.0 | 3.0 | 0.0 | 1.50 | 1.00 | 1.0 | 2.50 | 1",
+           "화면 *        1 | 10.0 | 1.0 | 3.0 | 6.0 | 2.0 | 3.0 | 0.0 | 1.50 | 1.00 | 1.0 | 2.50 | 1", ""])
+    check("모양: 화면_정리 경로는 읽지 않음", run("정의_트리_모양.py", screen).split("\n")[:2], ["== " + screen, " 전체 레벨별 정의당 문장"])
+
     out = run("정의_트리_모양.py", folder).split("\n")
     check("모양: 폴더 줄", out[0], "== " + folder)
     check("모양: 모양 줄 1", out[1], "opus 빵집 1              바른 20 정의  5 | 레벨별 정의 수 1:1 2:2 3:1 4:1 | 레벨별 정의당 문장 1:2.0 2:3.0 3:1.0 4:0.0 | 앞 절반 3.0 뒤 절반 1.0 | 문장 하나뿐 2")
@@ -507,7 +711,7 @@ def test_compare():
 
 
 if __name__ == "__main__":
-    for test in (test_section, test_tree, test_scenario, test_prompt, test_grade_guide, test_call, test_solo, test_single, test_multi, test_compare):
+    for test in (test_section, test_tree, test_scenario, test_prompt, test_grade_guide, test_call, test_solo, test_single, test_multi, test_screen_server, test_screen, test_compare):
         before = len(failed)
         test()
         print("%s: %s" % (test.__name__, "맞음" if len(failed) == before else "어긋남 %d" % (len(failed) - before)))

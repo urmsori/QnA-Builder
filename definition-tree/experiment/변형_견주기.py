@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """변형 견주기 프로그램.
 
-실험 변형 여럿의 혼자 정리 프로그램 결과를 평균으로 견준다.
+실험 변형 여럿의 혼자 정리 프로그램 결과 또는 화면 정리 프로그램 결과를 평균으로 견준다.
 
     python3 변형_견주기.py <이름>=<폴더> [<이름>=<폴더> ...]
 """
@@ -18,7 +18,8 @@ HEAD = "돌린 수 | 바른 | 지어낸 | 정의 | 문장 | 레벨2 | 레벨3 | 
 def read_runs(folder):
     """결과.json이 있는 실험마다 (모델, 결과.json, 정의마다 센 값)."""
     runs = []
-    for path in 공통.result_files(folder):
+    # 경로의 혼자_정리 자리가 화면_정리인 파일도 같은 방식으로 찾는다.
+    for path in 공통.result_files(folder) + 공통.result_files(folder, 공통.SCREEN_RESULTS):
         result_path = os.path.join(os.path.dirname(path), "결과.json")
         if not os.path.isfile(result_path):
             continue

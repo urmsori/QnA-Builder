@@ -1,0 +1,9 @@
+{
+  "servers": {
+    "mcp": {
+      "type": "http",
+      "url": "https://mcp.example/mcp",
+      "headers": { "Authorization": "Bearer 토큰" }
+    }
+  }
+}

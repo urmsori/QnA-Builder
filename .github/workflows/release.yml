@@ -22,6 +22,7 @@ jobs:
           cp "$dir/산출물/문답-빌더-skill.zip" "out/qna-builder-skill-$tag.zip"
           cp "$dir/산출물/문답-빌더-confluence.zip" "out/qna-builder-confluence-$tag.zip"
           cp "$dir/산출물/문답-빌더-웹-페이지/index.html" "out/qna-builder-web-page-$tag.html"
+          if [ -f "$dir/산출물/문답-빌더-중계.zip" ]; then cp "$dir/산출물/문답-빌더-중계.zip" "out/qna-builder-relay-$tag.zip"; fi
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" out/* --clobber
             gh release edit "$tag" --title "$name" --notes-file "$dir/릴리스_글.md"

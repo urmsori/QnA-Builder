@@ -1,7 +1,7 @@
-# Note
-노트
+# Definition Tree
+정의 트리
 
-문답 빌더의 정의 트리를 담은 노트를 고친다.
+문답 빌더의 정의 트리를 고친다. 문답 빌더의 정의 트리는 `definition-tree/qna-builder/정의_트리.md`이고, 이 글 전체가 문답 빌더 프롬프트다.
 
 ## 입력
 
@@ -12,13 +12,12 @@
 
 - 고칠 내용
 - 찾은 이론
-- 노트
-- v0 노트
-- v1 노트
+- 정의 트리
+- 변형을 넣은 정의 트리
 - 공유 문서
 
 ## 순서
 
 1. Request Analysis
-2. Note Authoring
-3. Note Verification
+2. Definition Tree Authoring
+3. Definition Tree Verification

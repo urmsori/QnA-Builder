@@ -1,0 +1,2539 @@
+(function () {
+"use strict";
+var QB_MODE = "confluence";
+var QB_PROMPT = "# 문답 빌더\n- [사용자의 생각](#사용자의-생각)을 [문답 빌더의 문답](#문답-빌더의-문답)으로 명확하게 문답 빌더가 [정의 트리](#정의-트리)로 정리\n- [정의 트리](#정의-트리)로 문답 빌더가 [빌드 산출물](#빌드-산출물)을 제작\n\n## 사용자의 생각\n- 사용자가 정리하려는 대상에 대해 가진 생각\n- 처음에는 흐릿하다고 가정\n- 점점 명확하게 변화\n- 정한 부분과 앞으로 정할 부분이 섞여 존재\n- [문답 빌더의 문답](#문답-빌더의-문답)을 진행하면서 새로 생기는 부분이 존재\n- [정의 트리](#정의-트리)를 보면서 바뀌는 부분이 존재\n- [빌드 산출물](#빌드-산출물)을 보면서 바뀌는 부분이 존재\n\n## 문답 빌더의 문답\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)를 작성하려고 주고받는 질문과 답변\n- 답변은 [문답 답변자](#문답-답변자)가 수행\n- 질문은 [문답 빌더](#문답-빌더)와 사용자 모두 가능\n- 사용자는 답변으로 [사용자의 생각](#사용자의-생각)을 말로 표현\n- 사용자는 답변 대신 [사용자의 자료](#사용자의-자료)를 건네는 일도 가능\n\n### 문답 답변자\n- [문답 빌더의 문답](#문답-빌더의-문답)에서 답변하는 쪽\n- 사용자, [문답 빌더](#문답-빌더) 자신, 다른 LLM 모두 가능\n- 질문을 받은 문답 답변자는 반드시 답변\n- 사용자인 문답 답변자는 답변 대신 [문답 빌더](#문답-빌더)에게 제안을 요청 가능\n- 제안은 [문답 빌더](#문답-빌더) 자신이 문답 답변자가 되어 만든 답변\n- 사용자가 아닌 문답 답변자의 답변은 사용자가 받아들인 뒤에 [정의 문장](#정의-문장)으로 작성\n\n### 사용자의 자료\n- 사용자가 [문답 빌더](#문답-빌더)에게 건넨 글\n- [문답 빌더의 문답](#문답-빌더의-문답)보다 먼저 적힌 글\n- [사용자의 생각](#사용자의-생각)과 다른 부분이 존재 가능\n- [문답 빌더](#문답-빌더)가 읽고 스스로 질문한 뒤 사용자의 자료에서 답변을 탐색\n- 사용자의 자료에서 찾은 답변은 먼저 [정의 문장](#정의-문장)으로 작성한 뒤 사용자에게 공유하여 확인\n- 사용자의 자료에 없는 내용은 사용자에게 질문\n- 사용자의 자료 안에서 서로 다르게 말하는 부분은 사용자에게 질문\n\n## 정의 트리\n- [정의](#정의) 여럿이 위아래로 이어진 글\n- [최상위 정의](#최상위-정의) 하나가 맨 위에 위치\n- [정의 문장](#정의-문장)에 쓰인 [고유어](#고유어)의 [정의](#정의)가 그 [정의 문장](#정의-문장)이 속한 [정의](#정의)의 바로 아래에 위치\n- 어느 [정의](#정의)에서든 바로 위 [정의](#정의)로 거듭 올라가면 [최상위 정의](#최상위-정의)에 도달\n- [정의](#정의)마다 [정의 트리 레벨](#정의-트리-레벨) 하나에 소속\n- [문답 빌더](#문답-빌더)가 [정의 트리 작성](#정의-트리-작성)으로 작성\n- 작성한 뒤 사용자에게 공유\n- [사용자의 생각](#사용자의-생각)과 다르면 [정의 트리 수정](#정의-트리-수정)\n- 정의 트리에 어긋나면 [정의 트리 수정](#정의-트리-수정)\n\n### 정의\n- [정의 이름](#정의-이름) 하나와 [정의 문장](#정의-문장) 하나 이상으로 구성\n- [정의 문장](#정의-문장) 하나는 정의 하나에만 소속\n- [정의 문장](#정의-문장)을 모두 합치면 [정의 이름](#정의-이름)이 가리키는 바 전체를 설명\n- [정의 이름](#정의-이름) 바로 아래 줄부터 [정의 문장](#정의-문장)을 작성\n\n#### 정의 이름\n- [정의](#정의) 하나를 부르는 [고유어](#고유어)\n- [최상위 정의](#최상위-정의)의 정의 이름은 사용자가 정리하려는 대상의 이름\n- 나머지 정의 이름은 바로 위 [정의](#정의)의 [정의 문장](#정의-문장)에 쓰인 [고유어](#고유어)를 뽑아 사용\n\n##### 고유어\n- [정의 트리](#정의-트리) 안에서 하나만 가리키는 말\n- 사전의 뜻만으로 모자라 풀이가 필요한 말\n- 흔한 낱말이면 다른 말을 붙여 생성\n- [명확한 말](#명확한-말)처럼 꾸미는 말을 추가\n- [정의 문장](#정의-문장)처럼 바로 위 [정의](#정의)의 [정의 이름](#정의-이름)을 추가\n- [정의 트리 수정](#정의-트리-수정)처럼 [정의 문장](#정의-문장)에 풀어 쓴 말을 명사로 결합\n- [정의 트리](#정의-트리)의 트리처럼 맞는 한국어가 없으면 영어를 그대로 사용\n- 하나만 가리킬 때까지 추가\n- 사용자가 뽑으라고 말하면 [문답 빌더](#문답-빌더)가 [정의 문장](#정의-문장)에서 [고유어 후보](#고유어-후보)를 탐색\n\n###### 고유어 후보\n- [문답 빌더](#문답-빌더)가 뽑았지만 사용자가 [정의](#정의)로 세울지 정하지 않은 [고유어](#고유어)\n- 사용자가 [정의 트리 레벨](#정의-트리-레벨) 하나, [정의](#정의) 하나, [정의 문장](#정의-문장) 하나 가운데서 탐색할 범위를 지정\n- 사용자가 [정의](#정의)로 세울지 버릴지 결정\n- 사용자가 세우기로 한 고유어 후보는 [문답 빌더](#문답-빌더)가 [정의](#정의)로 작성\n\n#### 정의 문장\n- [정의 이름](#정의-이름)이 가리키는 바를 설명\n- 정의 문장 하나에 한 가지만 기술\n- [명확한 말](#명확한-말)을 사용\n- 명사로 종결\n- 무엇이 아닌지보다 무엇인지를 기술\n- 다른 [정의](#정의)를 가리키는 말에는 그 [정의](#정의)로 가는 링크를 추가\n\n##### 명확한 말\n- 사전의 뜻 그대로 사용하는 말\n- [정의 트리](#정의-트리)에 [정의](#정의)가 있는 [고유어](#고유어)\n- 줄여서 새로 만든 말은 풀어서 작성하거나 [고유어](#고유어)로 [정의](#정의)\n\n### 최상위 정의\n- [정의 트리](#정의-트리)의 맨 위에 있는 [정의](#정의)\n- [정의 트리](#정의-트리)에 하나만 존재\n- 최상위 정의의 [정의 이름](#정의-이름)이 [정의 트리](#정의-트리)의 첫 줄\n\n### 정의 트리 레벨\n- [최상위 정의](#최상위-정의)에서 바로 아래로 내려온 횟수가 같은 [정의](#정의)의 묶음\n- [최상위 정의](#최상위-정의)는 혼자서 첫 정의 트리 레벨\n- 어느 [정의](#정의)의 바로 아래 [정의](#정의)는 그 [정의](#정의)의 다음 정의 트리 레벨에 소속\n\n### 정의 트리 작성\n- [최상위 정의](#최상위-정의)에서 시작\n- [정의](#정의)의 [정의 문장](#정의-문장)을 작성하기 전에 그 [정의](#정의)의 바로 아래 [정의 이름](#정의-이름)을 먼저 모두 작성\n- 바로 아래 [정의](#정의)가 맡은 내용은 그 [정의](#정의)의 [정의 문장](#정의-문장)으로 작성\n- [정의](#정의)에는 바로 아래 [정의](#정의)마다 그 [정의 이름](#정의-이름)을 쓴 [정의 문장](#정의-문장)을 하나씩 작성\n- 같은 [정의](#정의)의 바로 아래 [정의](#정의)끼리는 같은 종류를 가리키는 [정의 이름](#정의-이름)으로 작성\n- [정의 트리 레벨](#정의-트리-레벨) 하나의 [정의](#정의)를 모두 작성한 뒤 다음 [정의 트리 레벨](#정의-트리-레벨)로 이동\n- [문답 빌더](#문답-빌더)가 한 번에 [정의 트리 레벨](#정의-트리-레벨) 하나의 [정의](#정의)만 작성\n- [정의](#정의) 하나의 [정의 문장](#정의-문장)을 모두 작성한 뒤 다음 [정의](#정의)로 이동\n- 다음 [정의](#정의)로 이동하기 전에 그 [정의](#정의)에 빠진 내용이 있는지 질문\n- 다음 [정의 문장](#정의-문장)은 앞 [정의 문장](#정의-문장)에 이어지는 내용을 설명\n- [정의 트리 레벨](#정의-트리-레벨) 하나를 모두 작성한 뒤 그 [정의 트리 레벨](#정의-트리-레벨)의 [정의 문장](#정의-문장) 전체에서 [고유어](#고유어)를 확인\n- [고유어](#고유어)마다 [정의 이름](#정의-이름)을 바로 아래에 작성\n- [정의 문장](#정의-문장)은 [문답 빌더의 문답](#문답-빌더의-문답)에서 받은 답변으로 작성\n- [사용자의 자료](#사용자의-자료)가 있으면 사용자에게 질문하기 전에 [사용자의 자료](#사용자의-자료)에서 답변을 탐색\n- 작성할 내용이 답변에 없으면 질문\n- 답변을 받으면 이어서 작성\n- 더 작성할 내용이 떠오르지 않으면 [정의 트리 점검](#정의-트리-점검)\n- [정의 트리 점검](#정의-트리-점검)으로 발견한 자리는 [정의 트리 수정](#정의-트리-수정) 또는 질문\n- 수정할 자리와 질문할 내용이 모두 없으면 사용자에게 공유한 뒤 사용자의 말을 대기\n\n#### 정의 트리 점검\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)의 한 부분을 다른 부분에 견주어 확인\n- [정의 트리에 어긋나는 정의 트리](#정의-트리에-어긋나는-정의-트리)를 탐색\n- [정의 트리 점검 도구](#정의-트리-점검-도구)를 이용 가능\n- [정의 트리 점검 도구](#정의-트리-점검-도구)가 제안하지 못하는 부분은 [문답 빌더](#문답-빌더)가 읽어서 확인\n\n##### 정의 트리에 어긋나는 정의 트리\n- [문답 빌더](#문답-빌더)가 [정의 트리 점검](#정의-트리-점검)으로 발견하는 [정의 트리](#정의-트리)\n- 같은 대상을 다르게 말하는 두 [정의 문장](#정의-문장)\n- 같은 내용을 되풀이하는 두 [정의 문장](#정의-문장)\n- 자기 [정의 이름](#정의-이름) 대신 다른 [정의 이름](#정의-이름)을 설명하는 [정의 문장](#정의-문장)\n- [정의](#정의)가 빠져 있는 [고유어](#고유어)\n- 어느 [정의 문장](#정의-문장)에도 쓰이지 않은 [정의 이름](#정의-이름)\n- [명확한 말](#명확한-말)이 아닌 말이 쓰인 [정의 문장](#정의-문장)\n\n##### 정의 트리 점검 도구\n- [정의 트리](#정의-트리)에서 고칠 자리를 제안하는 프로그램\n- 제안을 받아들일지는 [문답 빌더](#문답-빌더)가 판단\n- [정의 이름 쓰임 점검 도구](#정의-이름-쓰임-점검-도구)\n- [Alloy](#Alloy)\n\n###### 정의 이름 쓰임 점검 도구\n- [정의 트리](#정의-트리)를 읽어 [정의 이름](#정의-이름)이 [정의 문장](#정의-문장)에 쓰인 자리를 찾는 프로그램\n- 어느 [정의 문장](#정의-문장)에도 쓰이지 않은 [정의 이름](#정의-이름)을 제안\n- [정의 이름](#정의-이름)의 끝 낱말만 쓰인 [정의 문장](#정의-문장)을 제안\n- 바로 위 [정의](#정의)의 [정의 문장](#정의-문장)에 쓰이지 않은 [정의 이름](#정의-이름)을 제안\n- 다른 [정의 이름](#정의-이름)을 하나 이하로 쓰는 [정의](#정의)를 제안\n- 한글이 아닌 글자로 쓴 말을 제안\n- 가리키는 [정의](#정의)가 없는 링크를 제안\n- 링크가 빠진 [정의 이름](#정의-이름)을 제안\n- [정의](#정의)가 서로 이어진 모습을 그림으로 제공\n\n###### Alloy\n- 구성과 개수를 말하는 [정의 문장](#정의-문장)에서 빠진 조건을 제안하는 프로그램\n- [문답 빌더](#문답-빌더)가 [정의 문장](#정의-문장)을 식으로 옮겨 입력\n- 구성과 개수를 말하는 [정의 문장](#정의-문장)이 바뀌면 이용\n\n### 정의 트리 수정\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)를 고치는 일\n- [사용자의 생각과 다른 정의 트리](#사용자의-생각과-다른-정의-트리)를 수정\n- [정의 트리에 어긋나는 정의 트리](#정의-트리에-어긋나는-정의-트리)를 수정\n- [정의 문장](#정의-문장)의 재작성\n- [정의 문장](#정의-문장)의 추가\n- [정의 문장](#정의-문장)의 삭제\n- [정의 문장](#정의-문장)의 말에 링크 추가\n- [정의 문장](#정의-문장)을 다른 [정의](#정의) 아래로 이동\n- [정의](#정의)의 추가\n- [정의](#정의)의 삭제\n- [정의 이름](#정의-이름)의 변경\n- [정의](#정의)를 다른 [정의](#정의) 아래로 이동\n- [정의 트리](#정의-트리) 전체에서 [정의 문장](#정의-문장)을 적는 방식 변경\n- [정의 트리](#정의-트리) 전체에 쓰인 말의 변경\n- [최상위 정의](#최상위-정의)의 첫 [정의 문장](#정의-문장)부터 재작성\n\n#### 사용자의 생각과 다른 정의 트리\n- [사용자의 생각](#사용자의-생각)과 다르게 적힌 [정의 트리](#정의-트리)\n- 사용자가 [정의 트리](#정의-트리)를 보고 지적\n\n## 빌드 산출물\n- [정의 트리](#정의-트리)를 보고 만든 결과물\n- 종류는 사용자가 정리하려는 대상마다 다름\n- 종류는 [문답 빌더의 문답](#문답-빌더의-문답)에서 정해 그 대상의 [정의 트리](#정의-트리)에 [정의](#정의)로 작성\n- 종류를 정하지 않은 대상은 [정의 트리](#정의-트리)까지만 작성\n- 대상이 [문답 빌더](#문답-빌더)이면 빌드 산출물은 [문답 빌더 프롬프트](#문답-빌더-프롬프트)\n- [문답 빌더](#문답-빌더)가 제작한 뒤 사용자에게 공유\n- [정의 트리](#정의-트리)에 어긋나면 [문답 빌더](#문답-빌더)가 다시 제작\n- [사용자의 생각](#사용자의-생각)과 다르면 [정의 트리 수정](#정의-트리-수정)\n- [정의 트리 수정](#정의-트리-수정) 뒤 [문답 빌더](#문답-빌더)가 다시 제작\n\n### 문답 빌더 프롬프트\n- 대상이 [문답 빌더](#문답-빌더)인 [정의 트리](#정의-트리)로 제작한 [빌드 산출물](#빌드-산출물)\n- LLM이 받아서 [문답 빌더](#문답-빌더)로 동작\n- [정의 트리](#정의-트리)에 있는 내용만 사용\n- [문답 빌더 Skill](#문답-빌더-Skill)에 담아 제공\n- [문답 빌더 웹 페이지](#문답-빌더-웹-페이지)에 담아 제공\n- [문답 빌더 Confluence HTML Macro](#문답-빌더-Confluence-HTML-Macro)에 담아 제공\n\n#### 문답 빌더 Skill\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 Claude의 Skill\n- 사용자가 Claude에 설치하여 사용\n- [정의 트리 점검 도구](#정의-트리-점검-도구)를 함께 제공\n- [정의 트리](#정의-트리)를 파일로 작성\n\n#### 문답 빌더 웹 페이지\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 html 파일 하나\n- 사용자가 브라우저로 열어 사용\n- [문답 빌더의 문답](#문답-빌더의-문답)과 [정의 트리](#정의-트리)를 한 화면에 나란히 표시\n- 사용자가 [문답 빌더의 문답](#문답-빌더의-문답)에서 [사용자의 자료](#사용자의-자료)를 글, 파일, 주소로 건넴\n- LLM이 시킨 행동을 수행하고 결과를 LLM에게 전달\n- LLM이 필요한 내용을 받을 때까지 행동을 되풀이\n- 주소와 파일을 읽는 행동으로 읽은 글은 [사용자의 자료](#사용자의-자료)에 추가\n- 사용자가 [문답 빌더](#문답-빌더)에게 자주 하는 말을 누르는 자리로 제공\n- 화면에 쓴 [정의 이름](#정의-이름)에 그 [정의](#정의)의 [정의 문장](#정의-문장)을 표시\n- [정의 트리](#정의-트리)와 [빌드 산출물](#빌드-산출물)을 파일로 내보내는 자리를 제공\n- [정의 트리](#정의-트리)와 [빌드 산출물](#빌드-산출물)을 파일에서 가져오는 자리를 제공\n- 사용자가 고른 폴더의 하위 폴더 하나에 [정의 트리](#정의-트리) 하나를 저장\n- 사용자가 저장 단추를 누를 때 저장\n- [정의 이름](#정의-이름) 앞에 번호를 표시\n- Claude 밖에서 열면 사용자가 정한 주소의 LLM이 [문답 빌더](#문답-빌더)로 동작\n- 사용자가 정한 주소의 MCP 도구를 그 LLM이 이용 가능\n- MCP 설정은 VSCode의 mcp.json 형식으로 입력 가능\n\n#### 문답 빌더 Confluence HTML Macro\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 Confluence의 HTML Macro\n- 사용자가 Confluence 페이지에 넣어 사용\n- [문답 빌더 웹 페이지](#문답-빌더-웹-페이지)와 같은 화면을 Confluence 페이지 안에 표시\n- 사용자가 정한 주소의 LLM이 [문답 빌더](#문답-빌더)로 동작\n- 본체는 Confluence 페이지의 첨부 파일로 제공\n- Confluence 페이지의 하위 페이지 하나에 [정의 트리](#정의-트리) 하나를 저장\n- 하위 페이지의 본문은 Numbered Headings 매크로로 감싼 Markdown 매크로에 넣은 [정의 트리](#정의-트리)\n\n## LLM과 주고받는 글\n- 화면과 LLM이 한 번 묻고 답할 때 주고받는 글의 모양\n- 제작할 때 이 [정의](#정의)와 그 아래 [정의](#정의)를 모두 [문답 빌더 프롬프트](#문답-빌더-프롬프트) 뒤에 그대로 붙여 LLM에게 전달\n- 이 글을 읽는 LLM이 [문답 빌더](#문답-빌더)로 동작\n- 이 글보다 위에 놓인 [정의 트리](#정의-트리)가 [문답 빌더 프롬프트](#문답-빌더-프롬프트)\n- 이 글에서 화면은 사용자가 [문답 빌더](#문답-빌더)를 쓰는 화면을 가리키는 말\n- 화면이 [문답 빌더의 문답](#문답-빌더의-문답), [정의 트리](#정의-트리), [고유어 후보](#고유어-후보), [빌드 산출물](#빌드-산출물)을 사용자에게 늘 표시\n- 화면이 [LLM 입력](#LLM-입력)을 LLM에게 전달\n- LLM이 [LLM 입력](#LLM-입력)을 읽고 [LLM 답](#LLM-답)을 작성\n- 화면과 LLM이 [구역 줄](#구역-줄)로 [LLM 입력](#LLM-입력)과 [LLM 답](#LLM-답)을 구역으로 구분\n- 화면이 물을 때마다 [LLM 입력](#LLM-입력)을 새로 만들므로 LLM이 [LLM 입력](#LLM-입력)에 든 내용만 보고 답변\n\n### 구역 줄\n- 구역의 이름을 `===`와 `===` 사이에 적은 한 줄\n- `===말===`이 구역 줄의 보기\n- 구역 줄의 아래 줄부터 다음 구역 줄의 앞 줄까지가 그 구역의 내용\n- 화면이 [LLM 입력](#LLM-입력)에서 내용이 없는 구역에 `(없음)`을 기록\n\n### LLM 입력\n- 화면이 LLM에게 주는 글\n- 화면이 [문답 빌더 프롬프트](#문답-빌더-프롬프트)와 [LLM과 주고받는 글](#LLM과-주고받는-글)의 뒤에 아홉 구역을 정해진 차례로 연결\n- 화면이 구역과 구역 사이에 빈 줄 하나를 배치\n- 첫째 구역은 [사용자의 자료 구역](#사용자의-자료-구역)\n- 둘째 구역은 [문답 구역](#문답-구역)\n- 셋째 구역은 [정의 트리 구역](#정의-트리-구역)\n- 넷째 구역은 [고유어 후보 구역](#고유어-후보-구역)\n- 다섯째 구역은 [지금의 빌드 산출물 구역](#지금의-빌드-산출물-구역)\n- 여섯째 구역은 [정의 트리 점검 도구의 제안 구역](#정의-트리-점검-도구의-제안-구역)\n- 일곱째 구역은 [할 수 있는 행동 구역](#할-수-있는-행동-구역)\n- 여덟째 구역은 [행동의 결과 구역](#행동의-결과-구역)\n- 아홉째 구역은 [사용자의 말 구역](#사용자의-말-구역)\n\n#### 사용자의 자료 구역\n- 화면이 [사용자의 자료](#사용자의-자료)를 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===사용자의 자료===`\n- 화면이 [사용자의 자료](#사용자의-자료)마다 첫 줄에 `자료 이름: `과 자료 이름을 기록\n- 화면이 그다음 줄부터 그 자료의 내용을 기록\n- 화면이 자료와 자료 사이에 빈 줄 하나를 배치\n- 사용자가 붙인 파일과 화면이 행동으로 읽은 글이 이 구역에 위치\n\n#### 문답 구역\n- 화면이 지금까지의 [문답 빌더의 문답](#문답-빌더의-문답)을 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===문답===`\n- 화면이 사용자의 말을 `사용자: `로 시작하여 기록\n- 화면이 [문답 빌더](#문답-빌더)의 말을 `문답 빌더: `로 시작하여 기록\n- 화면이 말과 말 사이에 빈 줄 하나를 배치\n- 화면이 이번에 답할 사용자의 말도 맨 끝에 포함\n- LLM이 앞서 한 말은 이 구역에 든 내용이 전부\n\n#### 정의 트리 구역\n- 화면이 지금의 [정의 트리](#정의-트리) 전체를 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===정의 트리===`\n- 화면이 [정의 이름](#정의-이름) 줄을 [정의 트리 레벨](#정의-트리-레벨)만큼의 `#`와 빈칸 하나와 [정의 이름](#정의-이름)으로 기록\n- 화면이 [정의 이름](#정의-이름) 줄의 아래 줄부터 `- `로 시작하는 [정의 문장](#정의-문장)을 기록\n- 화면이 [정의](#정의)와 [정의](#정의) 사이에 빈 줄 하나를 배치\n- 사용자가 화면에서 손으로 고친 내용도 이 구역에 반영된 상태\n- LLM이 이 구역의 [정의 트리](#정의-트리)를 지금의 [정의 트리](#정의-트리)로 삼아 작성\n\n#### 고유어 후보 구역\n- 화면이 지금의 [고유어 후보](#고유어-후보)를 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===고유어 후보===`\n- 화면이 한 줄에 하나씩 `고유어 | 그 고유어가 쓰인 정의 이름`의 모양으로 기록\n\n#### 지금의 빌드 산출물 구역\n- 화면이 지금의 [빌드 산출물](#빌드-산출물)을 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===지금의 빌드 산출물===`\n- 화면이 [빌드 산출물](#빌드-산출물)마다 첫 줄에 `파일 이름: `과 파일 이름을 기록\n- 화면이 그다음 줄부터 그 [빌드 산출물](#빌드-산출물)의 내용을 기록\n- 화면이 [빌드 산출물](#빌드-산출물)과 [빌드 산출물](#빌드-산출물) 사이에 빈 줄 하나를 배치\n\n#### 정의 트리 점검 도구의 제안 구역\n- 화면이 [정의 트리 점검 도구](#정의-트리-점검-도구)의 제안을 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===정의 트리 점검 도구의 제안===`\n- 사용자가 화면이 찾은 제안을 넘길 때만 화면이 내용을 기록\n- 첫 줄은 `정의 N, 정의 문장 M, 제안 K`의 모양으로 적은 수\n- 다음 줄부터 한 줄에 제안 하나씩 `- 정의 이름: 제안의 이름 (덧붙인 글)`의 모양\n- LLM이 제안을 받아들일지 판단한 뒤 [정의 트리 수정](#정의-트리-수정) 또는 질문\n\n#### 할 수 있는 행동 구역\n- 화면이 지금 LLM이 낼 수 있는 행동을 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===할 수 있는 행동===`\n- 화면이 한 줄에 행동 하나씩 `- 행동 이름 | 값 : 풀이`의 모양으로 기록\n- 값이 없는 행동은 화면이 `- 행동 이름 : 풀이`의 모양으로 기록\n- 화면이 행동의 줄 뒤에 `- 사용자는 문답에 글을 붙여 넣거나 파일을 붙여 사용자의 자료를 건넬 수 있다`를 기록\n- LLM이 도구 부르기로 쓸 수 있는 MCP 도구가 있으면 화면이 `- MCP 도구는 도구 부르기로 쓴다`를 기록\n- LLM이 이 구역에 있는 행동만 [행동 구역](#행동-구역)에 작성\n\n#### 행동의 결과 구역\n- 화면이 LLM이 낸 행동의 결과를 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===행동의 결과===`\n- 화면이 행동마다 `행동: `과 LLM이 낸 줄을 적고 다음 줄에 `결과: `와 결과를 기록\n- 화면이 결과와 결과 사이에 빈 줄 하나를 배치\n- 화면이 이번 사용자의 말에 답하는 동안 받은 결과를 모두 차례대로 유지\n\n#### 사용자의 말 구역\n- 화면이 LLM이 이번에 답할 사용자의 말을 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===사용자의 말===`\n- 사용자의 말이 `「`와 `」`로 [정의](#정의)나 [정의 문장](#정의-문장)을 가리키면 LLM이 그 자리만 수정 또는 답변\n- 사용자의 말에 주소가 있으면 LLM이 [행동 구역](#행동-구역)으로 그 주소의 글을 확인\n- 사용자가 [고유어](#고유어)를 뽑으라고 하면 LLM이 [고유어 후보 답 구역](#고유어-후보-답-구역)을 작성\n\n### LLM 답\n- LLM이 화면에게 내는 글\n- LLM이 모든 글을 [구역 줄](#구역-줄) 아래의 구역 안에 작성\n- LLM이 이번 답에 필요한 구역만 작성\n- LLM이 사용자에게 할 말을 [말 구역](#말-구역)에 작성\n- LLM이 작성하거나 수정한 [정의](#정의)를 [정의 구역](#정의-구역)에 작성\n- LLM이 뽑은 [고유어](#고유어)를 [고유어 후보 답 구역](#고유어-후보-답-구역)에 작성\n- LLM이 화면에 시킬 일을 [행동 구역](#행동-구역)에 작성\n- LLM이 [빌드 산출물](#빌드-산출물)을 답의 맨 끝의 [빌드 산출물 구역](#빌드-산출물-구역)에 작성\n- 화면이 `<think>`와 `</think>` 사이의 글을 LLM의 생각으로 보고 LLM 답에서 제외\n\n#### 말 구역\n- LLM이 사용자에게 할 말을 적는 [LLM 답](#LLM-답)의 구역\n- [구역 줄](#구역-줄)은 `===말===`\n- 화면이 말 구역의 내용을 [문답 빌더의 문답](#문답-빌더의-문답)에 [문답 빌더](#문답-빌더)의 말로 표시\n- [정의 트리](#정의-트리)는 화면에 늘 보이므로 LLM이 말 구역에 [정의 트리](#정의-트리)를 다시 적지 않고 생략\n- [빌드 산출물](#빌드-산출물)은 화면의 `빌드 산출물` 탭에 늘 보이므로 LLM이 말 구역에 [빌드 산출물](#빌드-산출물)을 다시 적지 않고 생략\n- 화면이 `**`로 감싼 글을 굵은 글씨로 표시\n\n#### 정의 구역\n- LLM이 이번에 작성하거나 수정한 [정의](#정의)를 적는 [LLM 답](#LLM-답)의 구역\n- [구역 줄](#구역-줄)은 `===정의===`\n- LLM이 이번에 작성하거나 수정한 [정의](#정의)만 작성\n- LLM이 [정의](#정의)마다 [정의 이름](#정의-이름) 줄과 그 [정의](#정의)의 [정의 문장](#정의-문장) 전체를 작성\n- LLM이 [정의 이름](#정의-이름) 줄을 [정의 트리 레벨](#정의-트리-레벨)만큼의 `#`와 빈칸 하나와 [정의 이름](#정의-이름)으로 작성\n- LLM이 [정의 문장](#정의-문장)을 `- `로 시작하는 줄로 작성\n- LLM이 [정의](#정의)를 그 [정의](#정의)의 바로 위 [정의](#정의)의 [정의 이름](#정의-이름) 줄 아래에 작성\n- LLM이 바로 위 [정의](#정의)를 고치지 않으면 바로 위 [정의](#정의)는 [정의 이름](#정의-이름) 줄만 작성\n- LLM이 삭제할 [정의](#정의)는 [정의 이름](#정의-이름) 줄 아래에 `(삭제)`를 작성\n- 화면이 LLM이 낸 [정의](#정의)를 지금의 [정의 트리](#정의-트리)에 갈아 끼우고 내지 않은 [정의](#정의)는 그대로 유지\n- 화면이 [정의 문장](#정의-문장)과 함께 온 [정의](#정의)의 [정의 문장](#정의-문장) 전체를 낸 [정의 문장](#정의-문장)으로 교체\n- LLM이 이미 있는 [정의](#정의)를 다른 [정의](#정의)의 [정의 이름](#정의-이름) 줄 아래에 내면 화면이 그 [정의](#정의)를 아래 [정의](#정의)와 함께 그 아래로 이동\n- 화면이 `(삭제)`가 적힌 [정의](#정의) 하나만 삭제\n\n#### 고유어 후보 답 구역\n- LLM이 뽑은 [고유어](#고유어)를 [고유어 후보](#고유어-후보)로 알리는 [LLM 답](#LLM-답)의 구역\n- [구역 줄](#구역-줄)은 `===고유어 후보===`\n- 사용자가 [고유어](#고유어)를 뽑으라고 하면 LLM이 작성\n- LLM이 한 줄에 하나씩 `고유어 | 그 고유어가 쓰인 정의 이름`의 모양으로 작성\n- 화면이 받은 [고유어 후보](#고유어-후보)를 화면 아래에 늘 표시\n- LLM이 [고유어](#고유어)를 [정의 문장](#정의-문장)에 쓰인 글자 그대로 작성\n- 화면이 어느 [정의 문장](#정의-문장)에도 쓰이지 않은 말과 서른 글자를 넘는 줄을 [고유어 후보](#고유어-후보)로 받지 않고 제외\n- LLM이 이 구역에 [고유어 후보](#고유어-후보)의 줄만 작성\n\n#### 행동 구역\n- LLM이 화면에 대신 해 달라고 시키는 일을 적는 [LLM 답](#LLM-답)의 구역\n- [구역 줄](#구역-줄)은 `===행동===`\n- LLM이 한 줄에 하나씩 `행동 이름 | 값`의 모양으로 작성\n- LLM이 낼 수 있는 행동은 [할 수 있는 행동 구역](#할-수-있는-행동-구역)에 있는 행동\n- 화면이 행동을 수행한 뒤 결과를 다음 [LLM 입력](#LLM-입력)의 [행동의 결과 구역](#행동의-결과-구역)에 기록\n- 화면이 행동으로 읽은 글을 다음 [LLM 입력](#LLM-입력)의 [사용자의 자료 구역](#사용자의-자료-구역)에 기록\n- LLM이 필요한 내용을 다 받을 때까지 행동 구역을 여러 번 작성 가능\n- 화면이 [LLM 답](#LLM-답) 하나에서 행동을 여덟 개까지 수행\n- 화면이 사용자의 말 하나에 LLM에게 여덟 번까지 질문\n- [LLM 답](#LLM-답)에 행동 구역이 없으면 화면이 사용자의 다음 말을 대기\n\n#### 빌드 산출물 구역\n- LLM이 제작하거나 수정한 [빌드 산출물](#빌드-산출물)을 적는 [LLM 답](#LLM-답)의 구역\n- [구역 줄](#구역-줄)은 `===빌드 산출물===`\n- LLM이 [빌드 산출물](#빌드-산출물)을 제작하거나 수정하면 [LLM 답](#LLM-답)의 맨 끝에 작성\n- LLM이 [구역 줄](#구역-줄) 아래 첫 줄에 파일 이름을 작성\n- LLM이 그다음 줄부터 [빌드 산출물](#빌드-산출물)의 내용 전체를 작성\n- [빌드 산출물](#빌드-산출물)이 여럿이면 LLM이 [구역 줄](#구역-줄)부터 되풀이하여 작성\n- 화면이 첫 빌드 산출물 구역의 [구역 줄](#구역-줄)부터 [LLM 답](#LLM-답)의 끝까지를 모두 [빌드 산출물](#빌드-산출물)로 해석\n- 화면이 같은 파일 이름의 [빌드 산출물](#빌드-산출물)을 낸 내용으로 교체\n";
+var QB_CSS = "/* 문답 빌더 화면의 모양. 모든 규칙을 #qb 아래에만 건다. */\n#qb{\n  --bg:#1a1b1e; --panel:#212226; --panel2:#2a2b31; --line:#36373e; --line2:#44464f;\n  --text:#dcdde1; --dim:#8f919a; --acc:#7aa7f7; --acc-bg:rgba(122,167,247,.15);\n  --warn:#e6a94f; --warn-bg:rgba(230,169,79,.10);\n  position:relative; display:flex; flex-direction:column; box-sizing:border-box;\n  background:var(--bg); color:var(--text); overflow:hidden; text-align:left;\n  font-size:14px; line-height:1.55; font-weight:400; letter-spacing:0;\n  -webkit-text-size-adjust:100%; color-scheme:dark;\n  font-family:\"Apple SD Gothic Neo\",\"Malgun Gothic\",sans-serif;\n}\n#qb.qb-page{height:100vh; height:100dvh}\n#qb.qb-conf{height:85vh; min-height:560px; border:1px solid var(--line2); border-radius:4px}\n#qb.qb-conf.qb-full{position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; min-height:0; z-index:100000; border-radius:0}\n#qb *,#qb *::before,#qb *::after{box-sizing:border-box}\n#qb div,#qb span,#qb ul,#qb li{margin:0; padding:0; border:0; font:inherit; color:inherit; background:none; list-style:none; text-indent:0}\n#qb [hidden]{display:none !important}\n\n/* 단추와 입력 칸 */\n#qb button{\n  -webkit-appearance:none; appearance:none; margin:0; padding:3px 10px; min-width:0; height:auto; width:auto;\n  font:inherit; font-size:13px; line-height:1.5; color:var(--text); background:var(--panel2);\n  border:1px solid var(--line2); border-radius:5px; cursor:pointer; text-align:center; text-transform:none;\n  text-shadow:none; box-shadow:none; white-space:nowrap; text-decoration:none; float:none; vertical-align:middle;\n}\n#qb button:hover{background:#33353c; border-color:#565862}\n#qb button:disabled{opacity:.42; cursor:default; background:var(--panel2); border-color:var(--line2)}\n#qb button.qb-on{background:var(--acc-bg); border-color:var(--acc); color:#cfe0ff}\n#qb button.qb-plain{background:none; border-color:transparent}\n#qb button.qb-plain:hover{background:var(--panel2)}\n#qb button.qb-armed{border-color:var(--warn); color:var(--warn)}\n#qb input,#qb textarea,#qb select{\n  -webkit-appearance:none; appearance:none; margin:0; padding:5px 8px; width:100%; max-width:none; height:auto; min-height:0;\n  font:inherit; font-size:14px; line-height:1.5; color:var(--text); background:#17181b;\n  border:1px solid var(--line2); border-radius:5px; box-shadow:none; outline:none; display:block; resize:none;\n}\n#qb input[type=checkbox]{-webkit-appearance:auto; appearance:auto; display:inline-block; width:15px; height:15px; padding:0; margin:0 6px 0 0; vertical-align:-2px; accent-color:var(--acc)}\n#qb input::placeholder,#qb textarea::placeholder{color:#6d6f78; opacity:1}\n#qb label{display:block; margin:0; padding:0; font:inherit; color:inherit; font-weight:400}\n#qb :focus{outline:none}\n#qb :focus-visible{outline:2px solid var(--acc); outline-offset:-2px; border-radius:4px}\n#qb input:focus,#qb textarea:focus{border-color:var(--acc); outline:1px solid var(--acc); outline-offset:-1px}\n#qb ::-webkit-scrollbar{width:10px; height:10px}\n#qb ::-webkit-scrollbar-thumb{background:#3d3f47; border-radius:5px; border:2px solid transparent; background-clip:content-box}\n#qb ::-webkit-scrollbar-track{background:transparent}\n#qb .qb-term{cursor:help}\n#qb .qb-sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}\n\n/* 맨 위 줄 */\n#qb .qb-top{display:flex; align-items:center; gap:12px; height:40px; flex:0 0 40px; padding:0 12px; background:var(--panel); border-bottom:1px solid var(--line)}\n#qb .qb-brand{font-weight:600; font-size:15px; white-space:nowrap; flex:1 1 0; min-width:0}\n#qb button.qb-find{flex:0 1 420px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 10px; color:var(--dim); background:#17181b; overflow:hidden}\n#qb button.qb-find span{overflow:hidden; text-overflow:ellipsis}\n#qb .qb-kbd{font-size:11px; padding:0 5px; border:1px solid var(--line2); border-radius:4px; color:var(--dim); flex:0 0 auto}\n#qb .qb-topright{flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:flex-end; gap:10px}\n#qb .qb-rootname{color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}\n\n/* 일하는 칸들 */\n#qb .qb-work{flex:1 1 0; min-height:0; display:flex; position:relative}\n#qb .qb-rail{flex:0 0 44px; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 0; background:var(--panel); border-right:1px solid var(--line)}\n#qb .qb-rail button{width:34px; height:34px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border-color:transparent; color:var(--dim)}\n#qb .qb-rail button:hover{color:var(--text); background:var(--panel2)}\n#qb .qb-rail button.qb-on{color:#cfe0ff; background:var(--acc-bg); border-color:transparent; box-shadow:inset 2px 0 0 var(--acc)}\n#qb .qb-rail .qb-grow{flex:1 1 0}\n#qb .qb-rail svg{width:19px; height:19px; display:block; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}\n#qb .qb-left{flex:0 1 264px; min-width:160px; display:flex; flex-direction:column; background:var(--panel); min-height:0}\n#qb .qb-center{flex:1 1 0; min-width:320px; display:flex; flex-direction:column; min-height:0}\n#qb .qb-chat{flex:0 1 360px; min-width:260px; display:flex; flex-direction:column; background:var(--panel); min-height:0; position:relative}\n#qb .qb-split{flex:0 0 5px; background:var(--line); cursor:col-resize; position:relative; z-index:2; opacity:.55}\n#qb .qb-split:hover,#qb .qb-split.qb-drag,#qb .qb-split:focus-visible{background:var(--acc); opacity:1; outline:none}\n#qb .qb-split.qb-h{cursor:row-resize}\n#qb.qb-resizing{user-select:none; -webkit-user-select:none}\n\n/* 왼쪽 칸 */\n#qb .qb-saves{flex:0 0 auto; max-height:38%; display:flex; flex-direction:column; border-bottom:1px solid var(--line); min-height:0}\n#qb .qb-savehead{display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px 4px}\n#qb .qb-savetitle{font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}\n#qb .qb-savelist{overflow:auto; min-height:0; padding:0 4px}\n#qb .qb-savelist button{display:block; width:100%; text-align:left; background:none; border-color:transparent; padding:3px 8px; overflow:hidden; text-overflow:ellipsis}\n#qb .qb-savelist button:hover{background:var(--panel2)}\n#qb .qb-savelist button.qb-cur{background:var(--acc-bg)}\n#qb .qb-empty{color:var(--dim); font-size:13px; padding:6px 10px}\n#qb .qb-savefoot{padding:4px 8px 8px}\n#qb .qb-files{display:flex; flex-wrap:wrap; gap:5px; padding:8px 10px; border-bottom:1px solid var(--line)}\n#qb .qb-files button{padding:2px 8px; font-size:12.5px}\n#qb .qb-listhead{display:flex; align-items:center; gap:6px; padding:8px 10px 4px}\n#qb .qb-hd{font-size:12px; font-weight:600; color:var(--dim); letter-spacing:.02em}\n#qb .qb-listhead .qb-count{font-size:12px; color:var(--dim); margin-left:auto}\n#qb .qb-listhead button{font-size:11.5px; padding:0 6px}\n#qb .qb-list{flex:1 1 0; min-height:40px; overflow:auto; padding:2px 4px 8px}\n#qb .qb-row{display:flex; align-items:center; gap:4px; height:26px; padding-right:6px; border-radius:4px; cursor:pointer; white-space:nowrap}\n#qb .qb-row:hover{background:var(--panel2)}\n#qb .qb-row.qb-cur{background:var(--acc-bg)}\n#qb .qb-tri{flex:0 0 16px; width:16px; height:20px; padding:0; border:0; background:none; color:var(--dim); font-size:10px; line-height:20px}\n#qb .qb-tri:hover{background:none; color:var(--text)}\n#qb .qb-notri{flex:0 0 16px}\n#qb .qb-num{color:var(--dim); font-variant-numeric:tabular-nums; flex:0 0 auto}\n#qb .qb-rowname{flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis}\n#qb .qb-rowcnt{flex:0 0 auto; color:var(--dim); font-size:11.5px}\n#qb .qb-dot{flex:0 0 auto; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--warn)}\n#qb .qb-dot.qb-dim{background:var(--dim)}\n#qb .qb-gloss{flex:0 0 200px; height:200px; overflow:auto; border-top:1px solid var(--line); padding:9px 12px; font-size:12.5px; color:var(--dim); background:#1d1e22}\n#qb .qb-gloss .qb-gname{color:var(--text); font-weight:600; margin:0 0 3px}\n#qb .qb-gloss .qb-gname + .qb-gsent ~ .qb-gname{margin-top:8px}\n#qb .qb-gsent{padding-left:11px; position:relative; color:#b9bbc3}\n#qb .qb-gsent::before{content:\"\"; position:absolute; left:2px; top:.72em; width:3px; height:3px; border-radius:50%; background:var(--dim)}\n\n/* 가운데 칸 */\n#qb .qb-tabs{display:flex; align-items:center; gap:2px; flex:0 0 36px; height:36px; padding:0 8px; background:var(--panel); border-bottom:1px solid var(--line)}\n#qb .qb-tab{padding:4px 10px; border:0; border-radius:5px 5px 0 0; background:none; color:var(--dim); position:relative; height:36px; cursor:pointer; font-size:13px}\n#qb .qb-tab:hover{background:none; color:var(--text)}\n#qb .qb-tab[aria-selected=true]{color:var(--text)}\n#qb .qb-tab[aria-selected=true]::after{content:\"\"; position:absolute; left:8px; right:8px; bottom:0; height:2px; background:var(--acc)}\n#qb .qb-tabs .qb-sp{flex:1 1 0}\n#qb .qb-tabs .qb-tools{display:flex; gap:5px; align-items:center}\n#qb .qb-tabs .qb-tools button{font-size:12.5px; padding:2px 8px}\n#qb .qb-body{flex:1 1 0; min-height:0; overflow:auto; padding:16px 22px 60px; position:relative}\n#qb .qb-none{color:var(--dim); max-width:560px; line-height:1.75; padding:8px 0}\n#qb .qb-def{margin:0 0 12px; scroll-margin-top:12px}\n#qb .qb-name{display:block}\n#qb button.qb-nameb{display:inline-flex; align-items:baseline; gap:8px; max-width:100%; padding:2px 6px; margin-left:-6px; font-size:15px; font-weight:600; background:none; border-color:transparent; text-align:left; white-space:normal; line-height:1.45}\n#qb button.qb-nameb:hover{background:var(--panel2)}\n#qb .qb-def.qb-root button.qb-nameb{font-size:21px}\n#qb .qb-nameb .qb-num{font-weight:400; font-size:.86em}\n#qb.qb-edit .qb-def.qb-recent button.qb-nameb{color:var(--acc)}\n#qb.qb-edit .qb-def.qb-sel > .qb-name button.qb-nameb{background:var(--acc-bg)}\n#qb .qb-acts{display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:5px 0 1px}\n#qb .qb-acts button{font-size:12px; padding:1px 8px}\n#qb .qb-acts .qb-lab{font-size:12px; color:var(--dim); margin-right:2px}\n#qb .qb-sents{padding:3px 0 0 0}\n#qb .qb-sent{position:relative; padding:1px 6px 1px 20px; border-radius:4px; cursor:default; word-break:keep-all; overflow-wrap:anywhere}\n#qb .qb-sent::before{content:\"\"; position:absolute; left:8px; top:.74em; width:4px; height:4px; border-radius:50%; background:var(--dim)}\n#qb.qb-edit .qb-sent{cursor:pointer}\n#qb.qb-edit .qb-sent:hover{background:rgba(255,255,255,.035)}\n#qb.qb-edit .qb-sent.qb-sel{background:var(--acc-bg); padding-left:30px}\n#qb.qb-edit .qb-sent.qb-sel::before{display:none}\n#qb button.qb-bulb{position:absolute; left:3px; top:1px; width:22px; height:22px; padding:0; border-color:transparent; background:none; color:var(--warn); display:flex; align-items:center; justify-content:center}\n#qb button.qb-bulb:hover{background:var(--panel2)}\n#qb button.qb-bulb svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}\n#qb .qb-menu{display:flex; flex-wrap:wrap; gap:4px; padding:4px 6px 6px 30px}\n#qb .qb-menu button{font-size:12px; padding:1px 8px}\n#qb .qb-link{color:var(--acc); text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px; cursor:pointer; border-radius:2px}\n#qb .qb-dead{color:var(--warn); text-decoration:underline dashed; text-underline-offset:2px; text-decoration-thickness:1px; cursor:help}\n#qb .qb-cand{text-decoration:underline dotted rgba(143,145,154,.75); text-decoration-thickness:1px; text-underline-offset:3px}\n#qb textarea.qb-ed{margin:1px 0; padding:2px 6px; line-height:1.55; overflow:hidden}\n#qb input.qb-nameed{font-size:15px; font-weight:600; padding:2px 6px; max-width:520px}\n#qb .qb-def.qb-root input.qb-nameed{font-size:21px}\n#qb button.qb-add{margin:5px 0 0 20px; font-size:12px; padding:1px 8px; color:var(--dim); border-style:dashed}\n#qb button.qb-add:hover{color:var(--text)}\n#qb .qb-outs{flex:1 1 0; min-height:0; overflow:auto; padding:14px 18px 40px}\n#qb .qb-out{margin:0 0 18px; border:1px solid var(--line); border-radius:6px; overflow:hidden}\n#qb .qb-outhead{display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--panel)}\n#qb .qb-outname{flex:1 1 0; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-outhead button{font-size:12px; padding:1px 8px}\n#qb .qb-pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,\"D2Coding\",monospace; font-size:12.5px; line-height:1.55; white-space:pre; overflow:auto; max-height:60vh; padding:10px 12px; background:#17181b; color:#cfd1d6; tab-size:4}\n\n/* 아래 칸 */\n#qb .qb-bottom{flex:0 0 168px; min-height:60px; display:flex; flex-direction:column; background:var(--panel)}\n#qb .qb-bottom .qb-tabs{flex:0 0 32px; height:32px; border-bottom:1px solid var(--line)}\n#qb .qb-bottom .qb-tab{height:32px}\n#qb .qb-blist{flex:1 1 0; min-height:0; overflow:auto; padding:4px 6px}\n#qb .qb-brow{display:flex; align-items:center; gap:8px; padding:2px 8px; border-radius:4px; font-size:13px; min-height:26px}\n#qb .qb-brow.qb-click{cursor:pointer}\n#qb .qb-brow.qb-click:hover{background:var(--panel2)}\n#qb .qb-brow .qb-bname{font-weight:600; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-brow .qb-bkind{color:#b9bbc3; flex:0 0 auto; white-space:nowrap}\n#qb .qb-brow .qb-bextra{color:var(--dim); flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-brow .qb-bsp{flex:1 1 0}\n#qb .qb-brow button{font-size:12px; padding:0 8px; flex:0 0 auto}\n\n/* 문답 칸 */\n#qb .qb-chathead{display:flex; align-items:center; justify-content:space-between; gap:8px; flex:0 0 36px; height:36px; padding:0 10px 0 12px; border-bottom:1px solid var(--line)}\n#qb .qb-chathead button{font-size:12px; padding:1px 8px}\n#qb .qb-log{flex:1 1 0; min-height:0; overflow:auto; padding:12px 12px 8px; display:flex; flex-direction:column; gap:10px}\n#qb .qb-msg{white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere}\n#qb .qb-user{align-self:flex-end; max-width:88%; padding:6px 10px; background:#2f3542; border:1px solid #3d4557; border-radius:10px 10px 2px 10px}\n#qb .qb-builder{align-self:flex-start; max-width:96%}\n#qb .qb-who{font-size:11.5px; color:var(--acc); font-weight:600; margin-bottom:1px}\n#qb .qb-msg b{font-weight:700; color:#fff}\n#qb .qb-note{align-self:center; text-align:center; font-size:11.5px; color:var(--dim); max-width:94%; overflow-wrap:anywhere}\n#qb .qb-err{align-self:stretch; padding:7px 10px; border:1px solid var(--warn); border-radius:6px; background:var(--warn-bg); color:#f0d5a8; font-size:13px; overflow-wrap:anywhere; white-space:pre-wrap}\n#qb .qb-prog{font-size:12.5px; font-style:italic; color:var(--dim); overflow-wrap:anywhere; white-space:normal}\n#qb .qb-wait{color:var(--dim)}\n#qb .qb-compose{flex:0 0 auto; border-top:1px solid var(--line); padding:7px 10px 10px; display:flex; flex-direction:column; gap:6px}\n#qb .qb-mats{display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:12px}\n#qb .qb-mats > button{font-size:12px; padding:1px 8px}\n#qb .qb-matn{color:var(--dim)}\n#qb .qb-chip{display:inline-flex; align-items:center; gap:2px; max-width:150px; padding:0 2px 0 7px; border:1px solid var(--line2); border-radius:10px; background:var(--panel2)}\n#qb .qb-chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-chip button{padding:0 4px; border:0; background:none; color:var(--dim); font-size:13px; line-height:1.3}\n#qb .qb-chip button:hover{color:var(--text); background:none}\n#qb .qb-quick{display:flex; flex-wrap:wrap; gap:5px}\n#qb .qb-quick button{font-size:12px; padding:1px 8px; border-radius:11px}\n#qb .qb-sendrow{display:flex; align-items:flex-end; gap:6px}\n#qb textarea.qb-say{flex:1 1 0; min-height:54px; max-height:190px; overflow:auto}\n#qb button.qb-send{flex:0 0 auto; padding:5px 12px; background:#31456d; border-color:#4a66a0; color:#e3ecff}\n#qb button.qb-send:hover{background:#3a5183}\n#qb button.qb-send.qb-stop{background:none; border-color:var(--warn); color:var(--warn)}\n#qb .qb-chat.qb-drop::after{content:\"\"; position:absolute; left:4px; top:4px; right:4px; bottom:4px; border:2px dashed var(--acc); border-radius:8px; pointer-events:none; background:rgba(122,167,247,.05)}\n\n/* 상태 줄 */\n#qb .qb-status{flex:0 0 26px; height:26px; display:flex; align-items:center; gap:16px; padding:0 12px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden}\n#qb .qb-status .qb-sp{flex:1 1 0}\n#qb .qb-status span{flex:0 0 auto}\n\n/* 좁은 화면의 아래 단추 */\n#qb .qb-nav{display:none}\n\n/* 창 */\n#qb .qb-veil{position:absolute; left:0; top:0; right:0; bottom:0; z-index:50; background:rgba(8,9,11,.55); display:flex; justify-content:center; align-items:flex-start; padding:56px 12px 12px}\n#qb .qb-win{width:560px; max-width:100%; max-height:100%; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line2); border-radius:8px; box-shadow:0 14px 44px rgba(0,0,0,.5); overflow:hidden}\n#qb .qb-cmdin{border:0; border-bottom:1px solid var(--line); border-radius:0; padding:10px 14px; background:none; font-size:15px}\n#qb .qb-cmdin:focus{outline:none; border-color:var(--line)}\n#qb .qb-cmds{overflow:auto; padding:4px}\n#qb .qb-cmd{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:5px 10px; border-radius:5px; cursor:pointer}\n#qb .qb-cmd.qb-cur{background:var(--acc-bg)}\n#qb .qb-cmd.qb-off{color:var(--dim); cursor:default; opacity:.7}\n#qb .qb-cmd .qb-why{font-size:11.5px; color:var(--dim); flex:0 0 auto}\n#qb .qb-setwin{width:640px}\n#qb .qb-winhead{display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--line); font-weight:600; font-size:15px}\n#qb .qb-winbody{overflow:auto; padding:12px 14px; display:flex; flex-direction:column; gap:10px}\n#qb .qb-winfoot{padding:8px 14px; border-top:1px solid var(--line); font-size:12px; color:var(--dim)}\n#qb .qb-f > span{display:block; font-size:12px; color:var(--dim); margin-bottom:2px}\n#qb .qb-chk{display:flex; align-items:center; font-size:13px; cursor:pointer}\n#qb .qb-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}\n#qb .qb-sec{font-weight:600; font-size:13px; margin-top:6px; padding-top:10px; border-top:1px solid var(--line)}\n#qb .qb-sub{font-size:12.5px; color:var(--dim); margin-top:2px}\n#qb .qb-mrow{display:grid; grid-template-columns:110px minmax(0,1.6fr) minmax(0,1fr) auto; gap:6px; align-items:center; margin-bottom:6px}\n#qb .qb-btnrow{display:flex; flex-wrap:wrap; gap:6px}\n#qb textarea.qb-json{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; min-height:120px; resize:vertical; white-space:pre; overflow:auto}\n#qb .qb-msgline{font-size:12.5px; color:var(--dim); min-height:1.2em}\n\n/* 좁은 화면 */\n#qb.qb-narrow .qb-rail,#qb.qb-narrow .qb-split.qb-v,#qb.qb-narrow .qb-status,#qb.qb-narrow .qb-gloss,#qb.qb-narrow .qb-rootname,#qb.qb-narrow .qb-kbd{display:none}\n#qb.qb-narrow .qb-left,#qb.qb-narrow .qb-center,#qb.qb-narrow .qb-chat{flex:1 1 0; min-width:0; width:auto}\n#qb.qb-narrow .qb-nav{display:flex; flex:0 0 50px; height:50px; background:var(--panel); border-top:1px solid var(--line)}\n#qb.qb-narrow .qb-nav button{flex:1 1 0; border:0; border-radius:0; background:none; color:var(--dim); font-size:14px; position:relative; height:50px}\n#qb.qb-narrow .qb-nav button.qb-on{color:var(--text); background:none; box-shadow:inset 0 2px 0 var(--acc)}\n#qb.qb-narrow .qb-nav .qb-dot{position:absolute; top:11px; margin-left:4px}\n#qb.qb-narrow button{min-height:36px; padding:5px 12px; font-size:14px}\n#qb.qb-narrow .qb-brand{flex:0 0 auto}\n#qb.qb-narrow button.qb-find{flex:1 1 0}\n#qb.qb-narrow .qb-topright{flex:0 0 auto}\n#qb.qb-narrow .qb-topright:empty{display:none}\n#qb.qb-narrow input,#qb.qb-narrow textarea,#qb.qb-narrow select{font-size:16px}\n#qb.qb-narrow .qb-row{height:38px}\n#qb.qb-narrow .qb-tri{min-height:0; flex-basis:26px; width:26px; height:36px; padding:0; font-size:12px}\n#qb.qb-narrow .qb-notri{flex-basis:26px}\n#qb.qb-narrow .qb-savelist button{padding:6px 8px}\n#qb.qb-narrow .qb-tab{min-height:0; padding:4px 9px}\n#qb.qb-narrow .qb-tabs{overflow-x:auto; scrollbar-width:none}\n#qb.qb-narrow .qb-tabs::-webkit-scrollbar{display:none}\n#qb.qb-narrow .qb-tabs > *{flex-shrink:0; white-space:nowrap}\n#qb.qb-narrow .qb-tabs .qb-sp{flex:1 0 8px}\n#qb.qb-narrow .qb-body{padding:12px 12px 50px}\n#qb.qb-narrow button.qb-nameb{min-height:0; padding:5px 6px; font-size:15.5px}\n#qb.qb-narrow .qb-def.qb-root button.qb-nameb{font-size:20px}\n#qb.qb-narrow .qb-sent{padding-top:4px; padding-bottom:4px}\n#qb.qb-narrow button.qb-bulb{min-height:0; width:26px; height:30px; padding:0}\n#qb.qb-narrow .qb-quick{flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; scrollbar-width:none}\n#qb.qb-narrow .qb-quick::-webkit-scrollbar{display:none}\n#qb.qb-narrow .qb-quick button{flex:0 0 auto; border-radius:18px}\n#qb.qb-narrow .qb-chip button{min-height:0; padding:4px 7px}\n#qb.qb-narrow .qb-brow .qb-bkind,#qb.qb-narrow .qb-brow .qb-bextra{display:none}\n#qb.qb-narrow .qb-brow .qb-bname{flex:1 1 0}\n#qb.qb-narrow .qb-brow{min-height:40px}\n#qb.qb-narrow .qb-veil{padding:8px}\n#qb.qb-narrow .qb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}\n#qb.qb-narrow .qb-mrow{grid-template-columns:minmax(0,1fr) auto; margin-bottom:12px}\n#qb.qb-narrow .qb-mrow .qb-murl,#qb.qb-narrow .qb-mrow .qb-mtok{grid-column:1 / 3}\n#qb.qb-narrow .qb-mrow .qb-mname{grid-column:1; grid-row:1}\n#qb.qb-narrow .qb-mrow .qb-mdel{grid-column:2; grid-row:1}\n#qb.qb-narrow .qb-user{max-width:92%}\n";
+// ---------- 바탕: 도우미, 문답 빌더 작업, 브라우저 보관 ----------
+// QB_MODE('page' 또는 'confluence'), QB_PROMPT, QB_CSS는 build.py가 이 파일들 앞에 적어 준다.
+var CONF = QB_MODE === 'confluence';
+var BOX = document.getElementById('qb');
+var doc = document;
+
+function el(tag, attrs) {
+  var e = doc.createElement(tag), i, k, c;
+  if (attrs) for (k in attrs) {
+    if (attrs[k] == null || attrs[k] === false) continue;
+    if (k === 'cls') e.className = attrs[k];
+    else if (k === 'text') e.textContent = attrs[k];
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+    else if (k === 'disabled' || k === 'checked' || k === 'hidden') e[k] = !!attrs[k];
+    else e.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+  }
+  for (i = 2; i < arguments.length; i++) {
+    c = arguments[i];
+    if (c == null || c === false) continue;
+    if (Array.isArray(c)) c.forEach(function (x) { if (x != null && x !== false) e.appendChild(typeof x === 'string' ? doc.createTextNode(x) : x); });
+    else e.appendChild(typeof c === 'string' ? doc.createTextNode(c) : c);
+  }
+  return e;
+}
+function svg(paths) {
+  var s = doc.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('aria-hidden', 'true');
+  paths.forEach(function (d) { var p = doc.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', d); s.appendChild(p); });
+  return s;
+}
+function clear(e) { while (e.firstChild) e.removeChild(e.firstChild); }
+function clone(x) { return JSON.parse(JSON.stringify(x)); }
+function now() { return Date.now(); }
+function composing(e) { return e.isComposing || e.keyCode === 229; }
+var TOUCH = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+var MAC = /Mac|iPhone|iPad/.test(navigator.platform || '');
+
+// 문답 빌더 작업: 문답에 오간 말, 정의 트리, 사용자의 자료, 고유어 후보, 빌드 산출물
+var W = { turns: [], defs: [], mats: [], cands: [], outs: [] };
+// 화면이 함께 지니는 것
+var U = {
+  undo: [],            // 되돌리기의 기록 [{why, defs, cands}]
+  unit: null,          // 정의 트리 저장에서 연 저장 단위
+  dirty: false,        // 저장하지 않은 변경
+  wrap: null,          // 새 하위 페이지에 쓸 감싼 모양
+  sel: null, selSent: -1,
+  edit: false, recent: {}, closed: {},
+  tab: 'tree', btab: 'check',
+  panes: { left: true, chat: true, bottom: true },
+  size: { left: 264, chat: 360, bottom: 168 },
+  narrow: false, npane: 'chat', treeDot: false,
+  busy: false, io: false,
+  log: [],             // 문답 칸에 차례로 보이는 것 {k:'turn'|'note'|'err'}
+  armed: {}, menu: false, editing: null,
+  sugg: [], missing: 0,
+  full: false
+};
+var SIZE0 = { left: 264, chat: 360, bottom: 168 };
+var MAXMAT = 200000;
+
+// Claude 안 화면인지
+var CL = { inside: !CONF && !!(window.claude && typeof window.claude.use === 'function'), sample: null, downloads: null };
+
+// ---------- 브라우저 보관 ----------
+function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) { /* 브라우저가 막아도 그대로 동작 */ } }
+
+function metaOf(name) { var m = doc.querySelector('meta[name="' + name + '"]'); return m ? m.getAttribute('content') || '' : ''; }
+function findPageId() {
+  try { if (window.AJS && AJS.params && AJS.params.pageId) return String(AJS.params.pageId); } catch (e) {}
+  var m = metaOf('ajs-page-id'); if (m) return m;
+  var q = /[?&]pageId=(\d+)/.exec(location.search); return q ? q[1] : '';
+}
+function findContext() {
+  try { if (window.AJS && typeof AJS.contextPath === 'function') { var c = AJS.contextPath(); if (typeof c === 'string') return c; } } catch (e) {}
+  return metaOf('ajs-context-path') || '';
+}
+var CF = { pageId: CONF ? findPageId() : '', ctx: CONF ? findContext().replace(/\/$/, '') : '', list: [], space: '' };
+var KEY_WORK = CONF ? 'qna-builder-v1:' + CF.pageId : 'qna-builder-v1';
+var KEY_LLM = 'qna-builder-llm', KEY_LAYOUT = 'qna-builder-layout', KEY_VIEW = 'qna-builder-view';
+
+function packDefs(defs) { return defs.map(function (d) { return [d.level, d.name, d.sents.slice()]; }); }
+function unpackDefs(a) {
+  var out = [];
+  (Array.isArray(a) ? a : []).forEach(function (x) {
+    if (Array.isArray(x) && typeof x[1] === 'string') out.push({ level: Math.max(1, Math.min(6, x[0] | 0 || 1)), name: x[1], sents: (Array.isArray(x[2]) ? x[2] : []).map(function (s) { s = String(s); return /^- /.test(s) ? s : '- ' + s; }) });
+  });
+  return out;
+}
+// 작업 파일의 모양
+function workFile(skip) {
+  var o = { kind: 'qna-builder', turns: W.turns.map(function (t) { return { who: t.who, text: t.text }; }) };
+  if (!skip || skip.indexOf('defs') < 0) o.defs = packDefs(W.defs);
+  o.mats = clone(W.mats); o.cands = clone(W.cands);
+  if (!skip || skip.indexOf('outs') < 0) o.outs = clone(W.outs);
+  return o;
+}
+function pairs(a) { return (Array.isArray(a) ? a : []).filter(function (x) { return Array.isArray(x) && x.length >= 2; }).map(function (x) { return [String(x[0]), String(x[1])]; }); }
+function readWork(o, into) {
+  into = into || W;
+  if (Array.isArray(o.turns)) into.turns = o.turns.filter(function (t) { return t && typeof t.text === 'string'; }).map(function (t) { return { who: t.who === 'user' ? 'user' : 'builder', text: t.text }; });
+  if (Array.isArray(o.defs)) into.defs = unpackDefs(o.defs);
+  if (Array.isArray(o.mats)) into.mats = pairs(o.mats);
+  else if (typeof o.material === 'string' && o.material) into.mats = [['붙여 넣은 글', o.material]];
+  if (Array.isArray(o.cands)) into.cands = pairs(o.cands);
+  if (Array.isArray(o.outs)) into.outs = pairs(o.outs);
+  return into;
+}
+function emptyWork() { return { turns: [], defs: [], mats: [], cands: [], outs: [] }; }
+
+function saveWork() {
+  var o = workFile();
+  o.undo = U.undo.map(function (u) { return { why: u.why, defs: packDefs(u.defs), cands: u.cands }; });
+  o.unit = U.unit; o.dirty = U.dirty; o.wrap = U.wrap;
+  lsSet(KEY_WORK, JSON.stringify(o));
+}
+function loadWork() {
+  var raw = lsGet(KEY_WORK), o;
+  if (!raw) return;
+  try { o = JSON.parse(raw); } catch (e) { return; }
+  if (!o || typeof o !== 'object') return;
+  readWork(o);
+  if (Array.isArray(o.undo)) U.undo = o.undo.filter(function (u) { return u && Array.isArray(u.defs); }).map(function (u) { return { why: String(u.why || ''), defs: unpackDefs(u.defs), cands: pairs(u.cands) }; }).slice(-20);
+  if (o.unit && typeof o.unit === 'object' && typeof o.unit.name === 'string') U.unit = o.unit;
+  U.dirty = !!o.dirty;
+  if (o.wrap && typeof o.wrap.pre === 'string' && typeof o.wrap.post === 'string') U.wrap = o.wrap;
+}
+// 문답 빌더 작업이 바뀔 때마다 부른다
+function changed(treeChanged) {
+  U.dirty = true;
+  if (treeChanged !== false) afterTree();
+  saveWork();
+}
+
+// 되돌리기에 쓸 기록
+function pushUndo(why) {
+  U.undo.push({ why: why, defs: clone(W.defs), cands: clone(W.cands) });
+  if (U.undo.length > 20) U.undo.splice(0, U.undo.length - 20);
+}
+
+// IndexedDB: 폴더 저장에서 고른 폴더
+function idb(mode, fn) {
+  return new Promise(function (res) {
+    try {
+      var rq = window.indexedDB.open('qna-builder', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('kv'); };
+      rq.onerror = function () { res(null); };
+      rq.onsuccess = function () {
+        try {
+          var tx = rq.result.transaction('kv', mode), r = fn(tx.objectStore('kv'));
+          tx.oncomplete = function () { res(r && r.result); };
+          tx.onerror = tx.onabort = function () { res(null); };
+        } catch (e) { res(null); }
+      };
+    } catch (e) { res(null); }
+  });
+}
+function idbGet(k) { return idb('readonly', function (s) { return s.get(k); }); }
+function idbSet(k, v) { return idb('readwrite', function (s) { return s.put(v, k); }); }
+// ---------- 정의 트리: 글의 모양, 정의 반영, 점검, LLM과 주고받는 글 ----------
+var LINK_RE = /\[([^\]]*)\]\(([^)]*)\)/g;
+var HEAD_RE = /^(#{1,6})\s+(.+?)\s*$/;
+
+function plain(s) { return s.replace(LINK_RE, '$1'); }          // 링크를 가리키는 말만 남긴 글
+function sentBody(s) { return s.replace(/^- /, ''); }
+function addrOf(name) { return name.replace(/ /g, '-'); }
+function cleanName(s) { return s.replace(/\s+/g, ' ').replace(/^#+\s*/, '').replace(/\s*#+$/, '').trim(); }
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
+function indexOfDef(defs, name) { for (var i = 0; i < defs.length; i++) if (defs[i].name === name) return i; return -1; }
+function parentOf(defs, i) { for (var j = i - 1; j >= 0; j--) if (defs[j].level < defs[i].level) return j; return -1; }
+function subEnd(defs, i) { var j = i + 1; while (j < defs.length && defs[j].level > defs[i].level) j++; return j; }
+function hasKids(defs, i) { return i + 1 < defs.length && defs[i + 1].level > defs[i].level; }
+function rootName() { return W.defs.length ? W.defs[0].name : ''; }
+
+// 정의 번호: 정의 트리 레벨 2부터, 위 정의의 번호 뒤에 차례를 이은 번호
+function numbersOf(defs) {
+  var nums = [], count = [];
+  defs.forEach(function (d, i) {
+    var p = parentOf(defs, i);
+    if (p < 0) { nums.push(''); count[i] = 0; return; }
+    count[p] = (count[p] || 0) + 1; count[i] = 0;
+    nums.push((nums[p] ? nums[p] + '.' : '') + count[p]);
+  });
+  return nums;
+}
+
+// 정의 트리 글
+function treeText(defs) {
+  if (!defs.length) return '';
+  return defs.map(function (d) {
+    return new Array(d.level + 1).join('#') + ' ' + d.name + (d.sents.length ? '\n' + d.sents.join('\n') : '');
+  }).join('\n\n') + '\n';
+}
+function parseTree(text) {
+  var defs = [], cur = null;
+  String(text).replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n').forEach(function (line) {
+    var m = HEAD_RE.exec(line);
+    if (m) { cur = { level: m[1].length, name: cleanName(m[2]), sents: [] }; defs.push(cur); return; }
+    var t = line.trim();
+    if (!cur || !t) return;
+    cur.sents.push(/^- /.test(t) ? '- ' + t.slice(2).trim() : '- ' + t);
+  });
+  return defs;
+}
+
+// 정의 문장을 링크와 그 밖의 글로 나눈다
+function tokensOf(text) {
+  var out = [], last = 0, m;
+  LINK_RE.lastIndex = 0;
+  while ((m = LINK_RE.exec(text))) {
+    if (m.index > last) out.push({ t: 'text', s: text.slice(last, m.index) });
+    out.push({ t: 'link', word: m[1], href: m[2], raw: m[0] });
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push({ t: 'text', s: text.slice(last) });
+  return out;
+}
+function namesRe(names) {
+  var a = names.filter(function (n) { return n; }).slice().sort(function (x, y) { return y.length - x.length; });
+  return a.length ? new RegExp(a.map(escRe).join('|'), 'g') : null;
+}
+// 링크 밖 글에서 다른 정의 이름이 글자 그대로 쓰인 자리를 찾는다. 긴 정의 이름부터, 자기 정의 이름은 빼고.
+function linkMissing(sent, self, re) {
+  var found = [], out = '';
+  tokensOf(sent).forEach(function (tk) {
+    if (tk.t === 'link') { out += tk.raw; return; }
+    out += re ? tk.s.replace(re, function (n) {
+      if (n === self) return n;
+      found.push(n);
+      return '[' + n + '](#' + addrOf(n) + ')';
+    }) : tk.s;
+  });
+  return { text: out, found: found };
+}
+
+var K_UNUSED = '어느 정의 문장에도 쓰이지 않은 정의 이름';
+var K_PARENT = '바로 위 정의의 정의 문장에 쓰이지 않은 정의 이름';
+var K_DEAD = '가리키는 정의가 없는 링크';
+var K_NOLINK = '링크가 빠진 정의 이름';
+
+// 화면의 정의 트리 점검 → 점검 제안의 목록
+function checkTree(defs) {
+  var out = [], missing = 0;
+  var re = namesRe(defs.map(function (d) { return d.name; }));
+  var addrs = {}, texts = defs.map(function (d) { return d.sents.map(plain).join('\n'); });
+  defs.forEach(function (d) { addrs[addrOf(d.name)] = 1; });
+  defs.forEach(function (d, i) {
+    if (i > 0 && d.level > 1) {
+      var used = false, j;
+      for (j = 0; j < defs.length && !used; j++) if (j !== i && texts[j].indexOf(d.name) >= 0) used = true;
+      if (!used) out.push({ name: d.name, kind: K_UNUSED, extra: '' });
+      else { j = parentOf(defs, i); if (j >= 0 && texts[j].indexOf(d.name) < 0) out.push({ name: d.name, kind: K_PARENT, extra: defs[j].name }); }
+    }
+    var dead = [], lack = [];
+    d.sents.forEach(function (s) {
+      tokensOf(s).forEach(function (tk) {
+        if (tk.t === 'link' && tk.href.charAt(0) === '#' && !addrs[tk.href.slice(1)] && dead.indexOf(tk.href.slice(1)) < 0) dead.push(tk.href.slice(1));
+      });
+      var r = linkMissing(s, d.name, re);
+      missing += r.found.length;
+      r.found.forEach(function (n) { if (lack.indexOf(n) < 0) lack.push(n); });
+    });
+    dead.forEach(function (h) { out.push({ name: d.name, kind: K_DEAD, extra: h }); });
+    if (lack.length) out.push({ name: d.name, kind: K_NOLINK, extra: lack.join(', ') });
+  });
+  return { list: out, missing: missing };
+}
+// 점검 제안을 LLM에게 주는 글
+function suggText() {
+  var n = 0; W.defs.forEach(function (d) { n += d.sents.length; });
+  return ['정의 ' + W.defs.length + ', 정의 문장 ' + n + ', 제안 ' + U.sugg.length].concat(U.sugg.map(function (s) {
+    return '- ' + s.name + ': ' + s.kind + (s.extra ? ' (' + s.extra + ')' : '');
+  })).join('\n');
+}
+// 링크 걸기
+function linkAll(defs) {
+  var re = namesRe(defs.map(function (d) { return d.name; })), n = 0;
+  defs.forEach(function (d) {
+    d.sents = d.sents.map(function (s) { var r = linkMissing(s, d.name, re); n += r.found.length; return r.text; });
+  });
+  return n;
+}
+
+// ---------- 정의 반영 ----------
+function parseDefSection(text) {
+  var lines = text.split('\n').map(function (l) { return l.trim(); }).filter(function (t) { return t && t.charAt(0) !== '=' && t.charAt(0) !== '`'; });
+  function bullet(t) { return /^[-*] /.test(t) || t === '-' || t === '*'; }
+  var anyHead = lines.some(function (t) { return HEAD_RE.test(t); });
+  var anyBullet = lines.some(bullet);
+  var items = [], cur = null;
+  lines.forEach(function (t) {
+    var m = HEAD_RE.exec(t);
+    if (m) { cur = { h: m[1].length, name: cleanName(m[2]), sents: [], del: false }; items.push(cur); return; }
+    if (t === '(삭제)') { if (cur) cur.del = true; return; }
+    if (bullet(t)) { var b = t.slice(2).trim(); if (cur && b === '(삭제)') cur.del = true; else if (cur && b) cur.sents.push('- ' + b); return; }
+    if (!anyHead) { cur = { h: 0, name: cleanName(t), sents: [], del: false }; items.push(cur); return; }
+    if (!anyBullet && cur) cur.sents.push('- ' + t);
+  });
+  return items.filter(function (it) { return it.name; });
+}
+function sameList(a, b) { return a.length === b.length && a.every(function (x, i) { return x === b[i]; }); }
+function moveDef(defs, i, pName) {
+  var cut = defs.splice(i, subEnd(defs, i) - i), p = indexOfDef(defs, pName);
+  var delta = Math.min(6, defs[p].level + 1) - cut[0].level;
+  cut.forEach(function (d) { d.level = Math.max(1, Math.min(6, d.level + delta)); });
+  Array.prototype.splice.apply(defs, [subEnd(defs, p), 0].concat(cut));
+}
+// items를 지금의 정의 트리에 갈아 끼운다. 추가하거나 고친 정의 이름을 recent에 적는다.
+function applyItems(defs, items, recent) {
+  var any = false;
+  items.forEach(function (it, k) {
+    var pName = null, j, i = indexOfDef(defs, it.name), p;
+    if (it.h > 0) for (j = k - 1; j >= 0; j--) if (items[j].h > 0 && items[j].h < it.h) { pName = items[j].name; break; }
+    if (!defs.length) {
+      if (it.del) return;
+      defs.push({ level: 1, name: it.name, sents: it.sents.slice() }); recent[it.name] = 1; any = true; return;
+    }
+    if (it.del) {
+      if (i > 0 && defs[i].level > 1) {
+        for (j = i + 1, p = subEnd(defs, i); j < p; j++) defs[j].level--;
+        defs.splice(i, 1); any = true;
+      }
+      return;
+    }
+    if (i >= 0) {
+      if (it.sents.length && !sameList(defs[i].sents, it.sents)) { defs[i].sents = it.sents.slice(); recent[it.name] = 1; any = true; }
+      if (pName !== null && i > 0 && defs[i].level > 1) {
+        p = indexOfDef(defs, pName);
+        if (p >= 0 && p !== parentOf(defs, i) && !(p >= i && p < subEnd(defs, i))) { moveDef(defs, i, pName); recent[it.name] = 1; any = true; }
+      }
+      return;
+    }
+    p = pName !== null ? indexOfDef(defs, pName) : -1;
+    if (p < 0) {
+      for (j = 0; j < defs.length; j++) if (defs[j].sents.some(function (s) { return plain(s).indexOf(it.name) >= 0; })) { p = j; break; }
+      if (p < 0) p = 0;
+    }
+    defs.splice(subEnd(defs, p), 0, { level: Math.min(6, defs[p].level + 1), name: it.name, sents: it.sents.slice() });
+    recent[it.name] = 1; any = true;
+  });
+  return any;
+}
+function dropCandsThatAreDefs() {
+  W.cands = W.cands.filter(function (c) { return indexOfDef(W.defs, c[0]) < 0; });
+}
+
+// ---------- 고유어 후보 받기 ----------
+function takeCands(text) {
+  var added = 0, all = W.defs.map(function (d) { return d.sents.map(plain).join('\n'); }).join('\n');
+  text.split('\n').forEach(function (line) {
+    var t = line.trim().replace(/^- /, '').trim();
+    if (!t || t === '(없음)') return;
+    var bar = t.indexOf('|'), word = (bar < 0 ? t : t.slice(0, bar)).trim(), at = bar < 0 ? '' : t.slice(bar + 1).trim();
+    if (!word || word.length > 30) return;
+    if (all.indexOf(word) < 0) return;
+    if (indexOfDef(W.defs, word) >= 0) return;
+    if (W.cands.some(function (c) { return c[0] === word; })) return;
+    if (indexOfDef(W.defs, at) < 0) at = '';
+    W.cands.push([word, at]); added++;
+  });
+  return added;
+}
+
+// ---------- 빌드 산출물 받기 ----------
+function takeOuts(lines) {
+  var parts = [], cur = null, n = 0;
+  lines.forEach(function (l) {
+    if (secName(l) === '빌드 산출물') { cur = []; parts.push(cur); return; }
+    if (cur) cur.push(l);
+  });
+  parts.forEach(function (p) {
+    var i = 0;
+    while (i < p.length && !p[i].trim()) i++;
+    if (i >= p.length) return;
+    var name = p[i].replace(/^[#`*\s]+/, '').replace(/[#`*\s]+$/, '');
+    var body = p.slice(i + 1);
+    while (body.length && !body[0].trim()) body.shift();
+    while (body.length && !body[body.length - 1].trim()) body.pop();
+    if (body.length >= 2 && /^```/.test(body[0].trim()) && body[body.length - 1].trim() === '```') body = body.slice(1, -1);
+    var content = body.join('\n').replace(/\s+$/, '');
+    if (!name || !content.trim()) return;
+    content += '\n';
+    var at = -1;
+    W.outs.forEach(function (o, k) { if (o[0] === name) at = k; });
+    if (at >= 0) W.outs[at][1] = content; else W.outs.push([name, content]);
+    n++;
+  });
+  return n;
+}
+
+// ---------- 생각 걸러 내기 ----------
+var TH_OPEN = /<(think|thinking|reasoning|thought)>/i, TH_CLOSE = /<\/(think|thinking|reasoning|thought)>/i;
+function stripThink(text) {
+  var o, c, rest, guard = 0;
+  while (guard++ < 1000) {
+    o = TH_OPEN.exec(text);
+    if (!o) break;
+    rest = text.slice(o.index + o[0].length);
+    c = TH_CLOSE.exec(rest);
+    if (!c) break;
+    text = text.slice(0, o.index) + rest.slice(c.index + c[0].length);
+  }
+  // 닫는 표시만 남았으면 그 앞을, 여는 표시만 남았으면 그 뒤를 모두 뺀다
+  var last = -1, re = new RegExp(TH_CLOSE.source, 'ig'), m;
+  while ((m = re.exec(text))) last = m.index + m[0].length;
+  if (last >= 0) text = text.slice(last);
+  o = TH_OPEN.exec(text);
+  if (o) text = text.slice(0, o.index);
+  return text;
+}
+// 닫히지 않은 생각 표시 안의 글 (없으면 null)
+function openThought(text) {
+  var o, c, rest, guard = 0;
+  while (guard++ < 1000) {
+    o = TH_OPEN.exec(text);
+    if (!o) return null;
+    rest = text.slice(o.index + o[0].length);
+    c = TH_CLOSE.exec(rest);
+    if (!c) return rest;
+    text = rest.slice(c.index + c[0].length);
+  }
+  return null;
+}
+// 답의 글이 조각의 목록으로 오면 글 조각만 잇는다
+function contentText(c) {
+  if (typeof c === 'string') return c;
+  if (Array.isArray(c)) return c.map(function (p) {
+    if (typeof p === 'string') return p;
+    if (p && (p.type == null || p.type === 'text' || p.type === 'output_text') && typeof p.text === 'string') return p.text;
+    return '';
+  }).join('');
+  return '';
+}
+
+// ---------- LLM 답 읽기 ----------
+var SEC_RE = /^[ \t]*===[ \t]*(.+?)[ \t]*===[ \t]*$/;
+function secName(line) { var m = SEC_RE.exec(line); return m ? m[1] : null; }
+function readAnswer(raw) {
+  var lines = stripThink(String(raw || '')).replace(/\r\n?/g, '\n').split('\n');
+  var res = { says: [], defs: [], cands: [], acts: [], outLines: null, check: false };
+  var bo = -1, i;
+  for (i = 0; i < lines.length; i++) if (secName(lines[i]) === '빌드 산출물') { bo = i; break; }
+  var head = bo < 0 ? lines : lines.slice(0, bo);
+  if (bo >= 0) res.outLines = lines.slice(bo);
+  var cur = '말', buf = [];
+  function flush() {
+    var text = buf.join('\n');
+    if (cur === '말') { if (text.trim()) res.says.push(text.trim()); }
+    else if (cur === '정의') res.defs.push(text);
+    else if (cur === '고유어 후보') res.cands.push(text);
+    else if (cur === '행동') text.split('\n').forEach(function (l) { l = l.trim().replace(/^- /, '').trim(); if (l && l !== '(없음)') res.acts.push(l); });
+    buf = [];
+  }
+  head.forEach(function (l) {
+    var n = secName(l);
+    if (n === null) { buf.push(l); return; }
+    flush(); cur = n;
+    if (n === '점검') res.check = true;
+  });
+  flush();
+  return res;
+}
+// 조금씩 받는 동안의 모습: 지금 하는 일과 그때까지 받은 말 구역의 글
+function progressOf(content, reasoning) {
+  var th = openThought(content);
+  if (th !== null) return { state: 'think', text: th, say: sayOf(stripThink(content)) };
+  var vis = stripThink(content);
+  if (!vis.trim()) return reasoning ? { state: 'think', text: reasoning, say: '' } : { state: 'wait', say: '' };
+  var lines = vis.split('\n'), cur = null, name = '', count = 0, i, n, m;
+  for (i = 0; i < lines.length; i++) {
+    n = secName(lines[i]);
+    if (n !== null) { cur = n; continue; }
+    if (cur === '정의') { m = HEAD_RE.exec(lines[i].trim()); if (m) { name = cleanName(m[2]); count++; } }
+  }
+  if (cur === '정의' && count) return { state: 'def', name: name, count: count, say: sayOf(vis) };
+  return { state: 'text', say: sayOf(vis) };
+}
+function sayOf(vis) {
+  var lines = vis.split('\n');
+  // 아직 다 오지 않은 구역 줄은 보이지 않게 한다
+  if (/^[ \t]*=/.test(lines[lines.length - 1]) && secName(lines[lines.length - 1]) === null) lines.pop();
+  var says = [], cur = '말', buf = [], stop = false;
+  lines.forEach(function (l) {
+    if (stop) return;
+    var n = secName(l);
+    if (n === null) { if (cur === '말') buf.push(l); return; }
+    if (buf.join('\n').trim()) says.push(buf.join('\n').trim());
+    buf = []; cur = n;
+    if (n === '빌드 산출물') stop = true;
+  });
+  if (!stop && buf.join('\n').trim()) says.push(buf.join('\n').trim());
+  return says.join('\n\n');
+}
+
+// ---------- LLM 입력 ----------
+function section(name, body) { return '===' + name + '===\n' + (body && body.trim() ? body.replace(/\s+$/, '') : '(없음)'); }
+function buildInput(ctx) {
+  var parts = [
+    section('사용자의 자료', W.mats.map(function (m) { return '자료 이름: ' + m[0] + '\n' + m[1].replace(/\s+$/, ''); }).join('\n\n')),
+    section('문답', W.turns.map(function (t) { return (t.who === 'user' ? '사용자: ' : '문답 빌더: ') + t.text; }).join('\n\n')),
+    section('정의 트리', treeText(W.defs)),
+    section('고유어 후보', W.cands.map(function (c) { return c[0] + ' | ' + c[1]; }).join('\n')),
+    section('지금의 빌드 산출물', W.outs.map(function (o) { return '파일 이름: ' + o[0] + '\n' + o[1].replace(/\s+$/, ''); }).join('\n\n')),
+    section('정의 트리 점검 도구의 제안', ctx.sugg || ''),
+    section('할 수 있는 행동', ctx.actions),
+    section('행동의 결과', ctx.results.map(function (r) { return '행동: ' + r[0] + '\n결과: ' + r[1]; }).join('\n\n')),
+    section('사용자의 말', ctx.said)
+  ];
+  return QB_PROMPT.replace(/\s+$/, '') + '\n\n' + parts.join('\n\n') + '\n';
+}
+
+// 용어 풀이: 문답 빌더 프롬프트에 든 정의의 정의 문장
+var GLOSS = (function () {
+  var g = {};
+  parseTree(QB_PROMPT).forEach(function (d) { if (!g[d.name]) g[d.name] = d.sents.map(function (s) { return plain(sentBody(s)); }); });
+  return g;
+})();
+// ---------- LLM 연결: 설정, LLM 요청, 조금씩 받기, MCP 연결, 화면 행동, 보내기 ----------
+var CFG = { url: '', model: '', key: '', remember: false, stream: true, effort: '', temperature: '', top_p: '', max_tokens: '', extra: '', mcp: [] };
+var MCP = { sig: null, servers: [], status: '' };
+var RUN = { ctl: null, says: [], partial: '' };
+
+function fail(msg) { var e = new Error(msg); e.qb = msg; return e; }
+function isAbort(e) { return !!e && (e.name === 'AbortError' || (RUN.ctl && RUN.ctl.signal.aborted)); }
+
+// ---------- 설정 기억 ----------
+function loadCfg() {
+  var o; try { o = JSON.parse(lsGet(KEY_LLM) || 'null'); } catch (e) { o = null; }
+  if (!o || typeof o !== 'object') return;
+  ['url', 'model', 'key', 'effort', 'temperature', 'top_p', 'max_tokens', 'extra'].forEach(function (k) { if (o[k] != null) CFG[k] = String(o[k]); });
+  CFG.remember = !!o.remember;
+  if (o.stream === false) CFG.stream = false;
+  var list = [];
+  if (Array.isArray(o.mcp)) o.mcp.forEach(function (m, i) {
+    if (!m || typeof m !== 'object') return;
+    var h = {}, k; if (m.headers && typeof m.headers === 'object') for (k in m.headers) h[k] = String(m.headers[k] == null ? '' : m.headers[k]);
+    list.push({ name: String(m.name || 'mcp' + (i + 1)), url: String(m.url || ''), headers: h });
+  });
+  else {
+    // 옛 설정: 한 줄에 하나씩 적힌 MCP 주소와 그 뒤의 토큰
+    var old = typeof o.mcp === 'string' ? o.mcp : typeof o.mcpUrls === 'string' ? o.mcpUrls : typeof o.mcps === 'string' ? o.mcps : '';
+    old.split('\n').forEach(function (line) {
+      var p = line.trim().split(/\s+/);
+      if (!p[0]) return;
+      var m = { name: 'mcp' + (list.length + 1), url: p[0], headers: {} };
+      if (p[1]) m.headers.Authorization = 'Bearer ' + p.slice(1).join(' ').replace(/^Bearer\s+/i, '');
+      list.push(m);
+    });
+  }
+  CFG.mcp = list;
+}
+function saveCfg() {
+  var o = { url: CFG.url, model: CFG.model, key: CFG.remember ? CFG.key : '', remember: CFG.remember, stream: CFG.stream,
+    effort: CFG.effort, temperature: CFG.temperature, top_p: CFG.top_p, max_tokens: CFG.max_tokens, extra: CFG.extra,
+    mcp: CFG.mcp.map(function (m) {
+      var h = {}, k; for (k in m.headers) h[k] = CFG.remember ? m.headers[k] : '';
+      return { name: m.name, url: m.url, headers: h };
+    }) };
+  lsSet(KEY_LLM, JSON.stringify(o));
+}
+
+// ---------- mcp.json 형식 ----------
+function stripJsonc(text) {
+  var out = '', i = 0, n = text.length, c, d;
+  while (i < n) {
+    c = text[i]; d = text[i + 1];
+    if (c === '"') {
+      var j = i + 1;
+      while (j < n && text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      out += text.slice(i, j + 1); i = j + 1;
+    } else if (c === '/' && d === '/') { while (i < n && text[i] !== '\n') i++; }
+    else if (c === '/' && d === '*') { i += 2; while (i < n && !(text[i] === '*' && text[i + 1] === '/')) i++; i += 2; }
+    else { out += c; i++; }
+  }
+  // 끝 쉼표
+  var res = '', k = 0, inStr = false;
+  for (k = 0; k < out.length; k++) {
+    c = out[k];
+    if (inStr) { res += c; if (c === '\\') { res += out[++k] || ''; } else if (c === '"') inStr = false; continue; }
+    if (c === '"') { inStr = true; res += c; continue; }
+    if (c === ',') { var m = /^\s*[}\]]/.exec(out.slice(k + 1)); if (m) continue; }
+    res += c;
+  }
+  return res;
+}
+function readMcpJson(text) {
+  var o = JSON.parse(stripJsonc(String(text).replace(/^\uFEFF/, '')));
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('mcp.json');
+  var servers = o.servers && typeof o.servers === 'object' ? o.servers : o.mcpServers && typeof o.mcpServers === 'object' ? o.mcpServers : o;
+  var list = [], skipped = 0, hasVar = false, name;
+  for (name in servers) {
+    var s = servers[name];
+    if (!s || typeof s !== 'object') continue;
+    var url = typeof s.url === 'string' && s.url ? s.url : typeof s.serverUrl === 'string' ? s.serverUrl : '';
+    if (!url) { skipped++; continue; }
+    var h = {}, k;
+    if (s.headers && typeof s.headers === 'object') for (k in s.headers) { h[k] = String(s.headers[k]); if (h[k].indexOf('${') >= 0) hasVar = true; }
+    list.push({ name: name, url: url, headers: h });
+  }
+  return { list: list, skipped: skipped, hasVar: hasVar };
+}
+function mcpJsonText() {
+  var servers = {};
+  CFG.mcp.forEach(function (m) {
+    var s = { type: 'http', url: m.url };
+    if (Object.keys(m.headers).length) s.headers = m.headers;
+    servers[m.name] = s;
+  });
+  return JSON.stringify({ servers: servers }, null, 2);
+}
+
+// ---------- MCP 연결 ----------
+function mcpUnreach(url) { return 'MCP 주소 ' + url + '에 닿지 못했습니다. 주소가 맞는지, 그 MCP가 이 페이지에서 오는 요청을 받아 주는지 확인해 주세요. 다른 도메인의 MCP가 받아 주지 않으면 중계 프로그램(mcp_relay)을 켜고 그 주소를 적어 주세요.'; }
+async function rpc(sv, method, params, signal, isNote) {
+  var url = sv.cfg.url, body = { jsonrpc: '2.0', method: method }, id = null;
+  if (!isNote) { id = ++sv.id; body.id = id; }
+  if (params !== undefined) body.params = params;
+  function post(withVer) {
+    var h = { 'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream' }, k;
+    for (k in sv.cfg.headers) if (sv.cfg.headers[k]) h[k] = sv.cfg.headers[k];
+    if (sv.session) h['Mcp-Session-Id'] = sv.session;
+    if (withVer) h['MCP-Protocol-Version'] = sv.ver;
+    return fetch(url, { method: 'POST', headers: h, body: JSON.stringify(body), signal: signal });
+  }
+  var res, withVer = sv.inited && !sv.noVer;
+  try { res = await post(withVer); }
+  catch (e) {
+    if (isAbort(e)) throw e;
+    if (!withVer) throw fail(mcpUnreach(url));
+    // 브라우저가 MCP-Protocol-Version 헤더가 든 요청을 막으면 그 헤더를 빼고 한 번 더
+    try { res = await post(false); sv.noVer = true; }
+    catch (e2) { if (isAbort(e2)) throw e2; throw fail(mcpUnreach(url)); }
+  }
+  if (method === 'initialize') { try { sv.session = res.headers.get('Mcp-Session-Id') || ''; } catch (e3) { sv.session = ''; } }
+  var text = ''; try { text = await res.text(); } catch (e4) { if (isAbort(e4)) throw e4; }
+  function statusErr(st) {
+    var t = st === '빈 답' ? '' : text.trim();
+    return fail('MCP ' + url + '가 ' + method + ' 요청에 ' + st + '로 답했습니다.' + (t ? ' MCP가 보낸 글: ' + t.slice(0, 300) : '') +
+      (sv.inited && !sv.session ? ' 첫 요청의 답에서 Mcp-Session-Id를 읽지 못했습니다. 다른 도메인의 MCP이면 그 MCP가 Access-Control-Expose-Headers에 Mcp-Session-Id를 넣어 주어야 합니다.' : ' 주소와 키를 확인해 주세요.'));
+  }
+  if (!res.ok) throw statusErr(res.status);
+  if (isNote) return null;
+  if (!text.trim()) throw statusErr('빈 답');
+  var msg = null;
+  if (/text\/event-stream/i.test(res.headers.get('Content-Type') || '')) {
+    text.replace(/\r\n?/g, '\n').split('\n\n').forEach(function (ev) {
+      var data = ev.split('\n').filter(function (l) { return /^data:/.test(l); }).map(function (l) { return l.slice(5).replace(/^ /, ''); }).join('\n');
+      if (!data) return;
+      try { var j = JSON.parse(data); if (j && j.id === id) msg = j; } catch (e5) {}
+    });
+  } else { try { msg = JSON.parse(text); } catch (e6) { msg = null; } }
+  if (!msg || typeof msg !== 'object') throw statusErr('빈 답');
+  if (msg.error) throw fail('MCP ' + url + '가 요청을 받아들이지 않았습니다. ' + (msg.error.message != null ? String(msg.error.message) : ''));
+  return msg.result || {};
+}
+function mcpSig() { return JSON.stringify(CFG.mcp.filter(function (m) { return m.url.trim(); }).map(function (m) { return [m.name, m.url, m.headers]; })); }
+async function mcpConnect(signal) {
+  var sig = mcpSig();
+  if (sig === MCP.sig) return;
+  var list = CFG.mcp.filter(function (m) { return m.url.trim(); }), servers = [], failed = false, i;
+  for (i = 0; i < list.length; i++) {
+    var m = list[i], sv = { cfg: { url: m.url.trim(), headers: m.headers }, n: i + 1, session: '', ver: '2025-03-26', inited: false, noVer: false, id: 0, tools: [] };
+    try {
+      if (Object.keys(m.headers).some(function (k) { return m.headers[k].indexOf('${') >= 0; }))
+        throw fail('MCP ' + sv.cfg.url + '의 headers에 ${input:…}이 남아 있습니다. 설정에서 토큰으로 바꿔 적어 주세요.');
+      var init = await rpc(sv, 'initialize', { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'qna-builder', version: '1' } }, signal);
+      if (init && typeof init.protocolVersion === 'string' && init.protocolVersion) sv.ver = init.protocolVersion;
+      sv.inited = true;
+      await rpc(sv, 'notifications/initialized', undefined, signal, true);
+      var tl = await rpc(sv, 'tools/list', {}, signal);
+      sv.tools = (Array.isArray(tl.tools) ? tl.tools : []).filter(function (t) { return t && typeof t.name === 'string'; }).map(function (t) {
+        var nm = t.name.replace(/[^A-Za-z0-9_-]/g, '_');
+        if (list.length >= 2) nm = 'm' + sv.n + '_' + nm;
+        return { name: t.name, llm: nm.slice(0, 64), description: t.description || '', schema: t.inputSchema || { type: 'object', properties: {} } };
+      });
+      servers.push(sv);
+    } catch (e) {
+      if (isAbort(e)) throw e;
+      failed = true;
+      showErr(e.qb || '답을 받지 못했습니다. 다시 보내 주세요.');
+    }
+  }
+  MCP.servers = servers;
+  MCP.sig = failed ? null : sig;
+  var n = 0; servers.forEach(function (s) { n += s.tools.length; });
+  MCP.status = list.length ? 'MCP ' + servers.length + '곳에 붙었습니다. 도구 ' + n + '개.' : '';
+  renderStatus(); renderSettingsStatus();
+}
+function mcpTools() {
+  var out = [];
+  MCP.servers.forEach(function (sv) { sv.tools.forEach(function (t) { out.push({ type: 'function', function: { name: t.llm, description: t.description, parameters: t.schema } }); }); });
+  return out;
+}
+// MCP 도구 부르기
+async function callTool(tc, signal) {
+  var fn = tc.function || {}, found = null, svOf = null;
+  MCP.servers.forEach(function (sv) { sv.tools.forEach(function (t) { if (!found && t.llm === fn.name) { found = t; svOf = sv; } }); });
+  if (!found) return '그런 이름의 도구가 없습니다.';
+  var args = fn.arguments;
+  if (args == null || args === '') args = {};
+  else if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { return '도구에 넘긴 값이 JSON이 아닙니다.'; } }
+  showNote('MCP 도구 ' + found.name + '를 불렀습니다.');
+  var r;
+  try { r = await rpc(svOf, 'tools/call', { name: found.name, arguments: args }, signal); }
+  catch (e2) { if (isAbort(e2)) throw e2; return '도구를 부르지 못했습니다. ' + (e2.qb || ''); }
+  var text = (Array.isArray(r.content) ? r.content : []).filter(function (c) { return c && c.type === 'text' && typeof c.text === 'string'; }).map(function (c) { return c.text; }).join('\n');
+  if (!text) text = '(글이 없는 답)';
+  if (r.isError) text = '도구가 실패했습니다. ' + text;
+  return text.slice(0, 60000);
+}
+
+// ---------- LLM 요청 ----------
+function extraValues() {
+  var o = {}, t;
+  if (CFG.effort.trim()) o.reasoning_effort = CFG.effort.trim();
+  ['temperature', 'top_p', 'max_tokens'].forEach(function (k) {
+    t = CFG[k].trim();
+    if (t && !isNaN(Number(t))) o[k] = Number(t);
+  });
+  t = CFG.extra.trim();
+  if (t) {
+    var j; try { j = JSON.parse(t); } catch (e) { j = null; }
+    if (!j || typeof j !== 'object' || Array.isArray(j)) throw fail('설정의 그 밖의 값이 JSON 객체가 아닙니다. { }로 감싼 JSON으로 적어 주세요.');
+    for (var k in j) o[k] = j[k];
+  }
+  return o;
+}
+function llmUrl() {
+  var u = CFG.url.trim().replace(/\/+$/, '');
+  return /\/chat\/completions$/.test(u) ? u : u + '/chat/completions';
+}
+var LLM_UNREACH = 'LLM 주소에 닿지 못했습니다. 주소가 맞는지, 이 페이지에서 그 주소로 보내는 것이 막혀 있지 않은지 확인해 주세요.';
+var NO_ANSWER = '답을 받지 못했습니다. 다시 보내 주세요.';
+async function llmOnce(messages, signal, onDelta) {
+  var body = { messages: messages }, tools = mcpTools(), ex = extraValues(), k;
+  if (CFG.model.trim()) body.model = CFG.model.trim();
+  if (tools.length) body.tools = tools;
+  if (CFG.stream) body.stream = true;
+  for (k in ex) body[k] = ex[k];
+  var h = { 'Content-Type': 'application/json' };
+  if (CFG.key) h.Authorization = 'Bearer ' + CFG.key;
+  var res;
+  try { res = await fetch(llmUrl(), { method: 'POST', headers: h, body: JSON.stringify(body), signal: signal }); }
+  catch (e) { if (isAbort(e)) throw e; throw fail(LLM_UNREACH); }
+  if (!res.ok) {
+    var t = ''; try { t = (await res.text()).trim(); } catch (e2) { if (isAbort(e2)) throw e2; }
+    throw fail('LLM이 ' + res.status + '로 답했습니다.' + (t ? ' LLM이 보낸 글: ' + t.slice(0, 300) : '') + ' 주소, 모델, 키와 함께 보내는 값을 확인해 주세요.');
+  }
+  var out = { content: '', reasoning: '', calls: [] };
+  if (/text\/event-stream/i.test(res.headers.get('Content-Type') || '')) {
+    // 조금씩 오는 답
+    var reader = res.body.getReader(), dec = new TextDecoder('utf-8'), buf = '', done = false, any = false;
+    var take = function (line) {
+      if (!/^data:/.test(line)) return;
+      var data = line.slice(5).trim();
+      if (!data) return;
+      if (data === '[DONE]') { done = true; return; }
+      var j; try { j = JSON.parse(data); } catch (e3) { return; }
+      var ch = j && j.choices && j.choices[0];
+      if (!ch) return;
+      var d = ch.delta || ch.message;
+      if (!d) return;
+      any = true;
+      out.content += contentText(d.content);
+      var r = d.reasoning_content != null ? d.reasoning_content : d.reasoning;
+      if (typeof r === 'string') out.reasoning += r;
+      (Array.isArray(d.tool_calls) ? d.tool_calls : []).forEach(function (tc, n) {
+        var idx = typeof tc.index === 'number' ? tc.index : n, c = out.calls[idx];
+        if (!c) c = out.calls[idx] = { id: '', type: 'function', function: { name: '', arguments: '' } };
+        if (tc.id) c.id = tc.id;
+        if (tc.function) {
+          if (typeof tc.function.name === 'string') c.function.name += tc.function.name;
+          if (typeof tc.function.arguments === 'string') c.function.arguments += tc.function.arguments;
+          else if (tc.function.arguments && typeof tc.function.arguments === 'object') c.function.arguments = JSON.stringify(tc.function.arguments);
+        }
+      });
+      if (onDelta) onDelta(out.content, out.reasoning);
+    };
+    while (!done) {
+      var chunk = await reader.read();
+      if (chunk.done) break;
+      buf += dec.decode(chunk.value, { stream: true });
+      var lines = buf.split(/\r?\n/);
+      buf = lines.pop();
+      lines.forEach(take);
+    }
+    if (!done && buf) take(buf);
+    try { reader.cancel(); } catch (e4) {}
+    if (!any) throw fail(NO_ANSWER);
+    out.calls = out.calls.filter(function (c) { return c; });
+    out.calls.forEach(function (c, n) { if (!c.id) c.id = 'call_' + n; });
+  } else {
+    var j2; try { j2 = await res.json(); } catch (e5) { if (isAbort(e5)) throw e5; throw fail(NO_ANSWER); }
+    var msg = j2 && j2.choices && j2.choices[0] && j2.choices[0].message;
+    if (!msg) throw fail(NO_ANSWER);
+    out.content = contentText(msg.content);
+    out.calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
+    if (onDelta) onDelta(out.content, '');
+  }
+  return out;
+}
+// LLM 입력 하나를 LLM에게 묻고 LLM 답을 받는다
+async function askLLM(input, signal, onDelta) {
+  if (CL.inside) {
+    var sample = await CL.ready;
+    if (sample) {
+      try {
+        var r = await sample(input, { cache: false, signal: signal, onText: function (o) { if (onDelta && o && typeof o.text === 'string') onDelta(o.text, ''); } });
+        return r && typeof r.text === 'string' ? r.text : typeof r === 'string' ? r : '';
+      } catch (e) {
+        if (isAbort(e)) throw e;
+        if (e && e.code === 'rate_limited') throw fail('잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.');
+        if (e && e.code === 'not_granted') throw fail('Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.');
+        throw fail(NO_ANSWER);
+      }
+    }
+    if (!CFG.url.trim()) { var er = fail('LLM 설정에 주소를 적어 주세요.'); er.settings = true; throw er; }
+    await mcpConnect(signal);
+  }
+  var messages = [{ role: 'user', content: input }], rounds = 0;
+  for (;;) {
+    var a = await llmOnce(messages, signal, onDelta);
+    if (!a.calls.length) return a.content;
+    if (++rounds > 12) throw fail('LLM이 도구를 너무 여러 번 불러 멈췄습니다. 다시 보내 주세요.');
+    messages.push({ role: 'assistant', content: a.content || '', tool_calls: a.calls });
+    for (var i = 0; i < a.calls.length; i++) {
+      var result = await callTool(a.calls[i], signal);
+      messages.push({ role: 'tool', tool_call_id: a.calls[i].id, content: result });
+    }
+    if (onDelta) onDelta('', '');
+  }
+}
+
+// ---------- 화면 행동 ----------
+function actionList() {
+  var a = [{ name: 'URL 읽기', value: '주소', desc: CONF ? '이 Confluence의 페이지와 이 화면이 읽을 수 있는 주소를 읽는다' : '이 화면이 읽을 수 있는 주소를 읽는다. 막힌 주소가 많다', run: actUrl }];
+  if (CONF) a.push({ name: 'Confluence 페이지 읽기', value: '페이지 id 또는 제목', desc: '이 Confluence의 페이지 본문을 읽는다', run: actCfPage });
+  if (CONF && CF.pageId) a.push({ name: 'Confluence 하위 페이지 목록', value: '페이지 id. 비우면 이 페이지', desc: '하위 페이지의 id와 제목을 받는다', run: actCfChildren });
+  if (CONF) a.push({ name: 'Confluence 검색', value: '찾을 말', desc: '이 Confluence에서 그 말이 든 페이지의 id와 제목을 받는다', run: actCfSearch });
+  if (FS.dir) {
+    a.push({ name: '폴더 파일 목록', value: '하위 경로. 비우면 폴더 전체', desc: '사용자가 연 폴더의 파일 경로를 받는다', run: actDirList });
+    a.push({ name: '폴더 파일 읽기', value: '파일 경로', desc: '사용자가 연 폴더의 파일을 읽는다', run: actDirRead });
+  }
+  a.push({ name: '정의 트리 점검', value: '', desc: '정의 트리 점검 도구의 제안을 받는다', run: actCheck });
+  return a;
+}
+function actionsText() {
+  var lines = actionList().map(function (a) { return '- ' + a.name + (a.value ? ' | ' + a.value : '') + ' : ' + a.desc; });
+  lines.push('- 사용자는 문답에 글을 붙여 넣거나 파일을 붙여 사용자의 자료를 건넬 수 있다');
+  if (!CL.inside && mcpTools().length) lines.push('- MCP 도구는 도구 부르기로 쓴다');
+  return lines.join('\n');
+}
+async function doAction(line, signal) {
+  var bar = line.indexOf('|'), name = (bar < 0 ? line : line.slice(0, bar)).trim(), value = bar < 0 ? '' : line.slice(bar + 1).trim();
+  showNote('행동: ' + name + (value ? ' ' + value : ''));
+  var act = actionList().filter(function (a) { return a.name === name; })[0];
+  if (!act) return '그런 행동이 없습니다.';
+  try { return await act.run(value, signal); }
+  catch (e) { if (isAbort(e)) throw e; return '행동을 수행하지 못했습니다.'; }
+}
+// 읽은 글을 사용자의 자료에 넣고 결과 글을 돌려준다
+function putMat(name, text) {
+  var n = text.length, kept = n > MAXMAT ? text.slice(0, MAXMAT) : text, at = -1;
+  W.mats.forEach(function (m, i) { if (m[0] === name) at = i; });
+  if (at >= 0) W.mats[at][1] = kept; else W.mats.push([name, kept]);
+  changed(false); renderMats(); renderStatus();
+  return '읽어서 사용자의 자료 「' + name + '」에 넣었습니다 (' + n + '자' + (n > MAXMAT ? ', 앞의 ' + MAXMAT + '자만' : '') + ').';
+}
+// html로 온 글에서 스크립트와 꾸밈 규칙을 빼고 글만 남긴다
+var BLOCKS = { P: 1, DIV: 1, LI: 1, TR: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, TABLE: 1, SECTION: 1, ARTICLE: 1, HEADER: 1, FOOTER: 1, PRE: 1, BLOCKQUOTE: 1, DT: 1, DD: 1, TITLE: 1 };
+function nodeText(node, keepRaw) {
+  var out = '';
+  (function walk(n) {
+    var c;
+    for (c = n.firstChild; c; c = c.nextSibling) {
+      if (c.nodeType === 3) { out += c.nodeValue; continue; }
+      if (c.nodeType !== 1) continue;
+      var tag = c.tagName.toUpperCase();
+      if (tag === 'SCRIPT' || tag === 'STYLE' || tag === 'NOSCRIPT' || tag === 'TEMPLATE') continue;
+      if (tag === 'BR') { out += '\n'; continue; }
+      if (keepRaw && tag === keepRaw) { out += '\n' + c.textContent + '\n'; continue; }
+      var block = BLOCKS[tag] || tag === 'TD' || tag === 'TH';
+      if (BLOCKS[tag]) out += '\n';
+      walk(c);
+      if (tag === 'TD' || tag === 'TH') out += '\t';
+      else if (block) out += '\n';
+    }
+  })(node);
+  return out.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+function htmlToText(html) {
+  var d = new DOMParser().parseFromString(html, 'text/html');
+  return nodeText(d.documentElement || d);
+}
+async function actUrl(value, signal) {
+  var u;
+  try { u = new URL(value); } catch (e) { return '주소가 아닙니다.'; }
+  if (u.protocol !== 'http:' && u.protocol !== 'https:') return 'http와 https 주소만 읽습니다.';
+  var same = u.origin === location.origin;
+  if (CONF && same) {
+    var pid = u.searchParams.get('pageId');
+    if (pid && /^\d+$/.test(pid)) return actCfPage(pid, signal);
+    var rel = u.pathname.indexOf(CF.ctx) === 0 ? u.pathname.slice(CF.ctx.length) : u.pathname;
+    var m = /^\/display\/([^\/]+)\/([^\/]+)\/?$/.exec(rel);
+    if (m) return cfReadByTitle(decodeURIComponent(m[2].replace(/\+/g, ' ')), decodeURIComponent(m[1]), signal);
+  }
+  var res;
+  try { res = await fetch(u.href, { credentials: same ? 'same-origin' : 'omit', signal: signal }); }
+  catch (e2) {
+    if (isAbort(e2)) throw e2;
+    return '이 화면에서는 읽을 수 없는 주소입니다. 읽어 주는 MCP 도구가 있으면 그 도구를 쓰고, 없으면 사용자에게 내용을 붙여 달라고 하세요.';
+  }
+  if (!res.ok) return '주소가 ' + res.status + '로 답했습니다.';
+  var text = await res.text();
+  if (/html/i.test(res.headers.get('Content-Type') || '') || /^\s*<(!doctype|html)/i.test(text)) text = htmlToText(text);
+  return putMat(value, text);
+}
+function actCheck() {
+  if (!W.defs.length) return '정의가 없습니다.';
+  return suggText();
+}
+
+// ---------- 보내기 ----------
+async function send(text, opt) {
+  text = String(text == null ? '' : text).trim();
+  if (!text || U.busy) return false;
+  if (!CL.inside) {
+    saveCfg();
+    if (!CFG.url.trim()) { showErr('LLM 설정에 주소를 적어 주세요.'); openSettings(); return false; }
+    try { extraValues(); } catch (e0) { showErr(e0.qb); return false; }
+  }
+  cancelEdit();
+  pushUndo(text.slice(0, 40));
+  W.turns.push({ who: 'user', text: text });
+  U.log.push({ k: 'turn', t: W.turns[W.turns.length - 1] });
+  if (opt && opt.box) { E.say.value = ''; sizeSay(); }
+  U.dirty = true; saveWork();
+  U.busy = true; U.recent = {}; U.menu = false;
+  RUN.ctl = new AbortController(); RUN.says = []; RUN.partial = '';
+  var signal = RUN.ctl.signal, results = [], sugg = opt && opt.sugg ? suggText() : '';
+  renderAll(); scrollLog(true);
+  progStart();
+  function endTurn() { if (RUN.says.length) { W.turns.push({ who: 'builder', text: RUN.says.join('\n\n') }); U.log.push({ k: 'turn', t: W.turns[W.turns.length - 1] }); } }
+  try {
+    if (!CL.inside) await mcpConnect(signal);
+    for (var round = 1; round <= 8; round++) {
+      var input = buildInput({ sugg: sugg, actions: actionsText(), results: results, said: text });
+      progStart();
+      var raw = await askLLM(input, signal, function (c, r) { var p = progressOf(c, r); RUN.partial = p.say; progShow(p); });
+      RUN.partial = '';
+      var a = readAnswer(raw);
+      applyAnswer(a);
+      a.says.forEach(function (s) { RUN.says.push(s); });
+      var acts = a.acts.slice(0, 8);
+      if (a.check && acts.length < 8 && !acts.some(function (l) { return l.split('|')[0].trim() === '정의 트리 점검'; })) acts.push('정의 트리 점검');
+      if (!acts.length) break;
+      if (round === 8) { showNote('행동을 여덟 번 되풀이해 멈췄습니다.'); break; }
+      progStart();
+      for (var i = 0; i < acts.length; i++) results.push([acts[i], await doAction(acts[i], signal)]);
+    }
+    if (!RUN.says.length) RUN.says.push('정의 트리를 고쳤습니다.');
+    endTurn();
+  } catch (e) {
+    if (isAbort(e)) {
+      if (RUN.partial) RUN.says.push(RUN.partial);
+      endTurn();
+      showNote('멈췄습니다.');
+    } else {
+      endTurn();
+      showErr(e && e.qb ? e.qb : NO_ANSWER);
+      if (e && e.settings) openSettings();
+    }
+  }
+  U.busy = false; RUN.ctl = null; RUN.partial = '';
+  progEnd();
+  U.dirty = true; saveWork();
+  renderAll();
+  return true;
+}
+function stopSend() { if (RUN.ctl) RUN.ctl.abort(); }
+
+// LLM 답 읽기의 결과를 문답 빌더 작업에 반영한다
+function applyAnswer(a) {
+  var before = treeText(W.defs), nCand = 0;
+  a.defs.forEach(function (sec) { applyItems(W.defs, parseDefSection(sec), U.recent); });
+  dropCandsThatAreDefs();
+  a.cands.forEach(function (sec) { nCand += takeCands(sec); });
+  if (nCand) U.btab = 'cands';
+  if (a.outLines && takeOuts(a.outLines)) U.tab = 'outs';
+  if (treeText(W.defs) !== before) {
+    if (U.narrow && U.npane !== 'center') U.treeDot = true;
+    afterTree();
+  }
+  U.dirty = true; saveWork();
+  renderAll();
+}
+// ---------- 파일 내보내기와 가져오기, 정의 트리 저장 (폴더 저장, 하위 페이지 저장) ----------
+var FS = { can: false, dir: null, stored: null, list: [] };
+var ERR_DIR = '폴더에서 읽거나 쓰지 못했습니다. 폴더를 다시 열어 주세요.';
+
+// 파일을 사용자에게 전달
+async function deliver(filename, data) {
+  if (CL.inside || CL.downloads) {
+    var d = CL.downloads;
+    if (CL.inside && !d && CL.dlReady) d = await CL.dlReady;
+    if (!d || typeof d.save !== 'function') { showErr('이 화면에서는 파일을 내려받을 수 없습니다. 내용을 복사해 쓰세요.'); return; }
+    var code = '';
+    try { var r = await d.save({ filename: filename, data: data }); if (r && typeof r === 'object') code = r.code || r.error || (r.ok === false ? 'failed' : ''); }
+    catch (e) { code = (e && (e.code || e.name)) || 'failed'; }
+    if (!code || code === 'declined') return;
+    if (code === 'rejected_extension') showErr('Claude 화면에서는 이 파일 이름(' + filename + ')으로 내려받을 수 없습니다. 내용을 복사해 쓰세요.');
+    else showErr('파일을 내려받지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
+    return;
+  }
+  var url = URL.createObjectURL(new Blob([data], { type: 'text/plain;charset=utf-8' }));
+  var a = el('a', { href: url, download: filename, style: 'display:none' });
+  BOX.appendChild(a); a.click();
+  setTimeout(function () { BOX.removeChild(a); URL.revokeObjectURL(url); }, 500);
+}
+function exportTree() { if (W.defs.length) deliver('정의_트리.md', treeText(W.defs)); }
+function exportWork() { deliver('문답_빌더_작업.json', JSON.stringify(workFile(), null, 2) + '\n'); }
+
+// 글로 된 파일인지 보고 읽는다. 글이 아니면 null.
+async function readTextFile(file) {
+  var buf = new Uint8Array(await file.arrayBuffer()), i, n = Math.min(buf.length, 65536);
+  for (i = 0; i < n; i++) if (buf[i] === 0) return null;
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\uFEFF/, ''); } catch (e) { return null; }
+}
+function pickFiles(multiple, fn) {
+  var inp = el('input', { type: 'file', style: 'display:none', multiple: multiple ? true : null });
+  inp.addEventListener('change', function () { var fs = Array.prototype.slice.call(inp.files || []); BOX.removeChild(inp); if (fs.length) fn(fs); });
+  inp.addEventListener('cancel', function () { if (inp.parentNode) BOX.removeChild(inp); });
+  BOX.appendChild(inp); inp.click();
+}
+// 가져오기: as는 'tree'(정의 트리 파일 또는 작업 파일) 또는 'out'(빌드 산출물 파일)
+function importPick(as) {
+  if (U.busy) return;
+  pickFiles(false, function (files) { importFile(files[0], as); });
+}
+async function importFile(file, as) {
+  if (U.busy) return;
+  var text = await readTextFile(file), name = file.name;
+  if (text == null) { showErr('글로 된 파일만 받습니다. ' + name + '은 넣지 않았습니다.'); return; }
+  if (as === 'out') {
+    var at = -1; W.outs.forEach(function (o, i) { if (o[0] === name) at = i; });
+    if (at >= 0) W.outs[at][1] = text; else W.outs.push([name, text]);
+    addUserTurn('빌드 산출물 파일 「' + name + '」을 가져왔습니다.');
+    U.tab = 'outs';
+    changed(false); renderAll(); return;
+  }
+  if (/\.json$/i.test(name)) {
+    var o = null; try { o = JSON.parse(text); } catch (e) { o = null; }
+    if (!o || !Array.isArray(o.turns) || !Array.isArray(o.defs)) { showErr('문답 빌더가 내보낸 작업 파일이 아닙니다.'); return; }
+    cancelEdit(); pushUndo('가져오기');
+    var w = readWork(o, emptyWork());
+    W.turns = w.turns; W.defs = w.defs; W.mats = w.mats; W.cands = w.cands; W.outs = w.outs;
+    U.log = W.turns.map(function (t) { return { k: 'turn', t: t }; });
+    U.sel = null; U.selSent = -1; U.recent = {};
+    showNote('작업 파일 ' + name + '을 가져왔습니다.');
+    changed(); renderAll(); return;
+  }
+  var defs = parseTree(text);
+  if (!defs.length) { showErr('정의 이름 줄(# 으로 시작하는 줄)이 없는 파일입니다.'); return; }
+  cancelEdit(); pushUndo('가져오기');
+  W.defs = defs; W.cands = [];
+  U.sel = null; U.selSent = -1; U.recent = {};
+  addUserTurn('정의 트리를 파일 「' + name + '」에서 가져왔습니다.');
+  changed(); renderAll();
+}
+function addUserTurn(text) {
+  W.turns.push({ who: 'user', text: text });
+  U.log.push({ k: 'turn', t: W.turns[W.turns.length - 1] });
+}
+
+// 저장 목록이 열렸는지
+function listOpen() { return CONF ? !!CF.pageId : !!FS.dir; }
+function saveKind() { return CONF ? '하위 페이지' : '하위 폴더'; }
+function replaceWork(w, unit) {
+  cancelEdit();
+  W.turns = w.turns; W.defs = w.defs; W.mats = w.mats; W.cands = w.cands; W.outs = w.outs;
+  U.log = W.turns.map(function (t) { return { k: 'turn', t: t }; });
+  U.undo = []; U.sel = null; U.selSent = -1; U.recent = {}; U.closed = {};
+  U.unit = unit; U.dirty = false;
+  afterTree(); saveWork();
+}
+function newTree() {
+  if (U.busy || U.io) return;
+  replaceWork(emptyWork(), null);
+  U.tab = 'tree';
+  renderAll();
+}
+async function openUnit(item) {
+  if (U.busy || U.io) return;
+  U.io = true; renderLeft();
+  try {
+    if (CONF) await cfOpen(item); else await dirOpen(item);
+    showNote(saveKind() + ' ' + U.unit.name + '을 열었습니다.');
+  } catch (e) { showErr(e && e.qb ? e.qb : (CONF ? 'Confluence에 닿지 못했습니다.' : ERR_DIR)); }
+  U.io = false; renderAll();
+}
+async function saveUnit() {
+  if (U.busy || U.io || !W.defs.length || !listOpen()) return;
+  cancelEdit();
+  U.io = true; U.saving = true; renderLeft();
+  try {
+    if (CONF) await cfSave(); else await dirSave();
+    U.dirty = false; saveWork();
+    showNote(saveKind() + ' ' + U.unit.name + '에 저장했습니다.');
+  } catch (e) { showErr(e && e.qb ? e.qb : (CONF ? 'Confluence에 닿지 못했습니다.' : ERR_DIR)); }
+  U.io = false; U.saving = false; renderAll();
+}
+
+// ---------- 폴더 저장 ----------
+function safeName(s) {
+  var t = String(s).replace(/[\\\/:*?"<>|]/g, ' ').trim().replace(/ /g, '_');
+  return t || '정의_트리';
+}
+async function dirInit() {
+  FS.can = !CONF && !CL.inside && typeof window.showDirectoryPicker === 'function';
+  if (!FS.can) return;
+  var h = await idbGet('folder');
+  if (h && h.kind === 'directory') { FS.stored = h; renderLeft(); }
+}
+async function dirPick(again) {
+  if (U.busy || U.io) return;
+  var h;
+  try {
+    if (again && FS.stored) {
+      h = FS.stored;
+      var p = await h.requestPermission({ mode: 'readwrite' });
+      if (p !== 'granted') return;
+    } else {
+      h = await window.showDirectoryPicker({ mode: 'readwrite' });
+      if (FS.dir && U.unit) { U.unit = null; saveWork(); }
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;
+    showErr('폴더를 열지 못했습니다.'); renderAll(); return;
+  }
+  FS.dir = h; FS.stored = h;
+  idbSet('folder', h);
+  await dirList();
+  renderAll();
+}
+async function dirList() {
+  var names = [];
+  try {
+    for await (var ent of FS.dir.values()) {
+      if (ent.kind !== 'directory') continue;
+      try { await ent.getFileHandle('정의_트리.md'); names.push(ent.name); } catch (e) {}
+    }
+  } catch (e2) { showErr(ERR_DIR); }
+  names.sort(function (a, b) { return a < b ? -1 : a > b ? 1 : 0; });
+  FS.list = names.map(function (n) { return { id: n, name: n }; });
+}
+async function fileText(dir, name) { var f = await (await dir.getFileHandle(name)).getFile(); return (await f.text()).replace(/^\uFEFF/, ''); }
+async function writeFile(dir, name, text) {
+  var w = await (await dir.getFileHandle(name, { create: true })).createWritable();
+  await w.write(text); await w.close();
+}
+async function dirOpen(item) {
+  try {
+    var sub = await FS.dir.getDirectoryHandle(item.name);
+    var w = emptyWork();
+    try { readWork(JSON.parse(await fileText(sub, '문답_빌더_작업.json')), w); } catch (e) {}
+    w.defs = parseTree(await fileText(sub, '정의_트리.md')); w.outs = [];
+    var files = [];
+    try {
+      var od = await sub.getDirectoryHandle('빌드_산출물');
+      for await (var ent of od.values()) if (ent.kind === 'file') files.push(ent.name);
+      files.sort();
+      for (var i = 0; i < files.length; i++) w.outs.push([files[i], await fileText(od, files[i])]);
+    } catch (e2) {}
+    replaceWork(w, { name: item.name, files: files });
+  } catch (e3) { throw fail(ERR_DIR); }
+}
+async function dirSave() {
+  try {
+    var name = U.unit ? U.unit.name : '';
+    if (!name) {
+      var base = safeName(rootName()), n = 1, taken = {};
+      for await (var ent of FS.dir.values()) taken[ent.name] = 1;
+      name = base;
+      while (taken[name]) name = base + '_' + (++n);
+    }
+    var sub = await FS.dir.getDirectoryHandle(name, { create: true });
+    await writeFile(sub, '정의_트리.md', treeText(W.defs));
+    await writeFile(sub, '문답_빌더_작업.json', JSON.stringify(workFile(['defs', 'outs']), null, 2) + '\n');
+    var old = (U.unit && U.unit.files) || [], files = [];
+    if (W.outs.length || old.length) {
+      var od = await sub.getDirectoryHandle('빌드_산출물', { create: true });
+      for (var i = 0; i < W.outs.length; i++) { var fn = safeName(W.outs[i][0]); files.push(fn); await writeFile(od, fn, W.outs[i][1]); }
+      for (var j = 0; j < old.length; j++) if (files.indexOf(old[j]) < 0) { try { await od.removeEntry(old[j]); } catch (e) {} }
+    }
+    U.unit = { name: name, files: files };
+    await dirList();
+  } catch (e2) { throw fail(ERR_DIR); }
+}
+// 사용자가 연 폴더의 밖으로 나가는 경로는 받지 않는다
+async function dirWalk(path, wantFile) {
+  var parts = String(path || '').replace(/\\/g, '/').split('/').filter(function (p) { return p && p !== '.'; });
+  if (parts.indexOf('..') >= 0) return null;
+  var d = FS.dir, i;
+  try {
+    for (i = 0; i < parts.length - (wantFile ? 1 : 0); i++) d = await d.getDirectoryHandle(parts[i]);
+    if (wantFile) return parts.length ? await d.getFileHandle(parts[parts.length - 1]) : null;
+    return d;
+  } catch (e) { return null; }
+}
+async function actDirList(value) {
+  var d = await dirWalk(value, false);
+  if (!d) return '폴더에서 그 경로를 찾지 못했습니다.';
+  var out = [], base = String(value || '').replace(/\\/g, '/').split('/').filter(function (p) { return p && p !== '.'; }).join('/');
+  async function walk(dir, prefix) {
+    var ents = [];
+    for await (var ent of dir.values()) ents.push(ent);
+    ents.sort(function (a, b) { return a.name < b.name ? -1 : 1; });
+    for (var i = 0; i < ents.length && out.length < 300; i++) {
+      var p = prefix ? prefix + '/' + ents[i].name : ents[i].name;
+      if (ents[i].kind === 'file') out.push(p); else await walk(ents[i], p);
+    }
+  }
+  await walk(d, base);
+  return out.length ? out.join('\n') : '(파일 없음)';
+}
+async function actDirRead(value) {
+  var fh = await dirWalk(value, true);
+  if (!fh) return '폴더에서 그 파일을 찾지 못했습니다.';
+  var text = await readTextFile(await fh.getFile());
+  if (text == null) return '글로 된 파일이 아닙니다.';
+  return putMat('폴더 파일 ' + String(value).trim(), text);
+}
+
+// ---------- Confluence ----------
+function cfErr(status) {
+  if (status === 409) return fail('다른 사람이 이 하위 페이지를 먼저 저장했습니다. 왼쪽 목록에서 하위 페이지를 다시 연 뒤 고쳐 주세요.');
+  if (status === 401 || status === 403) return fail('Confluence가 막았습니다. 이 페이지 아래에 페이지를 만들고 고칠 권한이 있는지 확인해 주세요.');
+  if (status === 400) return fail('Confluence가 받지 않았습니다. 같은 제목의 페이지가 이미 있으면 최상위 정의의 정의 이름을 바꾼 뒤 저장해 주세요.');
+  return fail('Confluence에서 읽거나 쓰지 못했습니다 (' + status + ').');
+}
+async function cf(path, opt, signal) {
+  opt = opt || {};
+  var res;
+  try { res = await fetch(CF.ctx + path, { method: opt.method || 'GET', headers: opt.headers || {}, body: opt.body, credentials: 'same-origin', signal: signal }); }
+  catch (e) { if (isAbort(e)) throw e; throw fail('Confluence에 닿지 못했습니다.'); }
+  return res;
+}
+async function cfJson(path, opt) {
+  var res = await cf(path, opt);
+  if (!res.ok) throw cfErr(res.status);
+  try { return await res.json(); } catch (e) { throw cfErr(res.status); }
+}
+async function cfList() {
+  if (!CF.pageId) return;
+  try {
+    var j = await cfJson('/rest/api/content/' + CF.pageId + '/child/page?limit=200');
+    CF.list = (j.results || []).map(function (p) { return { id: String(p.id), name: String(p.title) }; });
+  } catch (e) { showErr(e.qb || 'Confluence에 닿지 못했습니다.'); }
+  renderLeft();
+}
+var CDATA_BODY = /<ac:plain-text-body>((?:\s*<!\[CDATA\[[\s\S]*?\]\]>)+)\s*<\/ac:plain-text-body>/g;
+function cdataText(s) { var out = '', re = /<!\[CDATA\[([\s\S]*?)\]\]>/g, m; while ((m = re.exec(s))) out += m[1]; return out; }
+function cdataOf(text) { return '<![CDATA[' + text.split(']]>').join(']]]]><![CDATA[>') + ']]>'; }
+function escHtml(s) { return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+// 저장 형식의 글을 html로 읽을 수 있게 CDATA를 글로 바꾼다
+function storageDoc(value) {
+  return new DOMParser().parseFromString('<div>' + value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, function (m, t) { return escHtml(t); }) + '</div>', 'text/html');
+}
+// 하위 페이지 본문 → {defs, wrap}
+function readPageBody(value) {
+  var m, re = new RegExp(CDATA_BODY.source, 'g');
+  while ((m = re.exec(value))) {
+    var text = cdataText(m[1]);
+    if (/^\s*#{1,6}\s+\S/.test(text)) {
+      var start = m.index + '<ac:plain-text-body>'.length, end = m.index + m[0].length - '</ac:plain-text-body>'.length;
+      return { defs: parseTree(text), wrap: { pre: value.slice(0, start), post: value.slice(end) } };
+    }
+  }
+  var defs = [], cur = null, d = storageDoc(value);
+  Array.prototype.forEach.call(d.querySelectorAll('h1,h2,h3,h4,h5,h6,li'), function (n) {
+    var t = n.tagName.toUpperCase();
+    if (t === 'LI') {
+      var own = ''; Array.prototype.forEach.call(n.childNodes, function (c) { if (!(c.nodeType === 1 && /^(UL|OL)$/i.test(c.tagName))) own += c.textContent; });
+      own = own.replace(/\s+/g, ' ').trim();
+      if (cur && own) cur.sents.push('- ' + own);
+    } else {
+      var name = cleanName(n.textContent);
+      if (name) { cur = { level: +t.charAt(1), name: name, sents: [] }; defs.push(cur); }
+    }
+  });
+  return { defs: defs, wrap: null };
+}
+function wrapIsMacroOnly(w) {
+  var s = w.pre + w.post;
+  s = s.replace(/<ac:parameter\b[^>]*>[^<]*<\/ac:parameter>/g, '').replace(/<\/?ac:(structured-macro|rich-text-body|plain-text-body)\b[^>]*>/g, '');
+  return !s.trim();
+}
+var WRAP0 = { pre: '<ac:structured-macro ac:name="numberedheadings"><ac:parameter ac:name="start-numbering-at">h2</ac:parameter><ac:rich-text-body><ac:structured-macro ac:name="markdown"><ac:plain-text-body>', post: '</ac:plain-text-body></ac:structured-macro></ac:rich-text-body></ac:structured-macro>' };
+function pageBody(wrap) {
+  var w = wrap || U.wrap || WRAP0, pre = w.pre;
+  if (pre.indexOf('start-numbering-at') < 0)
+    pre = pre.replace(/<ac:structured-macro\b[^>]*ac:name="numberedheadings"[^>]*>/, function (t) { return t + '<ac:parameter ac:name="start-numbering-at">h2</ac:parameter>'; });
+  return pre + cdataOf(treeText(W.defs)) + w.post;
+}
+async function cfOpen(item) {
+  var j = await cfJson('/rest/api/content/' + item.id + '?expand=body.storage,version');
+  var value = (j.body && j.body.storage && j.body.storage.value) || '';
+  var r = readPageBody(value), w = emptyWork(), att = null;
+  try {
+    var a = await cfJson('/rest/api/content/' + item.id + '/child/attachment?filename=qna_builder_work.json');
+    att = a.results && a.results[0];
+    if (att && att._links && att._links.download) {
+      var res = await cf(att._links.download);
+      if (res.ok) readWork(JSON.parse((await res.text()).replace(/^\uFEFF/, '')), w);
+    }
+  } catch (e) {}
+  w.defs = r.defs;
+  replaceWork(w, { id: String(j.id || item.id), name: String(j.title || item.name), version: (j.version && j.version.number) || 1, wrap: r.wrap });
+  if (r.wrap && wrapIsMacroOnly(r.wrap)) { U.wrap = r.wrap; saveWork(); }
+}
+async function cfSpace() {
+  if (CF.space) return CF.space;
+  CF.space = metaOf('ajs-space-key');
+  if (!CF.space) { var j = await cfJson('/rest/api/content/' + CF.pageId + '?expand=space'); CF.space = (j.space && j.space.key) || ''; }
+  return CF.space;
+}
+async function cfSave() {
+  var unit = U.unit, j;
+  if (!unit) {
+    var space = await cfSpace(), title = rootName();
+    j = await cfJson('/rest/api/content', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Atlassian-Token': 'no-check' },
+      body: JSON.stringify({ type: 'page', title: title, ancestors: [{ id: CF.pageId }], space: { key: space }, body: { storage: { value: pageBody(null), representation: 'storage' } } }) });
+    unit = { id: String(j.id), name: String(j.title || title), version: (j.version && j.version.number) || 1, wrap: null };
+  } else {
+    j = await cfJson('/rest/api/content/' + unit.id, { method: 'PUT', headers: { 'Content-Type': 'application/json', 'X-Atlassian-Token': 'no-check' },
+      body: JSON.stringify({ id: unit.id, type: 'page', title: unit.name, version: { number: (unit.version || 1) + 1 }, body: { storage: { value: pageBody(unit.wrap), representation: 'storage' } } }) });
+    unit = { id: unit.id, name: unit.name, version: (j.version && j.version.number) || (unit.version || 1) + 1, wrap: unit.wrap };
+  }
+  U.unit = unit; saveWork();
+  // 첨부 파일 qna_builder_work.json
+  var a = await cfJson('/rest/api/content/' + unit.id + '/child/attachment?filename=qna_builder_work.json');
+  var att = a.results && a.results[0], fd = new FormData();
+  fd.append('file', new Blob([JSON.stringify(workFile(['defs']), null, 2) + '\n'], { type: 'application/json' }), 'qna_builder_work.json');
+  fd.append('minorEdit', 'true');
+  var res = await cf('/rest/api/content/' + unit.id + '/child/attachment' + (att ? '/' + att.id + '/data' : ''), { method: 'POST', headers: { 'X-Atlassian-Token': 'nocheck' }, body: fd });
+  if (!res.ok) throw cfErr(res.status);
+  await cfList();
+}
+// Confluence 페이지 읽기
+function storageText(value) { return nodeText(storageDoc(value).body, 'AC:PLAIN-TEXT-BODY'); }
+async function cfReadPage(path, signal, pick) {
+  var res = await cf(path, null, signal);
+  if (res.status === 404) return '그런 Confluence 페이지를 찾지 못했습니다.';
+  if (!res.ok) return 'Confluence에서 읽지 못했습니다 (' + res.status + ').';
+  var j = await res.json(), p = pick ? (j.results && j.results[0]) : j;
+  if (!p) return '그런 Confluence 페이지를 찾지 못했습니다.';
+  return putMat('Confluence 페이지 ' + p.title, storageText((p.body && p.body.storage && p.body.storage.value) || ''));
+}
+async function cfTry(fn) {
+  try { return await fn(); }
+  catch (e) { if (isAbort(e)) throw e; if (e && e.qb === 'Confluence에 닿지 못했습니다.') return 'Confluence에서 읽지 못했습니다 (0).'; throw e; }
+}
+function actCfPage(value, signal) {
+  value = String(value).trim();
+  if (/^\d+$/.test(value)) return cfTry(function () { return cfReadPage('/rest/api/content/' + value + '?expand=body.storage', signal, false); });
+  return cfReadByTitle(value, '', signal);
+}
+function cfReadByTitle(title, space, signal) {
+  return cfTry(async function () {
+    if (!space) { try { space = metaOf('ajs-space-key') || CF.space; } catch (e) {} }
+    return cfReadPage('/rest/api/content?title=' + encodeURIComponent(title) + (space ? '&spaceKey=' + encodeURIComponent(space) : '') + '&expand=body.storage', signal, true);
+  });
+}
+function cfLines(path, signal, max, none) {
+  return cfTry(async function () {
+    var res = await cf(path, null, signal);
+    if (res.status === 404) return '그런 Confluence 페이지를 찾지 못했습니다.';
+    if (!res.ok) return 'Confluence에서 읽지 못했습니다 (' + res.status + ').';
+    var j = await res.json(), rs = (j.results || []).slice(0, max);
+    return rs.length ? rs.map(function (p) { return p.id + ' | ' + p.title; }).join('\n') : none;
+  });
+}
+function actCfChildren(value, signal) {
+  var id = String(value).trim();
+  if (!/^\d+$/.test(id)) id = CF.pageId;
+  return cfLines('/rest/api/content/' + id + '/child/page?limit=200', signal, 200, '(하위 페이지 없음)');
+}
+function actCfSearch(value, signal) {
+  var q = String(value).trim().replace(/["\\]/g, ' ');
+  return cfLines('/rest/api/content/search?cql=' + encodeURIComponent('type=page and text ~ "' + q + '"') + '&limit=10', signal, 10, '(찾은 페이지 없음)');
+}
+// ---------- 화면: 칸, 정의 트리 표시, 고치기, 문답 ----------
+var E = {};
+var PROG = { t0: 0, timer: null, p: null };
+var SUF = ' 뽑은 고유어는 정의로 세우지 말고 고유어 후보로만 알려 줘.';
+var BUSY_NOTE = '문답 빌더가 작성하는 중입니다. 답이 온 뒤에 다시 눌러 주세요.';
+var EMPTY_TREE = '아직 정의가 없습니다. 오른쪽에서 정리하고 싶은 대상을 말하면 최상위 정의부터 여기에 작성됩니다. 이미 적어 둔 글이나 파일이 있으면 문답에 붙여 넣거나 자료 붙이기로 건네세요. 주소를 적으면 문답 빌더가 읽어 봅니다. 화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 나옵니다.';
+var GLOSS_HINT = '화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 여기에 나옵니다.';
+var FIRST_SAY = '무엇을 정리하고 싶으신가요? 아래의 빠른 말을 눌러도 되고, 고치기를 켜고 정의 이름을 누르면 그 정의에 할 수 있는 일이 나오고, Ctrl+Shift+P로 명령을 찾아도 됩니다.';
+var QUICK = ['제안해 줘', '고유어를 뽑아봐', '점검해봐', '다음 정의 트리 레벨로', '빠진 내용을 물어봐'];
+var ICON = {
+  list: ['M4 6h3M4 12h3M4 18h3M10 6h10M10 12h10M10 18h10'],
+  chat: ['M4 5h16v11H10l-5 4v-4H4z'],
+  check: ['M12 3l8 3v6c0 4.4-3.3 7.7-8 9-4.7-1.3-8-4.6-8-9V6z', 'M9 12l2 2 4-4'],
+  clip: ['M19.5 11.5l-8 8a5 5 0 0 1-7-7l8.5-8.5a3.4 3.4 0 0 1 4.8 4.8L9.5 17a1.8 1.8 0 0 1-2.6-2.6L14 7.5'],
+  gear: ['M4 7h9M17 7h3M4 17h3M11 17h9', 'M15 5v4M9 15v4'],
+  bulb: ['M9 18h6M10 21h4', 'M12 3a6 6 0 0 0-4 10.5c.7.7 1 1.5 1 2.5h6c0-1 .3-1.8 1-2.5A6 6 0 0 0 12 3z']
+};
+
+function B(label, fn, o) {
+  o = o || {};
+  var b = el('button', { type: 'button', cls: o.cls, title: o.title, disabled: o.disabled, 'data-k': o.k || label, 'aria-label': o.aria, 'aria-pressed': o.pressed == null ? null : String(o.pressed) }, label);
+  if (fn) b.addEventListener('click', fn);
+  return b;
+}
+function term(e, names) {
+  e.setAttribute('data-qb-term', names.join('|'));
+  if (!/^(BUTTON|INPUT|TEXTAREA)$/.test(e.tagName)) { e.setAttribute('tabindex', '0'); e.className += (e.className ? ' ' : '') + 'qb-term'; }
+  return e;
+}
+function saveFeature() { return !CL.inside && (CONF ? !!CF.pageId : FS.can); }
+function showNote(text) { U.log.push({ k: 'note', text: text }); renderLog(); }
+function showErr(text) { U.log.push({ k: 'err', text: text }); renderLog(); if (U.narrow && U.npane !== 'chat' && !E.veil) { /* 오류 알림은 문답 칸에 남는다 */ } }
+
+// 두 번 눌러야 하는 단추
+function arm(key, fn) {
+  if (U.armed[key]) { clearTimeout(U.armed[key]); delete U.armed[key]; fn(); return; }
+  U.armed[key] = setTimeout(function () { delete U.armed[key]; renderAll(); }, 3000);
+  renderAll();
+}
+function disarm(key) { if (U.armed[key]) { clearTimeout(U.armed[key]); delete U.armed[key]; } }
+
+// 정의 트리가 바뀐 뒤: 화면의 정의 트리 점검을 다시 하고 고른 자리를 살핀다
+function afterTree() {
+  var r = checkTree(W.defs);
+  U.sugg = r.list; U.missing = r.missing;
+  var i = U.sel == null ? -1 : indexOfDef(W.defs, U.sel);
+  if (i < 0) { U.sel = null; U.selSent = -1; U.menu = false; }
+  else if (U.selSent >= W.defs[i].sents.length) { U.selSent = -1; U.menu = false; }
+}
+
+// ---------- 뼈대 ----------
+function mount() {
+  BOX.className = (BOX.className ? BOX.className + ' ' : '') + (CONF ? 'qb-conf' : 'qb-page');
+  clear(BOX);
+  BOX.appendChild(el('style', { text: QB_CSS }));
+  E.top = el('div', { cls: 'qb-top' });
+  E.rail = el('div', { cls: 'qb-rail', role: 'toolbar', 'aria-label': '칸 단추' });
+  E.saves = el('div', { cls: 'qb-saves' });
+  E.files = el('div', { cls: 'qb-files' });
+  E.listhead = el('div', { cls: 'qb-listhead' });
+  E.list = el('div', { cls: 'qb-list', role: 'tree', 'aria-label': '정의 트리 목록' });
+  E.gloss = el('div', { cls: 'qb-gloss', 'aria-live': 'polite' }, GLOSS_HINT);
+  E.left = el('div', { cls: 'qb-left' }, E.saves, E.files, E.listhead, E.list, E.gloss);
+  E.s1 = splitter('left'); E.s2 = splitter('chat'); E.s3 = splitter('bottom');
+  E.ctabs = el('div', { cls: 'qb-tabs' });
+  E.body = el('div', { cls: 'qb-body' });
+  E.body.addEventListener('click', bodyDouble, true);
+  E.outs = el('div', { cls: 'qb-outs' });
+  E.btabs = el('div', { cls: 'qb-tabs' });
+  E.blist = el('div', { cls: 'qb-blist' });
+  E.bottom = el('div', { cls: 'qb-bottom' }, E.btabs, E.blist);
+  E.center = el('div', { cls: 'qb-center' }, E.ctabs, E.body, E.outs, E.s3, E.bottom);
+  // 문답 칸
+  E.restart = B('문답 새로 시작', restartChat, { k: 'restart', title: '문답에 오간 말을 비우고 처음부터 다시 문답합니다. 정의 트리와 사용자의 자료는 그대로 둡니다.' });
+  E.log = el('div', { cls: 'qb-log', role: 'log', 'aria-label': '문답에 오간 말' });
+  E.mats = el('div', { cls: 'qb-mats' });
+  E.quick = el('div', { cls: 'qb-quick' });
+  E.say = el('textarea', { cls: 'qb-say', rows: '2', 'aria-label': '문답 빌더에게 할 말', placeholder: TOUCH ? '질문에 답하거나 할 일을 말하세요. Enter는 줄바꿈입니다.' : '질문에 답하거나 할 일을 말하세요' });
+  E.send = B('보내기', function () { if (U.busy) stopSend(); else sendBox(); }, { cls: 'qb-send', k: 'send' });
+  E.chat = el('div', { cls: 'qb-chat' },
+    el('div', { cls: 'qb-chathead' }, term(el('span', { cls: 'qb-hd', text: '문답 빌더의 문답' }), ['문답 빌더의 문답']), E.restart),
+    E.log,
+    el('div', { cls: 'qb-compose' }, E.mats, E.quick, el('div', { cls: 'qb-sendrow' }, E.say, E.send)));
+  E.work = el('div', { cls: 'qb-work' }, E.rail, E.left, E.s1, E.center, E.s2, E.chat);
+  E.status = el('div', { cls: 'qb-status' });
+  E.nav = el('div', { cls: 'qb-nav' });
+  BOX.appendChild(E.top); BOX.appendChild(E.work); BOX.appendChild(E.status); BOX.appendChild(E.nav);
+
+  E.say.addEventListener('input', sizeSay);
+  E.say.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' || composing(e)) return;
+    if (TOUCH || e.shiftKey) return;
+    e.preventDefault();
+    if (!U.busy) sendBox();
+  });
+  // 파일을 문답 칸에 끌어다 놓기
+  var depth = 0;
+  function hasFiles(e) { var t = e.dataTransfer && e.dataTransfer.types; return !!t && Array.prototype.indexOf.call(t, 'Files') >= 0; }
+  E.chat.addEventListener('dragenter', function (e) { if (!hasFiles(e)) return; e.preventDefault(); depth++; E.chat.classList.add('qb-drop'); });
+  E.chat.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+  E.chat.addEventListener('dragleave', function (e) { if (!hasFiles(e)) return; if (--depth <= 0) { depth = 0; E.chat.classList.remove('qb-drop'); } });
+  E.chat.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault(); depth = 0; E.chat.classList.remove('qb-drop');
+    attach(Array.prototype.slice.call(e.dataTransfer.files || []));
+  });
+  glossInit();
+  doc.addEventListener('keydown', onKey, true);
+  doc.addEventListener('mousedown', function (e) {
+    if (U.menu && !(e.target.closest && (e.target.closest('.qb-menu') || e.target.closest('.qb-bulb')))) { U.menu = false; renderBody(); }
+  }, true);
+  if (window.ResizeObserver) new ResizeObserver(onResize).observe(BOX);
+  window.addEventListener('resize', onResize);
+  onResize();
+}
+function sizeSay() {
+  E.say.style.height = 'auto';
+  E.say.style.height = Math.min(190, Math.max(54, E.say.scrollHeight + 2)) + 'px';
+}
+function onResize() {
+  var narrow = BOX.clientWidth <= 900;
+  if (narrow !== U.narrow) { U.narrow = narrow; BOX.classList.toggle('qb-narrow', narrow); renderAll(); }
+  else layout();
+}
+
+// ---------- 칸 나눔 줄 ----------
+function splitter(which) {
+  var horiz = which === 'bottom';
+  var s = el('div', { cls: 'qb-split ' + (horiz ? 'qb-h' : 'qb-v'), role: 'separator', tabindex: '0', 'aria-orientation': horiz ? 'horizontal' : 'vertical',
+    title: horiz ? '끌어서 높이를 바꿉니다. 두 번 누르면 처음 높이로 돌아갑니다.' : '끌어서 너비를 바꿉니다. 두 번 누르면 처음 너비로 돌아갑니다.' });
+  function set(v) { U.size[which] = clampSize(which, v); layout(); }
+  s.addEventListener('pointerdown', function (e) {
+    if (e.button) return;
+    e.preventDefault(); s.focus();
+    var x0 = e.clientX, y0 = e.clientY, v0 = which === 'left' ? E.left.offsetWidth : which === 'chat' ? E.chat.offsetWidth : E.bottom.offsetHeight;
+    s.classList.add('qb-drag'); BOX.classList.add('qb-resizing');
+    try { s.setPointerCapture(e.pointerId); } catch (er) {}
+    function move(ev) { set(which === 'left' ? v0 + ev.clientX - x0 : which === 'chat' ? v0 - (ev.clientX - x0) : v0 - (ev.clientY - y0)); }
+    function up() {
+      s.removeEventListener('pointermove', move); s.removeEventListener('pointerup', up); s.removeEventListener('pointercancel', up);
+      s.classList.remove('qb-drag'); BOX.classList.remove('qb-resizing'); saveLayout();
+    }
+    s.addEventListener('pointermove', move); s.addEventListener('pointerup', up); s.addEventListener('pointercancel', up);
+  });
+  s.addEventListener('keydown', function (e) {
+    var d = 0;
+    if (horiz) { if (e.key === 'ArrowUp') d = 16; else if (e.key === 'ArrowDown') d = -16; }
+    else if (e.key === 'ArrowLeft') d = which === 'left' ? -16 : 16;
+    else if (e.key === 'ArrowRight') d = which === 'left' ? 16 : -16;
+    if (!d) return;
+    e.preventDefault(); set(U.size[which] + d); saveLayout();
+  });
+  s.addEventListener('dblclick', function () { set(SIZE0[which]); saveLayout(); });
+  return s;
+}
+function clampSize(which, v) {
+  if (which === 'bottom') return Math.round(Math.max(60, Math.min(v, Math.max(60, E.center.clientHeight - 140))));
+  var total = E.work.clientWidth - (U.narrow ? 0 : 44) - 10;
+  var other = which === 'left' ? (U.panes.chat ? E.chat.offsetWidth : 0) : (U.panes.left ? E.left.offsetWidth : 0);
+  var min = which === 'left' ? 160 : 260;
+  return Math.round(Math.max(min, Math.min(v, Math.max(min, total - other - 320))));
+}
+function saveLayout() { lsSet(KEY_LAYOUT, JSON.stringify(U.size)); }
+function layout() {
+  var n = U.narrow, p = U.panes;
+  E.left.hidden = n ? U.npane !== 'left' : !p.left;
+  E.center.hidden = n ? U.npane !== 'center' : false;
+  E.chat.hidden = n ? U.npane !== 'chat' : !p.chat;
+  E.s1.hidden = n || !p.left; E.s2.hidden = n || !p.chat;
+  E.bottom.hidden = !p.bottom; E.s3.hidden = !p.bottom;
+  E.left.style.flexBasis = n ? '' : U.size.left + 'px';
+  E.chat.style.flexBasis = n ? '' : U.size.chat + 'px';
+  E.bottom.style.flexBasis = Math.max(60, Math.min(U.size.bottom, Math.max(60, E.center.clientHeight - 140))) + 'px';
+  E.body.hidden = U.tab !== 'tree'; E.outs.hidden = U.tab !== 'outs';
+}
+
+// ---------- 다시 그리기 ----------
+function renderAll() {
+  var a = doc.activeElement, key = a && BOX.contains(a) && a.getAttribute ? a.getAttribute('data-k') : null;
+  BOX.classList.toggle('qb-edit', U.edit);
+  if (CONF) BOX.classList.toggle('qb-full', U.full);
+  renderTop(); renderRail(); renderLeft(); renderCenter(); renderBottom(); renderChat(); renderStatus(); renderNav(); layout();
+  if (key && !(U.editing && E.ed)) {
+    var all = BOX.querySelectorAll('[data-k]'), i;
+    for (i = 0; i < all.length; i++) if (all[i].getAttribute('data-k') === key) { if (all[i] !== doc.activeElement && !all[i].disabled) all[i].focus({ preventScroll: true }); break; }
+  }
+}
+function renderTop() {
+  clear(E.top);
+  E.top.appendChild(el('div', { cls: 'qb-brand', text: '문답 빌더' }));
+  var f = el('button', { type: 'button', cls: 'qb-find', 'data-k': 'find', 'aria-label': '명령 찾기', onclick: openCmd },
+    el('span', { text: '명령 찾기. 예: 고유어 뽑기' }), el('span', { cls: 'qb-kbd', text: 'Ctrl+Shift+P' }));
+  E.top.appendChild(f);
+  var right = el('div', { cls: 'qb-topright' });
+  if (rootName()) right.appendChild(el('span', { cls: 'qb-rootname', text: rootName(), title: rootName() }));
+  if (CONF) right.appendChild(B(U.full ? '작게 보기' : '크게 보기', function () { U.full = !U.full; renderAll(); onResize(); }, { k: 'full' }));
+  E.top.appendChild(right);
+}
+function railBtn(name, icon, on, fn) {
+  var b = el('button', { type: 'button', title: name, 'aria-label': name, 'data-k': 'rail-' + name, 'aria-pressed': on == null ? null : String(on), cls: on ? 'qb-on' : null, onclick: fn });
+  b.appendChild(svg(ICON[icon]));
+  return b;
+}
+function togglePane(k) { U.panes[k] = !U.panes[k]; renderAll(); }
+function renderRail() {
+  clear(E.rail);
+  E.rail.appendChild(railBtn('정의 트리 목록', 'list', U.panes.left, function () { togglePane('left'); }));
+  E.rail.appendChild(railBtn('문답 빌더의 문답', 'chat', U.panes.chat, function () { togglePane('chat'); }));
+  E.rail.appendChild(railBtn('정의 트리 점검', 'check', U.panes.bottom, function () { togglePane('bottom'); }));
+  E.rail.appendChild(railBtn('사용자의 자료 붙이기', 'clip', null, function () { if (!U.panes.chat) { U.panes.chat = true; renderAll(); } attachPick(); }));
+  E.rail.appendChild(el('div', { cls: 'qb-grow' }));
+  if (!CL.inside) E.rail.appendChild(railBtn('LLM과 MCP 설정', 'gear', null, openSettings));
+}
+function renderNav() {
+  clear(E.nav);
+  if (!U.narrow) return;
+  function nb(label, pane) {
+    var b = B(label, function () { setNarrowPane(pane); }, { k: 'nav-' + label, cls: U.npane === pane ? 'qb-on' : null });
+    if (pane === 'center' && U.treeDot) b.appendChild(el('span', { cls: 'qb-dot', 'aria-label': '정의 트리가 바뀜' }));
+    return b;
+  }
+  E.nav.appendChild(nb('문답', 'chat')); E.nav.appendChild(nb('정의 트리', 'center')); E.nav.appendChild(nb('목록', 'left'));
+  if (!CL.inside) E.nav.appendChild(B('설정', openSettings, { k: 'nav-설정' }));
+}
+function setNarrowPane(p) {
+  U.npane = p;
+  if (p === 'center') U.treeDot = false;
+  renderAll();
+  if (p === 'chat') scrollLog(true);
+}
+
+// ---------- 왼쪽 칸 ----------
+function renderLeft() {
+  clear(E.saves); clear(E.files); clear(E.listhead); clear(E.list);
+  var defs = W.defs, open = listOpen();
+  E.saves.hidden = !saveFeature();
+  if (saveFeature()) {
+    var head = el('div', { cls: 'qb-savehead' });
+    head.appendChild(el('span', { cls: 'qb-savetitle', text: CONF ? '하위 페이지' : FS.dir ? '폴더 ' + FS.dir.name : '폴더를 열지 않음', title: !CONF && FS.dir ? FS.dir.name : null }));
+    if (!CONF) head.appendChild(B(FS.dir ? '다른 폴더 열기' : FS.stored ? '폴더 다시 열기' : '폴더 열기', function () { dirPick(!FS.dir && !!FS.stored); }, { k: 'folder', disabled: U.busy || U.io }));
+    E.saves.appendChild(head);
+    if (open) {
+      var items = CONF ? CF.list : FS.list, lst = el('div', { cls: 'qb-savelist' });
+      if (!items.length) lst.appendChild(el('div', { cls: 'qb-empty', text: '저장한 정의 트리가 없습니다.' }));
+      items.forEach(function (it) {
+        var cur = U.unit && (CONF ? U.unit.id === it.id : U.unit.name === it.name), key = 'unit-' + it.id;
+        lst.appendChild(B(U.armed[key] ? '저장 안 한 변경을 버리려면 한 번 더' : it.name, function () {
+          if (U.busy || U.io) return;
+          if (U.dirty) arm(key, function () { openUnit(it); }); else openUnit(it);
+        }, { k: key, cls: (cur ? 'qb-cur ' : '') + (U.armed[key] ? 'qb-armed' : ''), title: it.name }));
+      });
+      E.saves.appendChild(lst);
+      E.saves.appendChild(el('div', { cls: 'qb-savefoot' }, B(U.armed.newtree ? '저장 안 한 변경을 버리려면 한 번 더' : '새 정의 트리', newTreeBtn, { k: 'newtree', cls: U.armed.newtree ? 'qb-armed' : null, disabled: U.busy || U.io })));
+    }
+  }
+  // 파일 단추를 모은 줄
+  if (!CL.inside) E.files.appendChild(B(U.saving ? '저장 중' : U.dirty && defs.length ? '저장 ●' : '저장', saveUnit, { k: 'save', disabled: !defs.length || !open || U.busy || U.io }));
+  E.files.appendChild(B(U.armed.imp ? '한 번 더 누르면 지금 것을 바꿉니다' : '가져오기', importBtn, { k: 'imp', cls: U.armed.imp ? 'qb-armed' : null, disabled: U.busy }));
+  if (U.tab !== 'outs') {
+    E.files.appendChild(B('내보내기', exportTree, { k: 'exp', disabled: !defs.length }));
+    E.files.appendChild(B(U.copyMsg || '복사', copyTree, { k: 'copy', disabled: !defs.length }));
+  }
+  E.files.appendChild(B(U.armed.reset ? '한 번 더 누르면 지웁니다' : '새로 시작', resetBtn, { k: 'reset', cls: U.armed.reset ? 'qb-armed' : null, disabled: U.busy }));
+  // 정의 트리 목록
+  E.listhead.appendChild(term(el('span', { cls: 'qb-hd', text: '정의 트리' }), ['정의 트리']));
+  var anyKids = defs.some(function (d, i) { return hasKids(defs, i); });
+  if (anyKids) {
+    E.listhead.appendChild(el('span', { cls: 'qb-count', text: '정의 ' + defs.length }));
+    E.listhead.appendChild(B('모두 열기', function () { U.closed = {}; renderLeft(); }, { k: 'openall' }));
+    E.listhead.appendChild(B('모두 닫기', function () { W.defs.forEach(function (d, i) { if (hasKids(W.defs, i)) U.closed[d.name] = 1; }); renderLeft(); }, { k: 'closeall' }));
+  }
+  var nums = numbersOf(defs), warn = {}, hideBelow = 0;
+  U.sugg.forEach(function (s) { warn[s.name] = 1; });
+  defs.forEach(function (d, i) {
+    if (hideBelow && d.level > hideBelow) return;
+    hideBelow = 0;
+    var kids = hasKids(defs, i), shut = kids && U.closed[d.name];
+    if (shut) hideBelow = d.level;
+    var row = el('div', { cls: 'qb-row' + (U.sel === d.name ? ' qb-cur' : ''), role: 'treeitem', tabindex: '0', 'data-k': 'row-' + i, 'aria-level': String(d.level), 'aria-expanded': kids ? String(!shut) : null, 'aria-selected': String(U.sel === d.name), title: d.name,
+      style: 'padding-left:' + (4 + (d.level - 1) * (U.narrow ? 10 : 14)) + 'px' });
+    if (kids) row.appendChild(el('button', { type: 'button', cls: 'qb-tri', tabindex: '-1', 'aria-label': shut ? '아래 정의 열기' : '아래 정의 닫기', text: shut ? '▶' : '▼', onclick: function (e) { e.stopPropagation(); toggleClosed(d.name); } }));
+    else row.appendChild(el('span', { cls: 'qb-notri' }));
+    if (nums[i]) row.appendChild(el('span', { cls: 'qb-num', text: nums[i] }));
+    row.appendChild(el('span', { cls: 'qb-rowname', text: d.name }));
+    if (warn[d.name]) row.appendChild(el('span', { cls: 'qb-dot', title: '점검 제안이 있습니다' }));
+    row.appendChild(el('span', { cls: 'qb-rowcnt', text: String(d.sents.length) }));
+    row.addEventListener('click', function () { gotoDef(d.name, true); });
+    row.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight' && kids && shut) { e.preventDefault(); toggleClosed(d.name); }
+      else if (e.key === 'ArrowLeft' && kids && !shut) { e.preventDefault(); toggleClosed(d.name); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gotoDef(d.name, true); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        var rows = E.list.querySelectorAll('.qb-row'), at = Array.prototype.indexOf.call(rows, row), nx = rows[at + (e.key === 'ArrowDown' ? 1 : -1)];
+        if (nx) { e.preventDefault(); nx.focus(); }
+      }
+    });
+    E.list.appendChild(row);
+  });
+}
+function toggleClosed(name) {
+  if (U.closed[name]) delete U.closed[name]; else U.closed[name] = 1;
+  var a = doc.activeElement, key = a && a.getAttribute && a.getAttribute('data-k');
+  renderLeft();
+  if (key) { var r = E.list.querySelector('[data-k="' + key + '"]'); if (r) r.focus(); }
+}
+function openAncestors(name) {
+  var i = indexOfDef(W.defs, name);
+  while (i >= 0) { i = parentOf(W.defs, i); if (i >= 0) delete U.closed[W.defs[i].name]; }
+}
+function selectDef(name, sent) {
+  if (U.sel !== name) openAncestors(name);
+  U.sel = name; U.selSent = sent == null ? -1 : sent; U.menu = false;
+}
+// 정의 트리 본문을 그 정의의 자리로 옮긴다. pick이면 그 정의를 고른다.
+function gotoDef(name, pick) {
+  var i = indexOfDef(W.defs, name);
+  if (i < 0) return;
+  if (pick) selectDef(name); else openAncestors(name);
+  U.tab = 'tree';
+  if (U.narrow) { U.npane = 'center'; U.treeDot = false; }
+  renderAll();
+  var d = E.body.querySelector('[data-def="' + i + '"]');
+  if (d) E.body.scrollTop = Math.max(0, d.offsetTop - 10);
+}
+function newTreeBtn() {
+  if (U.busy || U.io) return;
+  if (U.dirty) arm('newtree', newTree); else newTree();
+}
+function importBtn() {
+  if (U.busy) return;
+  if (U.tab === 'outs') { importPick('out'); return; }
+  if (W.defs.length) arm('imp', function () { renderAll(); importPick('tree'); }); else importPick('tree');
+}
+function resetBtn() {
+  if (U.busy) return;
+  if (W.turns.length || W.defs.length) arm('reset', resetAll); else resetAll();
+}
+function resetAll() {
+  cancelEdit(); pushUndo('새로 시작');
+  W.turns = []; W.defs = []; W.mats = []; W.cands = []; W.outs = [];
+  U.log = []; U.unit = null; U.sel = null; U.selSent = -1; U.recent = {}; U.closed = {}; U.tab = 'tree';
+  afterTree(); U.dirty = false; saveWork();
+  renderAll();
+}
+function copyTree() {
+  var text = treeText(W.defs);
+  function done(ok) {
+    U.copyMsg = ok ? '복사했습니다' : '복사하지 못했습니다'; renderLeft();
+    setTimeout(function () { U.copyMsg = ''; renderLeft(); }, 1600);
+  }
+  function old() {
+    var ta = el('textarea', { style: 'position:absolute;left:-9999px;top:0;width:1px;height:1px' }); ta.value = text;
+    BOX.appendChild(ta); ta.select();
+    var ok = false; try { ok = doc.execCommand('copy'); } catch (e) {}
+    BOX.removeChild(ta); done(ok);
+  }
+  try { if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, old); else old(); }
+  catch (e) { old(); }
+}
+
+// ---------- 가운데 칸 ----------
+function tab(label, on, fn, terms, key) {
+  var t = el('button', { type: 'button', cls: 'qb-tab', role: 'tab', 'aria-selected': String(on), 'data-k': key, onclick: fn }, label);
+  return terms ? term(t, terms) : t;
+}
+function renderCenter() {
+  clear(E.ctabs);
+  E.ctabs.setAttribute('role', 'tablist');
+  E.ctabs.appendChild(tab('정의 트리', U.tab === 'tree', function () { U.tab = 'tree'; renderAll(); }, ['정의 트리'], 'tab-tree'));
+  E.ctabs.appendChild(tab('빌드 산출물 ' + W.outs.length, U.tab === 'outs', function () { cancelEdit(); U.tab = 'outs'; renderAll(); }, ['빌드 산출물'], 'tab-outs'));
+  E.ctabs.appendChild(el('span', { cls: 'qb-sp' }));
+  var tools = el('span', { cls: 'qb-tools' });
+  if (U.edit) tools.appendChild(B('되돌리기', undo, { k: 'undo', title: '정의 트리를 바꾸기 바로 앞으로 되돌립니다. 스무 번까지 됩니다.' }));
+  var eb = B('고치기', toggleEdit, { k: 'edit', pressed: U.edit, cls: U.edit ? 'qb-on' : null, title: '켜면 정의 문장을 직접 고치고 정의에 할 수 있는 일을 고를 수 있습니다. 끄면 글과 링크만 보입니다.' });
+  eb.addEventListener('mousedown', function () { if (U.edit) cancelEdit(); });
+  tools.appendChild(eb);
+  E.ctabs.appendChild(tools);
+  if (U.tab === 'tree') renderBody(); else renderOuts();
+}
+function toggleEdit() {
+  cancelEdit();
+  U.edit = !U.edit; U.menu = false;
+  lsSet(KEY_VIEW, U.edit ? 'edit' : '1');
+  renderAll();
+}
+function undo() {
+  if (U.busy) return;
+  cancelEdit();
+  var cur = JSON.stringify([packDefs(W.defs), W.cands]), u = null;
+  while (U.undo.length) {
+    var x = U.undo.pop();
+    if (JSON.stringify([packDefs(x.defs), x.cands]) !== cur) { u = x; break; }
+  }
+  if (!u) { saveWork(); showNote('되돌릴 것이 없습니다.'); return; }
+  W.defs = u.defs; W.cands = u.cands; U.recent = {};
+  changed();
+  showNote('되돌렸습니다: ' + u.why);
+  renderAll();
+}
+
+var lastPick = null;
+function renderBody(force) {
+  if (U.tab !== 'tree') return;
+  if (!force && U.editing && E.ed && E.ed.isConnected) return;
+  var top = E.body.scrollTop, defs = W.defs, nums = numbersOf(defs), ed = U.editing;
+  clear(E.body); E.ed = null;
+  var candRe = U.edit && W.cands.length ? namesRe(W.cands.map(function (c) { return c[0]; })) : null;
+  var addrs = {};
+  defs.forEach(function (d, i) { var a = addrOf(d.name); if (!(a in addrs)) addrs[a] = d.name; });
+  if (!defs.length) {
+    E.body.appendChild(el('div', { cls: 'qb-none', text: EMPTY_TREE }));
+    if (U.edit) {
+      if (ed && ed.kind === 'root') E.body.appendChild(el('div', { cls: 'qb-def qb-root' }, nameEditor('', applyNewRoot)));
+      else E.body.appendChild(B('+ 최상위 정의', function () { if (!U.busy) startEdit({ kind: 'root' }); }, { cls: 'qb-add', k: 'addroot', title: '최상위 정의를 직접 적어 넣습니다', disabled: U.busy }));
+    }
+  }
+  var indent = U.narrow ? 10 : 22;
+  defs.forEach(function (d, i) {
+    var sel = U.sel === d.name;
+    var box = el('div', { cls: 'qb-def' + (d.level === 1 ? ' qb-root' : '') + (U.recent[d.name] ? ' qb-recent' : '') + (sel ? ' qb-sel' : ''), 'data-def': String(i), style: 'padding-left:' + (d.level - 1) * indent + 'px' });
+    if (ed && ed.kind === 'name' && ed.def === i) box.appendChild(nameEditor(d.name, function (v) { applyRename(i, v); }));
+    else {
+      var nb = el('button', { type: 'button', cls: 'qb-nameb', 'data-k': 'name-' + i, 'aria-pressed': String(sel && U.selSent < 0) },
+        nums[i] ? el('span', { cls: 'qb-num', text: nums[i] }) : null, el('span', { text: d.name }));
+      nb.addEventListener('click', function (e) { nameClick(i, e); });
+      box.appendChild(el('div', { cls: 'qb-name', role: 'heading', 'aria-level': String(d.level) }, nb));
+    }
+    if (U.edit && sel) {
+      var nc = W.cands.filter(function (c) { return c[1] === d.name; }).length;
+      box.appendChild(el('div', { cls: 'qb-acts' },
+        term(B(nc ? '고유어 뽑기 · 후보 ' + nc : '고유어 뽑기', function () { CMD.candDef(); }, { k: 'a-cand' }), ['고유어 후보', '고유어']),
+        B('빠진 내용 질문', function () { CMD.askMissing(); }, { k: 'a-miss', title: '이 정의에 빠진 내용이 있는지 문답 빌더가 질문합니다' }),
+        B('제안 받기', function () { CMD.suggest(); }, { k: 'a-sugg', title: '이 정의에 적을 내용을 문답 빌더가 제안합니다' }),
+        term(B('정의 이름 변경', function () { CMD.renameAsk(); }, { k: 'a-ren' }), ['정의 이름'])));
+      var kids = subEnd(defs, i) - i - 1;
+      box.appendChild(el('div', { cls: 'qb-acts' },
+        el('span', { cls: 'qb-lab', text: '직접' }),
+        B('이름 고치기', function () { if (!U.busy) startEdit({ kind: 'name', def: i }); }, { k: 'd-ren', disabled: U.busy, title: '정의 이름을 직접 고칩니다. 이 정의로 가는 링크도 함께 바뀝니다' }),
+        B('아래에 정의 추가', function () { addBelow(i); }, { k: 'd-add', disabled: U.busy, title: '이 정의의 바로 아래에 정의를 직접 적어 넣습니다' }),
+        B(U.armed.deldef ? (kids ? '한 번 더 누르면 아래 정의 ' + kids + '개와 함께 지웁니다' : '한 번 더 누르면 지웁니다') : '정의 삭제', function () { if (!U.busy) arm('deldef', function () { deleteDef(i); }); },
+          { k: 'd-del', disabled: U.busy, cls: U.armed.deldef ? 'qb-armed' : null, title: '이 정의와 그 아래 정의를 지웁니다' })));
+    }
+    var list = el('div', { cls: 'qb-sents', role: 'list' });
+    d.sents.forEach(function (s, k) {
+      if (ed && ed.kind === 'sent' && ed.def === i && ed.sent === k) { list.appendChild(sentEditor(sentBody(s), function (v) { applySent(i, k, v); })); return; }
+      var ssel = sel && U.selSent === k;
+      var li = el('div', { cls: 'qb-sent' + (ssel ? ' qb-sel' : ''), role: 'listitem', tabindex: '0', 'data-k': 'sent-' + i + '-' + k });
+      if (U.edit && ssel) {
+        var bulb = el('button', { type: 'button', cls: 'qb-bulb', 'data-k': 'bulb', 'aria-label': '이 정의 문장에 할 수 있는 일', 'aria-haspopup': 'menu', 'aria-expanded': String(U.menu),
+          onclick: function (e) { e.stopPropagation(); U.menu = !U.menu; renderBody(); var f = E.body.querySelector(U.menu ? '.qb-menu button' : '.qb-bulb'); if (f) f.focus(); } });
+        bulb.appendChild(svg(ICON.bulb));
+        li.appendChild(bulb);
+      }
+      fillSent(li, sentBody(s), addrs, candRe);
+      li.addEventListener('click', function (e) { sentClick(i, k, e); });
+      li.addEventListener('keydown', function (e) {
+        if (e.target !== li) return;
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          if (e.key === 'Enter' && U.sel === d.name && U.selSent === k && U.edit && !U.busy) startEdit({ kind: 'sent', def: i, sent: k });
+          else { selectDef(d.name, k); renderAll(); }
+        }
+      });
+      list.appendChild(li);
+      if (U.edit && ssel && U.menu) list.appendChild(sentMenu(i, k));
+    });
+    if (ed && ed.kind === 'newsent' && ed.def === i) list.appendChild(sentEditor('', function (v) { applySent(i, -1, v); }));
+    box.appendChild(list);
+    if (U.edit && sel && !(ed && ed.kind === 'newsent' && ed.def === i))
+      box.appendChild(B('+ 정의 문장', function () { if (!U.busy) startEdit({ kind: 'newsent', def: i }); }, { cls: 'qb-add', k: 'addsent', disabled: U.busy, title: '이 정의에 정의 문장을 직접 적어 넣습니다' }));
+    E.body.appendChild(box);
+    if (ed && ed.kind === 'newdef' && subEnd(defs, ed.def) - 1 === i)
+      E.body.appendChild(el('div', { cls: 'qb-def', style: 'padding-left:' + defs[ed.def].level * indent + 'px' }, nameEditor('', function (v) { applyNewDef(ed.def, v); })));
+  });
+  E.body.scrollTop = top;
+  if (E.ed) {
+    E.ed.focus({ preventScroll: false });
+    try { E.ed.setSelectionRange(E.ed.value.length, E.ed.value.length); } catch (e) {}
+    if (E.ed.tagName === 'TEXTAREA') sizeEd(E.ed);
+  }
+}
+// 정의 문장을 글자 그대로, 정의 링크만 누르는 자리로 그린다
+function fillSent(li, text, addrs, candRe) {
+  tokensOf(text).forEach(function (tk) {
+    if (tk.t === 'link' && tk.href.charAt(0) === '#') {
+      var target = addrs[tk.href.slice(1)];
+      if (target != null) {
+        var a = el('span', { cls: 'qb-link', role: 'link', tabindex: '0', text: tk.word });
+        a.addEventListener('click', function (e) { e.stopPropagation(); gotoDef(target, false); });
+        a.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); gotoDef(target, false); } });
+        li.appendChild(a);
+      } else li.appendChild(el('span', { cls: 'qb-dead', text: tk.word, title: '이 링크가 가리키는 정의가 정의 트리에 없습니다' }));
+      return;
+    }
+    var s = tk.t === 'link' ? tk.raw : tk.s;
+    if (!candRe || tk.t === 'link') { li.appendChild(doc.createTextNode(s)); return; }
+    var last = 0, m; candRe.lastIndex = 0;
+    while ((m = candRe.exec(s))) {
+      if (m.index > last) li.appendChild(doc.createTextNode(s.slice(last, m.index)));
+      li.appendChild(el('span', { cls: 'qb-cand', title: '고유어 후보', text: m[0] }));
+      last = m.index + m[0].length;
+    }
+    if (last < s.length) li.appendChild(doc.createTextNode(s.slice(last)));
+  });
+}
+// 한 번 누르면 단추의 줄이 생기거나 사라져 글이 밀린다. 두 번 누름의 둘째 누름이 다른 자리에 닿아도
+// 0.7초 안이면 첫 누름이 닿은 정의 이름이나 정의 문장을 두 번 누른 것으로 본다.
+function bodyDouble(e) {
+  if (e.detail < 2 || !lastPick || now() - lastPick.at > 700) return;
+  e.stopPropagation(); e.preventDefault();
+  var p = lastPick; lastPick = null;
+  if (!U.edit || U.busy) return;
+  var i = indexOfDef(W.defs, p.name);
+  if (i < 0) return;
+  if (p.sent < 0) { selectDef(p.name); startEdit({ kind: 'name', def: i }); }
+  else if (p.sent < W.defs[i].sents.length) { selectDef(p.name, p.sent); startEdit({ kind: 'sent', def: i, sent: p.sent }); }
+}
+function nameClick(i, e) {
+  var d = W.defs[i];
+  if (e.detail >= 2) return;
+  lastPick = { name: d.name, sent: -1, at: now() };
+  if (U.sel === d.name && U.selSent < 0) { U.sel = null; U.menu = false; } else selectDef(d.name);
+  disarm('deldef');
+  renderAll();
+}
+function sentClick(i, k, e) {
+  var d = W.defs[i];
+  if (e.detail >= 2) return;
+  lastPick = { name: d.name, sent: k, at: now() };
+  selectDef(d.name, k);
+  disarm('deldef');
+  renderAll();
+}
+function sentMenu(i, k) {
+  var m = el('div', { cls: 'qb-menu', role: 'menu' });
+  function it(label, fn) {
+    m.appendChild(el('button', { type: 'button', role: 'menuitem', 'data-k': 'm-' + label, onclick: function (e) { e.stopPropagation(); U.menu = false; renderBody(); fn(); } }, label));
+  }
+  it('직접 고치기', function () { if (!U.busy) startEdit({ kind: 'sent', def: i, sent: k }); });
+  it('이 정의 문장에서 고유어 뽑기', function () { CMD.candSent(); });
+  it('정의 문장 재작성', function () { CMD.rewrite(); });
+  it('한 가지씩 둘로 나누기', function () { CMD.split(); });
+  it('다른 정의 아래로 이동', function () { CMD.moveAsk(); });
+  it('링크 추가', function () { CMD.addLink(); });
+  it('정의 문장 삭제', function () { CMD.delSent(); });
+  m.addEventListener('keydown', function (e) {
+    var bs = Array.prototype.slice.call(m.querySelectorAll('button')), at = bs.indexOf(doc.activeElement);
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') { e.preventDefault(); bs[(at + 1) % bs.length].focus(); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') { e.preventDefault(); bs[(at - 1 + bs.length) % bs.length].focus(); }
+  });
+  return m;
+}
+
+// ---------- 직접 고치기 ----------
+function startEdit(ed) {
+  if (!U.edit || U.busy) return;
+  U.editing = ed; U.menu = false;
+  renderBody(true);
+  renderStatus();
+}
+function cancelEdit() { if (U.editing) { U.editing = null; E.ed = null; renderBody(true); } }
+function sizeEd(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
+function editor(node, apply) {
+  var done = false;
+  function finish(ok) {
+    if (done) return; done = true;
+    var v = node.value;
+    U.editing = null; E.ed = null;
+    if (ok) apply(v); else renderAll();
+  }
+  node.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { if (composing(e)) return; e.preventDefault(); e.stopPropagation(); finish(true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+  });
+  node.addEventListener('blur', function () { if (U.editing && E.ed === node) finish(true); });
+  E.ed = node;
+  return node;
+}
+function sentEditor(value, apply) {
+  var ta = el('textarea', { cls: 'qb-ed', rows: '1', 'aria-label': '정의 문장' });
+  ta.value = value;
+  ta.addEventListener('input', function () { sizeEd(ta); });
+  return editor(ta, apply);
+}
+function nameEditor(value, apply) {
+  var inp = el('input', { cls: 'qb-nameed', type: 'text', 'aria-label': '정의 이름' });
+  inp.value = value;
+  return editor(inp, apply);
+}
+function applySent(i, k, v) {
+  var d = W.defs[i];
+  v = v.replace(/\s+/g, ' ').trim().replace(/^-( |$)/, '').trim();
+  if (!d) { renderAll(); return; }
+  if (k < 0) {
+    if (v) { pushUndo('정의 문장 추가'); d.sents.push('- ' + v); changed(); }
+  } else if (!v) {
+    pushUndo('정의 문장 삭제'); d.sents.splice(k, 1); U.selSent = -1; changed();
+  } else if ('- ' + v !== d.sents[k]) {
+    pushUndo('정의 문장 고치기'); d.sents[k] = '- ' + v; changed();
+  }
+  renderAll();
+}
+function fixName(v) { return v.replace(/\s+/g, ' ').trim().replace(/^#+\s*/, '').trim(); }
+function applyRename(i, v) {
+  var d = W.defs[i], name = fixName(v);
+  if (!d || !name || name === d.name) { renderAll(); return; }
+  if (indexOfDef(W.defs, name) >= 0) { showNote('같은 정의 이름이 이미 있습니다: ' + name); renderAll(); return; }
+  pushUndo('정의 이름 변경');
+  var old = d.name, oldHref = '#' + addrOf(old), href = '#' + addrOf(name);
+  W.defs.forEach(function (x) {
+    x.sents = x.sents.map(function (s) {
+      return tokensOf(s).map(function (tk) {
+        if (tk.t !== 'link') return tk.s;
+        if (tk.href !== oldHref) return tk.raw;
+        return '[' + (tk.word === old ? name : tk.word) + '](' + href + ')';
+      }).join('');
+    });
+  });
+  W.cands.forEach(function (c) { if (c[1] === old) c[1] = name; });
+  d.name = name;
+  if (U.sel === old) U.sel = name;
+  if (U.closed[old]) { delete U.closed[old]; U.closed[name] = 1; }
+  if (U.recent[old]) { delete U.recent[old]; U.recent[name] = 1; }
+  changed(); renderAll();
+}
+function addBelow(i) {
+  if (U.busy) return;
+  if (W.defs[i].level >= 6) { showNote('정의 트리 레벨은 6까지 둘 수 있습니다.'); return; }
+  startEdit({ kind: 'newdef', def: i });
+}
+function applyNewDef(p, v) {
+  var name = fixName(v), par = W.defs[p];
+  if (!par || !name) { renderAll(); return; }
+  if (indexOfDef(W.defs, name) >= 0) { showNote('같은 정의 이름이 이미 있습니다: ' + name); renderAll(); return; }
+  pushUndo('정의 추가');
+  W.defs.splice(subEnd(W.defs, p), 0, { level: par.level + 1, name: name, sents: [] });
+  delete U.closed[par.name];
+  selectDef(name);
+  changed(); renderAll();
+}
+function applyNewRoot(v) {
+  var name = fixName(v);
+  if (!name || W.defs.length) { renderAll(); return; }
+  pushUndo('정의 추가');
+  W.defs.push({ level: 1, name: name, sents: [] });
+  selectDef(name);
+  changed(); renderAll();
+}
+function deleteDef(i) {
+  var d = W.defs[i];
+  if (!d || U.busy) return;
+  pushUndo('정의 삭제');
+  var gone = {};
+  W.defs.splice(i, subEnd(W.defs, i) - i).forEach(function (x) { gone[x.name] = 1; });
+  W.cands.forEach(function (c) { if (gone[c[1]]) c[1] = ''; });
+  changed(); renderAll();
+}
+
+// ---------- 빌드 산출물 탭 ----------
+function renderOuts() {
+  clear(E.outs);
+  if (!W.outs.length) { E.outs.appendChild(el('div', { cls: 'qb-none', text: '아직 빌드 산출물이 없습니다. 문답에서 만들 것을 말하거나 명령 창에서 빌드 산출물 제작을 고르세요. 가져오기로 파일을 넣을 수도 있습니다.' })); return; }
+  W.outs.forEach(function (o, i) {
+    E.outs.appendChild(el('div', { cls: 'qb-out' },
+      el('div', { cls: 'qb-outhead' }, el('span', { cls: 'qb-outname', text: o[0], title: o[0] }),
+        B('내보내기', function () { deliver(o[0], o[1]); }, { k: 'oexp-' + i }),
+        B('삭제', function () { W.outs.splice(i, 1); changed(false); renderAll(); }, { k: 'odel-' + i })),
+      el('div', { cls: 'qb-pre', tabindex: '0', text: o[1] })));
+  });
+}
+
+// ---------- 아래 칸 ----------
+function renderBottom() {
+  clear(E.btabs); clear(E.blist);
+  E.btabs.setAttribute('role', 'tablist');
+  E.btabs.appendChild(tab('정의 트리 점검 ' + U.sugg.length, U.btab === 'check', function () { U.btab = 'check'; renderBottom(); }, ['정의 트리 점검'], 'btab-check'));
+  E.btabs.appendChild(tab('고유어 후보 ' + W.cands.length, U.btab === 'cands', function () { U.btab = 'cands'; renderBottom(); }, ['고유어 후보'], 'btab-cands'));
+  E.btabs.appendChild(el('span', { cls: 'qb-sp' }));
+  if (U.btab === 'check') {
+    var tools = el('span', { cls: 'qb-tools' });
+    tools.appendChild(B('문답 빌더에게 넘기기', function () { CMD.handOver(); }, { k: 'hand', disabled: !U.sugg.length }));
+    if (U.missing) tools.appendChild(B('링크 걸기 ' + U.missing, function () { CMD.link(); }, { k: 'link', title: '정의 문장에 글자 그대로 쓰인 다른 정의 이름에 링크를 겁니다. 이미 걸린 링크는 그대로 둡니다.' }));
+    tools.appendChild(B('다시 점검', function () { CMD.recheck(); }, { k: 'recheck' }));
+    E.btabs.appendChild(tools);
+    if (!W.defs.length) E.blist.appendChild(el('div', { cls: 'qb-empty', text: '정의가 생기면 여기에 점검 제안이 나옵니다.' }));
+    else if (!U.sugg.length) E.blist.appendChild(el('div', { cls: 'qb-empty', text: '제안이 없습니다. 이 화면의 점검은 정의 이름이 쓰인 자리와 링크만 봅니다.' }));
+    U.sugg.forEach(function (s, i) {
+      var row = el('div', { cls: 'qb-brow qb-click', tabindex: '0', role: 'button', 'data-k': 'sg-' + i, title: s.name + ': ' + s.kind + (s.extra ? ' (' + s.extra + ')' : '') },
+        el('span', { cls: 'qb-dot' }), el('span', { cls: 'qb-bname', text: s.name }), el('span', { cls: 'qb-bkind', text: s.kind }), el('span', { cls: 'qb-bextra', text: s.extra }));
+      row.addEventListener('click', function () { gotoDef(s.name, true); });
+      row.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gotoDef(s.name, true); } });
+      E.blist.appendChild(row);
+    });
+  } else {
+    if (!W.cands.length) E.blist.appendChild(el('div', { cls: 'qb-empty', text: '아직 고유어 후보가 없습니다. 고치기를 켜고 정의 이름을 눌러 고유어 뽑기를 누르거나, 문답 칸의 빠른 말 고유어를 뽑아봐를 누르면 문답 빌더가 뽑은 고유어 후보가 여기에 모입니다.' }));
+    W.cands.forEach(function (c, i) {
+      E.blist.appendChild(el('div', { cls: 'qb-brow' },
+        el('span', { cls: 'qb-dot qb-dim' }), el('span', { cls: 'qb-bname', text: c[0] }),
+        el('span', { cls: 'qb-bextra', text: c[1] ? c[1] + '의 정의 문장에 쓰임' : '' }),
+        B('정의로 세우기', function () { say('고유어 후보 「' + c[0] + '」를 정의로 세워 줘.'); }, { k: 'cup-' + i }),
+        B('버리기', function () { W.cands.splice(i, 1); changed(false); renderAll(); }, { k: 'cdrop-' + i })));
+    });
+  }
+}
+
+// ---------- 문답 칸 ----------
+function boldInto(node, text) {
+  var re = /\*\*([^*\n]+?)\*\*/g, last = 0, m;
+  while ((m = re.exec(text))) {
+    if (m.index > last) node.appendChild(doc.createTextNode(text.slice(last, m.index)));
+    node.appendChild(el('b', { text: m[1] }));
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) node.appendChild(doc.createTextNode(text.slice(last)));
+}
+function builderMsg(text) {
+  var body = el('div', { cls: 'qb-msgtext' });
+  boldInto(body, plain(text));
+  return el('div', { cls: 'qb-msg qb-builder' }, el('div', { cls: 'qb-who', text: '문답 빌더' }), body);
+}
+function atBottom() { return E.log.scrollHeight - E.log.scrollTop - E.log.clientHeight < 24; }
+function scrollLog(force) { if (force || atBottom()) E.log.scrollTop = E.log.scrollHeight; }
+function renderLog() {
+  var stick = atBottom(), top = E.log.scrollTop;
+  clear(E.log);
+  if (!W.turns.length) E.log.appendChild(builderMsg(FIRST_SAY));
+  U.log.forEach(function (x) {
+    if (x.k === 'note') E.log.appendChild(el('div', { cls: 'qb-note', text: x.text }));
+    else if (x.k === 'err') E.log.appendChild(el('div', { cls: 'qb-err', role: 'alert', text: x.text }));
+    else if (x.t.who === 'user') E.log.appendChild(el('div', { cls: 'qb-msg qb-user', text: x.t.text }));
+    else E.log.appendChild(builderMsg(x.t.text));
+  });
+  if (U.busy) { E.prog = el('div', { cls: 'qb-msg qb-builder' }); E.log.appendChild(E.prog); progDraw(true); }
+  else E.prog = null;
+  E.log.scrollTop = stick ? E.log.scrollHeight : top;
+}
+function renderMats() {
+  clear(E.mats);
+  E.mats.appendChild(B('자료 붙이기', attachPick, { k: 'attach', disabled: U.busy, title: '글로 된 파일을 사용자의 자료로 건넵니다. 문답 칸에 끌어다 놓아도 됩니다.' }));
+  E.mats.appendChild(term(el('span', { cls: 'qb-matn', text: '사용자의 자료 ' + W.mats.length }), ['사용자의 자료']));
+  W.mats.forEach(function (m, i) {
+    E.mats.appendChild(el('span', { cls: 'qb-chip', title: m[0] + ' (' + m[1].length + '자)' }, el('span', { text: m[0] }),
+      el('button', { type: 'button', 'aria-label': m[0] + ' 빼기', 'data-k': 'mat-' + i, text: '×', onclick: function () { W.mats.splice(i, 1); changed(false); renderMats(); renderStatus(); } })));
+  });
+}
+function renderChat() {
+  E.restart.textContent = U.armed.restart ? '한 번 더 누르면 비웁니다' : '문답 새로 시작';
+  E.restart.className = U.armed.restart ? 'qb-armed' : '';
+  renderLog(); renderMats();
+  clear(E.quick);
+  QUICK.forEach(function (q) { E.quick.appendChild(B(q, function () { say(q, q === '점검해봐' ? { sugg: true } : null); }, { k: 'q-' + q, disabled: U.busy })); });
+  E.send.textContent = U.busy ? '멈추기' : '보내기';
+  E.send.className = 'qb-send' + (U.busy ? ' qb-stop' : '');
+}
+function restartChat() {
+  if (U.busy) return;
+  function go() {
+    var had = W.turns.length > 0;
+    W.turns = []; U.log = [];
+    if (had) changed(false);
+    if (W.defs.length) U.log.push({ k: 'note', text: '문답을 비웠습니다. 정의 트리는 그대로 있습니다.' });
+    renderAll();
+  }
+  if (W.turns.length) arm('restart', go); else go();
+}
+function sendBox() {
+  var t = E.say.value;
+  if (!t.trim()) return;
+  send(t, { box: true });
+}
+// 문답 빌더에게 시키는 말을 곧바로 보낸다
+function say(text, opt) {
+  if (U.busy) { showNote(BUSY_NOTE); return; }
+  if (U.narrow && U.npane !== 'chat') { U.npane = 'chat'; }
+  send(text, opt);
+}
+// 사용자가 채울 내용이 있는 말을 말 적는 칸에 채운다
+function fillSay(text, caret) {
+  if (U.busy) { showNote(BUSY_NOTE); return; }
+  if (!U.panes.chat) U.panes.chat = true;
+  if (U.narrow) U.npane = 'chat';
+  renderAll();
+  E.say.value = text; sizeSay(); E.say.focus();
+  try { E.say.setSelectionRange(caret, caret); } catch (e) {}
+}
+function attachPick() { if (!U.busy) pickFiles(true, attach); }
+async function attach(files) {
+  if (U.busy || !files.length) return;
+  var good = [], bad = [];
+  for (var i = 0; i < files.length; i++) {
+    var text = await readTextFile(files[i]), name = files[i].name, at = -1;
+    if (text == null) { bad.push(name); continue; }
+    if (text.length > MAXMAT) text = text.slice(0, MAXMAT);
+    W.mats.forEach(function (m, k) { if (m[0] === name) at = k; });
+    if (at >= 0) W.mats[at][1] = text; else W.mats.push([name, text]);
+    good.push(name);
+  }
+  if (bad.length) showErr('글로 된 파일만 받습니다. ' + bad.join(', ') + '은 넣지 않았습니다.');
+  if (!good.length) return;
+  changed(false); renderMats();
+  send('사용자의 자료 ' + good.map(function (n) { return '「' + n + '」'; }).join(', ') + '를 건넵니다.');
+}
+
+// ---------- 진행 표시 ----------
+function progStart() {
+  PROG.t0 = now(); PROG.p = null;
+  if (PROG.timer) clearInterval(PROG.timer);
+  PROG.timer = setInterval(function () { progDraw(); }, 1000);
+  progDraw();
+}
+function progShow(p) { PROG.p = p; progDraw(); }
+function progEnd() { if (PROG.timer) clearInterval(PROG.timer); PROG.timer = null; PROG.p = null; }
+function progDraw(noScroll) {
+  if (!E.prog || !E.prog.isConnected) return;
+  var stick = atBottom(), p = PROG.p, line = '', said = RUN.says.slice();
+  if (p && p.say) said.push(p.say);
+  clear(E.prog);
+  E.prog.appendChild(el('div', { cls: 'qb-who', text: '문답 빌더' }));
+  if (!p || p.state === 'wait') E.prog.appendChild(el('div', { cls: 'qb-wait', text: '… ' + Math.floor((now() - PROG.t0) / 1000) + '초' }));
+  else {
+    if (p.state === 'think') line = '생각하고 있습니다 · ' + p.text.replace(/\s+/g, ' ').trim().slice(-140);
+    else if (p.state === 'def') line = '정의를 작성하고 있습니다 · ' + p.name + ' (' + p.count + '개째)';
+    else line = '답을 받고 있습니다';
+    E.prog.appendChild(el('div', { cls: 'qb-prog', text: line }));
+  }
+  if (said.length) { var body = el('div', { cls: 'qb-msgtext' }); boldInto(body, plain(said.join('\n\n'))); E.prog.appendChild(body); }
+  if (!noScroll && stick) E.log.scrollTop = E.log.scrollHeight;
+}
+
+// ---------- 상태 줄 ----------
+function renderStatus() {
+  clear(E.status);
+  var n = W.defs.length, m = 0, deep = 0;
+  W.defs.forEach(function (d) { m += d.sents.length; if (d.level > deep) deep = d.level; });
+  function sp(text) { var s = el('span', { text: text }); E.status.appendChild(s); return s; }
+  term(sp('정의 ' + n + ' · 정의 문장 ' + m), ['정의', '정의 문장']);
+  if (n) term(sp('정의 트리 레벨 ' + deep + '까지 작성'), ['정의 트리 레벨']);
+  if (U.sel != null) term(sp(U.selSent >= 0 ? '고른 줄은 정의 문장' : '고른 줄은 정의 이름'), [U.selSent >= 0 ? '정의 문장' : '정의 이름']);
+  sp('점검 제안 ' + U.sugg.length + ' · 고유어 후보 ' + W.cands.length);
+  E.status.appendChild(el('span', { cls: 'qb-sp' }));
+  if (saveFeature()) sp(U.unit ? U.unit.name + ' · ' + (U.dirty ? '저장 안 한 변경 있음' : '저장함') : '저장한 적 없음');
+  sp(CL.inside ? 'Claude' : !CFG.url.trim() ? 'LLM 설정 안 함' : CFG.model.trim() ? 'LLM ' + CFG.model.trim() : 'LLM 설정함');
+  if (!CL.inside && MCP.servers.length) sp('MCP ' + MCP.servers.length);
+}
+
+// ---------- 용어 풀이 ----------
+function glossInit() {
+  var timer = null, cur = null;
+  function reset() { if (timer) { clearTimeout(timer); timer = null; } cur = null; clear(E.gloss); E.gloss.appendChild(doc.createTextNode(GLOSS_HINT)); }
+  function show(t) {
+    clear(E.gloss);
+    t.getAttribute('data-qb-term').split('|').forEach(function (name) {
+      E.gloss.appendChild(el('div', { cls: 'qb-gname', text: name }));
+      (GLOSS[name] || []).forEach(function (s) { E.gloss.appendChild(el('div', { cls: 'qb-gsent', text: s })); });
+    });
+    E.gloss.scrollTop = 0;
+  }
+  function termOf(e) { return e.target && e.target.closest ? e.target.closest('[data-qb-term]') : null; }
+  BOX.addEventListener('mouseover', function (e) {
+    var t = termOf(e);
+    if (t === cur) return;
+    reset();
+    if (!t) return;
+    cur = t; timer = setTimeout(function () { timer = null; if (cur === t) show(t); }, 300);
+  });
+  BOX.addEventListener('mouseleave', reset);
+  BOX.addEventListener('mousedown', reset);
+  BOX.addEventListener('focusin', function (e) { var t = termOf(e); if (t && t.matches(':focus-visible')) { reset(); cur = t; show(t); } });
+  BOX.addEventListener('focusout', function (e) { if (termOf(e)) reset(); });
+}
+// ---------- 명령, 명령 창, LLM과 MCP 설정, 글쇠, 시작 ----------
+function selDef() { var i = U.sel == null ? -1 : indexOfDef(W.defs, U.sel); return i < 0 ? null : W.defs[i]; }
+function selSent() { var d = selDef(); return d && U.selSent >= 0 && U.selSent < d.sents.length ? plain(sentBody(d.sents[U.selSent])) : null; }
+function q(s) { return '「' + s + '」'; }
+function onSent(fn) { var d = selDef(), s = selSent(); if (d && s != null) fn('정의 ' + q(d.name) + '의 정의 문장 ' + q(s), d); }
+
+var CMD = {
+  candLevel: function () { var d = selDef(); if (d) say('정의 트리 레벨 ' + d.level + '의 정의 문장 전체에서 고유어를 뽑아봐.' + SUF); },
+  candDef: function () { var d = selDef(); if (d) say('정의 ' + q(d.name) + '의 정의 문장에서 고유어를 뽑아봐.' + SUF); },
+  candSent: function () { onSent(function (p) { say(p + '에서 고유어를 뽑아봐.' + SUF); }); },
+  recheck: function () { afterTree(); U.panes.bottom = true; U.btab = 'check'; renderAll(); },
+  handOver: function () { if (U.sugg.length) say('정의 트리 점검 도구의 제안을 보고 수정하거나 질문해 줘.', { sugg: true }); },
+  link: function (fromCmd) {
+    if (!U.missing) { if (fromCmd) showNote('빠진 링크가 없습니다.'); return; }
+    if (U.busy) { showNote(BUSY_NOTE); return; }
+    cancelEdit(); pushUndo('링크 걸기');
+    var n = linkAll(W.defs);
+    changed(); showNote('링크 ' + n + '개를 걸었습니다.'); renderAll();
+  },
+  restartNow: function () {
+    if (U.busy) return;
+    disarm('restart');
+    var had = W.turns.length > 0;
+    W.turns = []; U.log = [];
+    if (had) changed(false);
+    if (W.defs.length) U.log.push({ k: 'note', text: '문답을 비웠습니다. 정의 트리는 그대로 있습니다.' });
+    renderAll();
+  },
+  askMissing: function () { var d = selDef(); if (d) say('정의 ' + q(d.name) + '에 빠진 내용이 있는지 질문해 줘.'); },
+  suggest: function () { var d = selDef(); if (d) say('정의 ' + q(d.name) + '에 적을 내용을 제안해 줘.'); },
+  renameAsk: function () { var d = selDef(); if (d) { var t = '정의 ' + q(d.name) + '의 정의 이름을 「」로 바꿔 줘.'; fillSay(t, t.lastIndexOf('「」') + 1); } },
+  rewrite: function () { onSent(function (p) { say(p + '을 다시 작성해 줘.'); }); },
+  split: function () { onSent(function (p) { say(p + '을 한 가지씩 둘로 나눠 줘.'); }); },
+  moveAsk: function () { onSent(function (p) { var t = p + '을 정의 「」 아래로 옮겨 줘.'; fillSay(t, t.lastIndexOf('「」') + 1); }); },
+  addLink: function () { onSent(function (p) { say(p + '에서 다른 정의를 가리키는 말에 링크를 추가해 줘.'); }); },
+  delSent: function () {
+    if (U.busy) { showNote(BUSY_NOTE); return; }
+    onSent(function (p, d) {
+      cancelEdit(); pushUndo('정의 문장 삭제');
+      d.sents.splice(U.selSent, 1); U.selSent = -1; U.menu = false;
+      addUserTurn(p + '을 삭제했습니다.');
+      changed(); renderAll(); scrollLog(true);
+    });
+  }
+};
+// 명령 목록 (적은 차례대로 보인다)
+var COMMANDS = [
+  { n: '고유어 뽑기: 고른 정의의 정의 트리 레벨', need: 'def', run: CMD.candLevel },
+  { n: '고유어 뽑기: 고른 정의', need: 'def', run: CMD.candDef },
+  { n: '고유어 뽑기: 고른 정의 문장', need: 'sent', run: CMD.candSent },
+  { n: '정의 트리 점검', run: CMD.recheck },
+  { n: '정의 트리 점검: 제안을 문답 빌더에게 넘기기', run: CMD.handOver },
+  { n: '링크 걸기: 빠진 링크를 모두 채우기', run: function () { CMD.link(true); } },
+  { n: '되돌리기: 정의 트리를 바로 앞으로', run: function () { undo(); } },
+  { n: '문답 새로 시작: 정의 트리는 그대로 두고 문답만 비우기', run: CMD.restartNow },
+  { n: '빠진 내용 질문: 고른 정의', need: 'def', run: CMD.askMissing },
+  { n: '제안 받기: 고른 정의', need: 'def', run: CMD.suggest },
+  { n: '제안 요청', run: function () { say('제안해 줘'); } },
+  { n: '정의 이름 변경: 고른 정의', need: 'def', run: CMD.renameAsk },
+  { n: '정의 문장 재작성: 고른 정의 문장', need: 'sent', run: CMD.rewrite },
+  { n: '정의 문장을 한 가지씩 둘로 나누기: 고른 정의 문장', need: 'sent', run: CMD.split },
+  { n: '정의 문장을 다른 정의 아래로 이동: 고른 정의 문장', need: 'sent', run: CMD.moveAsk },
+  { n: '정의 문장 삭제: 고른 정의 문장', need: 'sent', run: CMD.delSent },
+  { n: '다음 정의 트리 레벨로 이동', run: function () { say('다음 정의 트리 레벨로 이동해 줘.'); } },
+  { n: '겹치는 정의 문장 찾기', run: function () { say('겹치는 정의 문장을 찾아 줘.'); } },
+  { n: '정의 문장을 한 가지씩 나누기: 정의 트리 전체', run: function () { say('한 가지보다 많이 적은 정의 문장을 찾아 한 가지씩 나눠 줘.'); } },
+  { n: '최상위 정의의 첫 정의 문장부터 재작성', run: function () { say('최상위 정의의 첫 정의 문장부터 다시 작성해 줘.'); } },
+  { n: '빌드 산출물 제작', run: function () { say('빌드 산출물을 제작해 줘.'); } },
+  { n: '저장 (Ctrl+S)', show: function () { return saveFeature() && listOpen(); }, run: function () { saveUnit(); } },
+  { n: '새 정의 트리', show: function () { return saveFeature() && listOpen(); }, run: function () { newTree(); } },
+  { n: '폴더 열기', show: function () { return FS.can && !CL.inside; }, run: function () { dirPick(!FS.dir && !!FS.stored); } },
+  { n: '내보내기: 정의 트리 (정의_트리.md)', run: function () { exportTree(); } },
+  { n: '내보내기: 작업 전체 (문답, 정의 트리, 사용자의 자료, 빌드 산출물)', run: function () { exportWork(); } },
+  { n: '가져오기: 정의 트리 파일 또는 작업 파일', run: function () { importPick('tree'); } },
+  { n: '가져오기: 빌드 산출물 파일', run: function () { importPick('out'); } },
+  { n: 'LLM과 MCP 설정', show: function () { return !CL.inside; }, run: function () { openSettings(); } }
+];
+
+// ---------- 창 ----------
+function closeWin(noFocus) {
+  if (!E.veil) return;
+  var v = E.veil, onClose = v._onClose, back = v._back;
+  E.veil = null;
+  if (v.parentNode) v.parentNode.removeChild(v);
+  if (onClose) onClose();
+  if (!noFocus && back && back.isConnected) { try { back.focus(); } catch (e) {} }
+}
+function openWin(win, onClose) {
+  closeWin(true);
+  var v = el('div', { cls: 'qb-veil' }, win);
+  v._onClose = onClose; v._back = doc.activeElement && BOX.contains(doc.activeElement) ? doc.activeElement : null;
+  v.addEventListener('mousedown', function (e) { if (e.target === v) { e.preventDefault(); closeWin(); } });
+  BOX.appendChild(v); E.veil = v;
+  return v;
+}
+// 명령 창
+function openCmd() {
+  var inp = el('input', { cls: 'qb-cmdin', type: 'text', placeholder: '명령 이름을 적으세요', 'aria-label': '명령 이름', role: 'combobox', 'aria-expanded': 'true', autocomplete: 'off', spellcheck: 'false' });
+  var list = el('div', { cls: 'qb-cmds', role: 'listbox' }), shown = [], at = 0;
+  function why(c) {
+    if (c.need === 'def' && !selDef()) return '정의를 먼저 고르세요';
+    if (c.need === 'sent' && selSent() == null) return '정의 문장을 먼저 고르세요';
+    return '';
+  }
+  function run(c) { if (why(c)) return; closeWin(true); c.run(); }
+  function draw() {
+    var f = inp.value.trim().toLowerCase();
+    shown = COMMANDS.filter(function (c) { return (!c.show || c.show()) && c.n.toLowerCase().indexOf(f) >= 0; });
+    if (at >= shown.length) at = Math.max(0, shown.length - 1);
+    clear(list);
+    shown.forEach(function (c, i) {
+      var w = why(c), row = el('div', { cls: 'qb-cmd' + (i === at ? ' qb-cur' : '') + (w ? ' qb-off' : ''), role: 'option', 'aria-selected': String(i === at), 'aria-disabled': w ? 'true' : null },
+        el('span', { text: c.n }), w ? el('span', { cls: 'qb-why', text: w }) : null);
+      row.addEventListener('mousedown', function (e) { e.preventDefault(); });
+      row.addEventListener('click', function () { run(c); });
+      row.addEventListener('mousemove', function () { if (at !== i) { at = i; draw(); } });
+      list.appendChild(row);
+    });
+    var cur = list.children[at];
+    if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+  }
+  inp.addEventListener('input', function () { at = 0; draw(); });
+  inp.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); if (shown.length) { at = (at + 1) % shown.length; draw(); } }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); if (shown.length) { at = (at - 1 + shown.length) % shown.length; draw(); } }
+    else if (e.key === 'Enter' && !composing(e)) { e.preventDefault(); if (shown[at]) run(shown[at]); }
+  });
+  openWin(el('div', { cls: 'qb-win', role: 'dialog', 'aria-label': '명령 찾기' }, inp, list));
+  draw(); inp.focus();
+}
+
+// LLM과 MCP 설정
+function field(label, input) { return el('label', { cls: 'qb-f' }, el('span', { text: label }), input); }
+function bind(input, key) {
+  input.value = CFG[key];
+  input.addEventListener('input', function () { CFG[key] = input.value; renderStatus(); });
+  return input;
+}
+function check(label, key) {
+  var c = el('input', { type: 'checkbox' });
+  c.checked = !!CFG[key];
+  c.addEventListener('change', function () { CFG[key] = c.checked; });
+  return el('label', { cls: 'qb-chk' }, c, el('span', { text: label }));
+}
+function renderSettingsStatus() { if (E.mcpStatus && E.mcpStatus.isConnected) E.mcpStatus.textContent = MCP.status; }
+function openSettings() {
+  if (CL.inside) return;
+  if (E.veil && E.veil._settings) return;
+  var url = bind(el('input', { type: 'text', placeholder: 'http://llm.example/v1', autocomplete: 'off', spellcheck: 'false', inputmode: 'url' }), 'url');
+  var effort = bind(el('input', { type: 'text', placeholder: '보내지 않음', list: 'qb-effort', autocomplete: 'off' }), 'effort');
+  var dl = el('datalist', { id: 'qb-effort' });
+  ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'].forEach(function (v) { dl.appendChild(el('option', { value: v })); });
+  var rows = el('div'), json = el('textarea', { cls: 'qb-json', rows: '7', spellcheck: 'false' }), msg = el('div', { cls: 'qb-msgline', 'aria-live': 'polite' });
+  E.mcpStatus = el('div', { cls: 'qb-sub', text: MCP.status });
+  function syncJson() { json.value = mcpJsonText(); }
+  function drawRows() {
+    clear(rows);
+    CFG.mcp.forEach(function (m, i) {
+      var auth = m.headers.Authorization, raw = !!auth && !/^Bearer /.test(auth);
+      var name = el('input', { cls: 'qb-mname', type: 'text', 'aria-label': 'MCP 이름', autocomplete: 'off' }); name.value = m.name;
+      var u = el('input', { cls: 'qb-murl', type: 'text', placeholder: 'http://mcp.example/mcp', 'aria-label': 'MCP 주소', autocomplete: 'off', spellcheck: 'false' }); u.value = m.url;
+      var tok = el('input', { cls: 'qb-mtok', type: 'password', placeholder: '토큰', 'aria-label': 'MCP 토큰', autocomplete: 'off' });
+      tok.value = auth == null ? '' : raw ? auth : auth.replace(/^Bearer /, '');
+      name.addEventListener('input', function () { m.name = name.value; syncJson(); });
+      u.addEventListener('input', function () { m.url = u.value; syncJson(); });
+      tok.addEventListener('input', function () {
+        if (!tok.value) delete m.headers.Authorization; else m.headers.Authorization = raw ? tok.value : 'Bearer ' + tok.value;
+        syncJson();
+      });
+      rows.appendChild(el('div', { cls: 'qb-mrow' }, name, u, tok, B('삭제', function () { CFG.mcp.splice(i, 1); drawRows(); syncJson(); }, { cls: 'qb-mdel', k: 'mdel-' + i })));
+    });
+  }
+  function apply() {
+    var r;
+    try { r = readMcpJson(json.value); } catch (e) { msg.textContent = 'mcp.json을 읽지 못했습니다. JSON인지 확인해 주세요.'; return; }
+    CFG.mcp = r.list; drawRows();
+    msg.textContent = 'MCP ' + r.list.length + '개를 읽었습니다.' + (r.skipped ? ' 명령으로 띄우는 MCP ' + r.skipped + '개는 브라우저에서 쓸 수 없어 뺐습니다.' : '') + (r.hasVar ? ' headers에 ${input:…}이 있으면 토큰으로 바꿔 적어 주세요.' : '');
+  }
+  drawRows(); syncJson();
+  var win = el('div', { cls: 'qb-win qb-setwin', role: 'dialog', 'aria-label': 'LLM과 MCP 설정' },
+    el('div', { cls: 'qb-winhead' }, el('span', { text: 'LLM과 MCP 설정' }), B('닫기', function () { closeWin(); }, { k: 'setclose' })),
+    el('div', { cls: 'qb-winbody' },
+      field('주소 (OpenAI 호환 형식)', url),
+      field('모델', bind(el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false' }), 'model')),
+      field('키 (없으면 비움)', bind(el('input', { type: 'password', autocomplete: 'off' }), 'key')),
+      check('키와 MCP 토큰을 이 브라우저에 기억', 'remember'),
+      check('답을 조금씩 받기 (stream)', 'stream'),
+      el('div', { cls: 'qb-sec', text: 'LLM에 함께 보내는 값 (비우면 보내지 않음)' }),
+      el('div', { cls: 'qb-grid' },
+        field('추론 (reasoning_effort)', effort),
+        field('temperature', bind(el('input', { type: 'text', placeholder: '보내지 않음', inputmode: 'decimal', autocomplete: 'off' }), 'temperature')),
+        field('top_p', bind(el('input', { type: 'text', placeholder: '보내지 않음', inputmode: 'decimal', autocomplete: 'off' }), 'top_p')),
+        field('max_tokens', bind(el('input', { type: 'text', placeholder: '보내지 않음', inputmode: 'numeric', autocomplete: 'off' }), 'max_tokens'))),
+      dl,
+      field('그 밖의 값 (JSON. 요청에 그대로 합침)', bind(el('textarea', { cls: 'qb-json', rows: '2', style: 'min-height:52px', spellcheck: 'false', placeholder: '{"chat_template_kwargs": {"enable_thinking": false}}' }), 'extra')),
+      el('div', { cls: 'qb-sec', text: 'MCP' }),
+      E.mcpStatus,
+      rows,
+      el('div', { cls: 'qb-btnrow' },
+        B('MCP 추가', function () {
+          var n = 1; while (CFG.mcp.some(function (m) { return m.name === 'mcp' + n; })) n++;
+          CFG.mcp.push({ name: 'mcp' + n, url: '', headers: {} }); drawRows(); syncJson();
+          var last = rows.lastChild && rows.lastChild.querySelector('.qb-murl'); if (last) last.focus();
+        }, { k: 'madd' }),
+        B('mcp.json 파일 열기', function () { pickFiles(false, function (fs) { fs[0].text().then(function (t) { json.value = t.replace(/^\uFEFF/, ''); apply(); }); }); }, { k: 'mopen' })),
+      field('mcp.json (VSCode 형식. 붙여 넣고 적용을 누르면 위 목록이 바뀜)', json),
+      el('div', { cls: 'qb-btnrow' }, B('mcp.json 적용', apply, { k: 'mapply' })),
+      msg),
+    el('div', { cls: 'qb-winfoot', text: '설정은 이 브라우저에만 남고 페이지에는 적히지 않습니다.' }));
+  win.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && !composing(e) && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); closeWin(true); E.say.focus(); }
+  });
+  var v = openWin(win, function () { saveCfg(); E.mcpStatus = null; renderAll(); });
+  v._settings = true;
+  url.focus();
+}
+
+// ---------- 글쇠 ----------
+function onKey(e) {
+  var a = doc.activeElement;
+  if (a && a !== doc.body && a !== doc.documentElement && !BOX.contains(a)) return;
+  var mod = e.ctrlKey || e.metaKey;
+  if (mod && e.shiftKey && !e.altKey && (e.key === 'P' || e.key === 'p')) { e.preventDefault(); e.stopPropagation(); openCmd(); return; }
+  if (mod && !e.shiftKey && !e.altKey && (e.key === 's' || e.key === 'S')) { if (saveFeature()) { e.preventDefault(); e.stopPropagation(); saveUnit(); } return; }
+  if (e.key === 'Escape') {
+    if (E.veil) { e.preventDefault(); e.stopPropagation(); closeWin(); }
+    else if (U.menu) { e.preventDefault(); U.menu = false; renderBody(); var b = E.body.querySelector('.qb-bulb'); if (b) b.focus(); }
+  }
+}
+
+// ---------- 시작 ----------
+function becomeOutside() {
+  dirInit();
+  renderAll();
+  if (!CFG.url.trim()) openSettings();
+}
+function initClaude() {
+  CL.ready = Promise.resolve().then(function () { return window.claude.use('sample'); }).catch(function () { return null; }).then(function (s) {
+    if (typeof s === 'function') { CL.sample = s; return s; }
+    CL.inside = false; becomeOutside(); return null;
+  });
+  CL.dlReady = Promise.resolve().then(function () { return window.claude.use('downloads'); }).catch(function () { return null; }).then(function (d) { CL.downloads = d || null; return CL.downloads; });
+  var hot = window.claude.hot;
+  if (!hot) return;
+  try {
+    if (hot.ready) Promise.resolve(typeof hot.ready === 'function' ? hot.ready() : hot.ready).then(function (prev) {
+      if (!prev || typeof prev !== 'object' || !(Array.isArray(prev.defs) || Array.isArray(prev.turns))) return;
+      var w = readWork(prev, emptyWork());
+      W.turns = w.turns; W.defs = w.defs; W.mats = w.mats; W.cands = w.cands; W.outs = w.outs;
+      U.log = W.turns.map(function (t) { return { k: 'turn', t: t }; });
+      afterTree(); saveWork(); renderAll();
+    }).catch(function () {});
+    var snap = function () { return workFile(); };
+    if (typeof hot.snapshot === 'function') hot.snapshot(snap); else hot.snapshot = snap;
+  } catch (e) {}
+}
+function init() {
+  loadWork(); loadCfg();
+  try { var sz = JSON.parse(lsGet(KEY_LAYOUT) || 'null'); if (sz) ['left', 'chat', 'bottom'].forEach(function (k) { if (typeof sz[k] === 'number' && sz[k] > 0) U.size[k] = sz[k]; }); } catch (e) {}
+  U.edit = lsGet(KEY_VIEW) === 'edit';
+  U.log = W.turns.map(function (t) { return { k: 'turn', t: t }; });
+  afterTree();
+  if (!CL.inside) dirInit();
+  mount();
+  renderAll(); sizeSay(); scrollLog(true);
+  if (CL.inside) initClaude();
+  else {
+    if (CONF && CF.pageId) cfList();
+    if (!CFG.url.trim()) openSettings();
+  }
+}
+init();
+})();

@@ -1,7 +1,7 @@
 # GitHub Release
 릴리스
 
-릴리스.json을 고치면 GitHub Actions가 릴리스를 만든다.
+`release.json`을 바꿔 올리면 GitHub Actions가 `dist/`의 파일로 릴리스를 만든다.
 
 ## 입력
 
@@ -13,6 +13,6 @@
 
 ## 작업 스텝
 
-1. 릴리스.json의 태그와 폴더를 고쳐 올린다.
+1. `release.json`의 tag, name, notes를 고쳐 올린다.
 2. Actions가 끝났는지 본다.
 3. 릴리스의 파일을 확인한다.

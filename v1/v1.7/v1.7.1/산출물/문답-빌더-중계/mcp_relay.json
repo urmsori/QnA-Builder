@@ -1,8 +1,0 @@
-{
-  "port": 8765,
-  "origins": ["https://confluence.example"],
-  "targets": {
-    "mcp": "https://mcp.example/mcp",
-    "llm": "http://llm.example/v1"
-  }
-}

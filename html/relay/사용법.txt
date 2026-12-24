@@ -1,0 +1,18 @@
+﻿문답 빌더 중계 프로그램 사용법
+
+쓰는 차례
+
+1. 쓰던 mcp.json을 이 폴더에 넣어 보기 파일을 덮어씁니다.
+2. mcp_relay.cmd를 두 번 눌러 켭니다. 검은 창이 떠 있는 동안 중계 프로그램이 동작합니다.
+3. 중계 프로그램이 이 폴더에 mcp_page.json을 만듭니다.
+4. 화면의 MCP 설정에서 'mcp.json 파일 열기'를 눌러 mcp_page.json을 고릅니다.
+5. 화면에서 처음 요청을 보낸 뒤 검은 창의 물음에 y를 적고 Enter를 누릅니다.
+
+알아 둘 것
+
+- 토큰은 mcp.json에만 있고 mcp_page.json에는 없습니다.
+- mcp.json의 헤더에 ${input:...}이 남아 있으면 mcp.json에서 토큰으로 바꿔 적어 주세요.
+- mcp.json을 고치면 검은 창을 닫고 다시 켜 주세요.
+- 허락한 페이지의 주소는 mcp_relay.json에 남습니다. 지우면 다시 묻습니다.
+- LLM도 중계하려면 mcp_relay.json에 {"targets": {"llm": "http://llm.example/v1"}}을 적어 주세요.
+- 그때 LLM 설정의 주소에 http://localhost:8765/llm을 적어 주세요.

@@ -1,0 +1,273 @@
+/* 문답 빌더 화면의 모양. 모든 규칙을 #qb 아래에만 건다. */
+#qb{
+  --bg:#1a1b1e; --panel:#212226; --panel2:#2a2b31; --line:#36373e; --line2:#44464f;
+  --text:#dcdde1; --dim:#8f919a; --acc:#7aa7f7; --acc-bg:rgba(122,167,247,.15);
+  --warn:#e6a94f; --warn-bg:rgba(230,169,79,.10);
+  position:relative; display:flex; flex-direction:column; box-sizing:border-box;
+  background:var(--bg); color:var(--text); overflow:hidden; text-align:left;
+  font-size:14px; line-height:1.55; font-weight:400; letter-spacing:0;
+  -webkit-text-size-adjust:100%; color-scheme:dark;
+  font-family:"Apple SD Gothic Neo","Malgun Gothic",sans-serif;
+}
+#qb.qb-page{height:100vh; height:100dvh}
+#qb.qb-conf{height:85vh; min-height:560px; border:1px solid var(--line2); border-radius:4px}
+#qb.qb-conf.qb-full{position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; min-height:0; z-index:100000; border-radius:0}
+#qb *,#qb *::before,#qb *::after{box-sizing:border-box}
+#qb div,#qb span,#qb ul,#qb li{margin:0; padding:0; border:0; font:inherit; color:inherit; background:none; list-style:none; text-indent:0}
+#qb [hidden]{display:none !important}
+
+/* 단추와 입력 칸 */
+#qb button{
+  -webkit-appearance:none; appearance:none; margin:0; padding:3px 10px; min-width:0; height:auto; width:auto;
+  font:inherit; font-size:13px; line-height:1.5; color:var(--text); background:var(--panel2);
+  border:1px solid var(--line2); border-radius:5px; cursor:pointer; text-align:center; text-transform:none;
+  text-shadow:none; box-shadow:none; white-space:nowrap; text-decoration:none; float:none; vertical-align:middle;
+}
+#qb button:hover{background:#33353c; border-color:#565862}
+#qb button:disabled{opacity:.42; cursor:default; background:var(--panel2); border-color:var(--line2)}
+#qb button.qb-on{background:var(--acc-bg); border-color:var(--acc); color:#cfe0ff}
+#qb button.qb-plain{background:none; border-color:transparent}
+#qb button.qb-plain:hover{background:var(--panel2)}
+#qb button.qb-armed{border-color:var(--warn); color:var(--warn)}
+#qb input,#qb textarea,#qb select{
+  -webkit-appearance:none; appearance:none; margin:0; padding:5px 8px; width:100%; max-width:none; height:auto; min-height:0;
+  font:inherit; font-size:14px; line-height:1.5; color:var(--text); background:#17181b;
+  border:1px solid var(--line2); border-radius:5px; box-shadow:none; outline:none; display:block; resize:none;
+}
+#qb input[type=checkbox]{-webkit-appearance:auto; appearance:auto; display:inline-block; width:15px; height:15px; padding:0; margin:0 6px 0 0; vertical-align:-2px; accent-color:var(--acc)}
+#qb input::placeholder,#qb textarea::placeholder{color:#6d6f78; opacity:1}
+#qb label{display:block; margin:0; padding:0; font:inherit; color:inherit; font-weight:400}
+#qb :focus{outline:none}
+#qb :focus-visible{outline:2px solid var(--acc); outline-offset:-2px; border-radius:4px}
+#qb input:focus,#qb textarea:focus{border-color:var(--acc); outline:1px solid var(--acc); outline-offset:-1px}
+#qb ::-webkit-scrollbar{width:10px; height:10px}
+#qb ::-webkit-scrollbar-thumb{background:#3d3f47; border-radius:5px; border:2px solid transparent; background-clip:content-box}
+#qb ::-webkit-scrollbar-track{background:transparent}
+#qb .qb-term{cursor:help}
+#qb .qb-sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
+
+/* 맨 위 줄 */
+#qb .qb-top{display:flex; align-items:center; gap:12px; height:40px; flex:0 0 40px; padding:0 12px; background:var(--panel); border-bottom:1px solid var(--line)}
+#qb .qb-brand{font-weight:600; font-size:15px; white-space:nowrap; flex:1 1 0; min-width:0}
+#qb button.qb-find{flex:0 1 420px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 10px; color:var(--dim); background:#17181b; overflow:hidden}
+#qb button.qb-find span{overflow:hidden; text-overflow:ellipsis}
+#qb .qb-kbd{font-size:11px; padding:0 5px; border:1px solid var(--line2); border-radius:4px; color:var(--dim); flex:0 0 auto}
+#qb .qb-topright{flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:flex-end; gap:10px}
+#qb .qb-rootname{color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+
+/* 일하는 칸들 */
+#qb .qb-work{flex:1 1 0; min-height:0; display:flex; position:relative}
+#qb .qb-rail{flex:0 0 44px; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 0; background:var(--panel); border-right:1px solid var(--line)}
+#qb .qb-rail button{width:34px; height:34px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border-color:transparent; color:var(--dim)}
+#qb .qb-rail button:hover{color:var(--text); background:var(--panel2)}
+#qb .qb-rail button.qb-on{color:#cfe0ff; background:var(--acc-bg); border-color:transparent; box-shadow:inset 2px 0 0 var(--acc)}
+#qb .qb-rail .qb-grow{flex:1 1 0}
+#qb .qb-rail svg{width:19px; height:19px; display:block; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}
+#qb .qb-left{flex:0 1 264px; min-width:160px; display:flex; flex-direction:column; background:var(--panel); min-height:0}
+#qb .qb-center{flex:1 1 0; min-width:320px; display:flex; flex-direction:column; min-height:0}
+#qb .qb-chat{flex:0 1 360px; min-width:260px; display:flex; flex-direction:column; background:var(--panel); min-height:0; position:relative}
+#qb .qb-split{flex:0 0 5px; background:var(--line); cursor:col-resize; position:relative; z-index:2; opacity:.55}
+#qb .qb-split:hover,#qb .qb-split.qb-drag,#qb .qb-split:focus-visible{background:var(--acc); opacity:1; outline:none}
+#qb .qb-split.qb-h{cursor:row-resize}
+#qb.qb-resizing{user-select:none; -webkit-user-select:none}
+
+/* 왼쪽 칸 */
+#qb .qb-saves{flex:0 0 auto; max-height:38%; display:flex; flex-direction:column; border-bottom:1px solid var(--line); min-height:0}
+#qb .qb-savehead{display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px 4px}
+#qb .qb-savetitle{font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}
+#qb .qb-savelist{overflow:auto; min-height:0; padding:0 4px}
+#qb .qb-savelist button{display:block; width:100%; text-align:left; background:none; border-color:transparent; padding:3px 8px; overflow:hidden; text-overflow:ellipsis}
+#qb .qb-savelist button:hover{background:var(--panel2)}
+#qb .qb-savelist button.qb-cur{background:var(--acc-bg)}
+#qb .qb-empty{color:var(--dim); font-size:13px; padding:6px 10px}
+#qb .qb-savefoot{padding:4px 8px 8px}
+#qb .qb-files{display:flex; flex-wrap:wrap; gap:5px; padding:8px 10px; border-bottom:1px solid var(--line)}
+#qb .qb-files button{padding:2px 8px; font-size:12.5px}
+#qb .qb-listhead{display:flex; align-items:center; gap:6px; padding:8px 10px 4px}
+#qb .qb-hd{font-size:12px; font-weight:600; color:var(--dim); letter-spacing:.02em}
+#qb .qb-listhead .qb-count{font-size:12px; color:var(--dim); margin-left:auto}
+#qb .qb-listhead button{font-size:11.5px; padding:0 6px}
+#qb .qb-list{flex:1 1 0; min-height:40px; overflow:auto; padding:2px 4px 8px}
+#qb .qb-row{display:flex; align-items:center; gap:4px; height:26px; padding-right:6px; border-radius:4px; cursor:pointer; white-space:nowrap}
+#qb .qb-row:hover{background:var(--panel2)}
+#qb .qb-row.qb-cur{background:var(--acc-bg)}
+#qb .qb-tri{flex:0 0 16px; width:16px; height:20px; padding:0; border:0; background:none; color:var(--dim); font-size:10px; line-height:20px}
+#qb .qb-tri:hover{background:none; color:var(--text)}
+#qb .qb-notri{flex:0 0 16px}
+#qb .qb-num{color:var(--dim); font-variant-numeric:tabular-nums; flex:0 0 auto}
+#qb .qb-rowname{flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis}
+#qb .qb-rowcnt{flex:0 0 auto; color:var(--dim); font-size:11.5px}
+#qb .qb-dot{flex:0 0 auto; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--warn)}
+#qb .qb-dot.qb-dim{background:var(--dim)}
+#qb .qb-gloss{flex:0 0 200px; height:200px; overflow:auto; border-top:1px solid var(--line); padding:9px 12px; font-size:12.5px; color:var(--dim); background:#1d1e22}
+#qb .qb-gloss .qb-gname{color:var(--text); font-weight:600; margin:0 0 3px}
+#qb .qb-gloss .qb-gname + .qb-gsent ~ .qb-gname{margin-top:8px}
+#qb .qb-gsent{padding-left:11px; position:relative; color:#b9bbc3}
+#qb .qb-gsent::before{content:""; position:absolute; left:2px; top:.72em; width:3px; height:3px; border-radius:50%; background:var(--dim)}
+
+/* 가운데 칸 */
+#qb .qb-tabs{display:flex; align-items:center; gap:2px; flex:0 0 36px; height:36px; padding:0 8px; background:var(--panel); border-bottom:1px solid var(--line)}
+#qb .qb-tab{padding:4px 10px; border:0; border-radius:5px 5px 0 0; background:none; color:var(--dim); position:relative; height:36px; cursor:pointer; font-size:13px}
+#qb .qb-tab:hover{background:none; color:var(--text)}
+#qb .qb-tab[aria-selected=true]{color:var(--text)}
+#qb .qb-tab[aria-selected=true]::after{content:""; position:absolute; left:8px; right:8px; bottom:0; height:2px; background:var(--acc)}
+#qb .qb-tabs .qb-sp{flex:1 1 0}
+#qb .qb-tabs .qb-tools{display:flex; gap:5px; align-items:center}
+#qb .qb-tabs .qb-tools button{font-size:12.5px; padding:2px 8px}
+#qb .qb-body{flex:1 1 0; min-height:0; overflow:auto; padding:16px 22px 60px; position:relative}
+#qb .qb-none{color:var(--dim); max-width:560px; line-height:1.75; padding:8px 0}
+#qb .qb-def{margin:0 0 12px; scroll-margin-top:12px}
+#qb .qb-name{display:block}
+#qb button.qb-nameb{display:inline-flex; align-items:baseline; gap:8px; max-width:100%; padding:2px 6px; margin-left:-6px; font-size:15px; font-weight:600; background:none; border-color:transparent; text-align:left; white-space:normal; line-height:1.45}
+#qb button.qb-nameb:hover{background:var(--panel2)}
+#qb .qb-def.qb-root button.qb-nameb{font-size:21px}
+#qb .qb-nameb .qb-num{font-weight:400; font-size:.86em}
+#qb.qb-edit .qb-def.qb-recent button.qb-nameb{color:var(--acc)}
+#qb.qb-edit .qb-def.qb-sel > .qb-name button.qb-nameb{background:var(--acc-bg)}
+#qb .qb-acts{display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:5px 0 1px}
+#qb .qb-acts button{font-size:12px; padding:1px 8px}
+#qb .qb-acts .qb-lab{font-size:12px; color:var(--dim); margin-right:2px}
+#qb .qb-sents{padding:3px 0 0 0}
+#qb .qb-sent{position:relative; padding:1px 6px 1px 20px; border-radius:4px; cursor:default; word-break:keep-all; overflow-wrap:anywhere}
+#qb .qb-sent::before{content:""; position:absolute; left:8px; top:.74em; width:4px; height:4px; border-radius:50%; background:var(--dim)}
+#qb.qb-edit .qb-sent{cursor:pointer}
+#qb.qb-edit .qb-sent:hover{background:rgba(255,255,255,.035)}
+#qb.qb-edit .qb-sent.qb-sel{background:var(--acc-bg); padding-left:30px}
+#qb.qb-edit .qb-sent.qb-sel::before{display:none}
+#qb button.qb-bulb{position:absolute; left:3px; top:1px; width:22px; height:22px; padding:0; border-color:transparent; background:none; color:var(--warn); display:flex; align-items:center; justify-content:center}
+#qb button.qb-bulb:hover{background:var(--panel2)}
+#qb button.qb-bulb svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}
+#qb .qb-menu{display:flex; flex-wrap:wrap; gap:4px; padding:4px 6px 6px 30px}
+#qb .qb-menu button{font-size:12px; padding:1px 8px}
+#qb .qb-link{color:var(--acc); text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px; cursor:pointer; border-radius:2px}
+#qb .qb-dead{color:var(--warn); text-decoration:underline dashed; text-underline-offset:2px; text-decoration-thickness:1px; cursor:help}
+#qb .qb-cand{text-decoration:underline dotted rgba(143,145,154,.75); text-decoration-thickness:1px; text-underline-offset:3px}
+#qb textarea.qb-ed{margin:1px 0; padding:2px 6px; line-height:1.55; overflow:hidden}
+#qb input.qb-nameed{font-size:15px; font-weight:600; padding:2px 6px; max-width:520px}
+#qb .qb-def.qb-root input.qb-nameed{font-size:21px}
+#qb button.qb-add{margin:5px 0 0 20px; font-size:12px; padding:1px 8px; color:var(--dim); border-style:dashed}
+#qb button.qb-add:hover{color:var(--text)}
+#qb .qb-outs{flex:1 1 0; min-height:0; overflow:auto; padding:14px 18px 40px}
+#qb .qb-out{margin:0 0 18px; border:1px solid var(--line); border-radius:6px; overflow:hidden}
+#qb .qb-outhead{display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--panel)}
+#qb .qb-outname{flex:1 1 0; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#qb .qb-outhead button{font-size:12px; padding:1px 8px}
+#qb .qb-pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"D2Coding",monospace; font-size:12.5px; line-height:1.55; white-space:pre; overflow:auto; max-height:60vh; padding:10px 12px; background:#17181b; color:#cfd1d6; tab-size:4}
+
+/* 아래 칸 */
+#qb .qb-bottom{flex:0 0 168px; min-height:60px; display:flex; flex-direction:column; background:var(--panel)}
+#qb .qb-bottom .qb-tabs{flex:0 0 32px; height:32px; border-bottom:1px solid var(--line)}
+#qb .qb-bottom .qb-tab{height:32px}
+#qb .qb-blist{flex:1 1 0; min-height:0; overflow:auto; padding:4px 6px}
+#qb .qb-brow{display:flex; align-items:center; gap:8px; padding:2px 8px; border-radius:4px; font-size:13px; min-height:26px}
+#qb .qb-brow.qb-click{cursor:pointer}
+#qb .qb-brow.qb-click:hover{background:var(--panel2)}
+#qb .qb-brow .qb-bname{font-weight:600; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#qb .qb-brow .qb-bkind{color:#b9bbc3; flex:0 0 auto; white-space:nowrap}
+#qb .qb-brow .qb-bextra{color:var(--dim); flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#qb .qb-brow .qb-bsp{flex:1 1 0}
+#qb .qb-brow button{font-size:12px; padding:0 8px; flex:0 0 auto}
+
+/* 문답 칸 */
+#qb .qb-chathead{display:flex; align-items:center; justify-content:space-between; gap:8px; flex:0 0 36px; height:36px; padding:0 10px 0 12px; border-bottom:1px solid var(--line)}
+#qb .qb-chathead button{font-size:12px; padding:1px 8px}
+#qb .qb-log{flex:1 1 0; min-height:0; overflow:auto; padding:12px 12px 8px; display:flex; flex-direction:column; gap:10px}
+#qb .qb-msg{white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere}
+#qb .qb-user{align-self:flex-end; max-width:88%; padding:6px 10px; background:#2f3542; border:1px solid #3d4557; border-radius:10px 10px 2px 10px}
+#qb .qb-builder{align-self:flex-start; max-width:96%}
+#qb .qb-who{font-size:11.5px; color:var(--acc); font-weight:600; margin-bottom:1px}
+#qb .qb-msg b{font-weight:700; color:#fff}
+#qb .qb-note{align-self:center; text-align:center; font-size:11.5px; color:var(--dim); max-width:94%; overflow-wrap:anywhere}
+#qb .qb-err{align-self:stretch; padding:7px 10px; border:1px solid var(--warn); border-radius:6px; background:var(--warn-bg); color:#f0d5a8; font-size:13px; overflow-wrap:anywhere; white-space:pre-wrap}
+#qb .qb-prog{font-size:12.5px; font-style:italic; color:var(--dim); overflow-wrap:anywhere; white-space:normal}
+#qb .qb-wait{color:var(--dim)}
+#qb .qb-compose{flex:0 0 auto; border-top:1px solid var(--line); padding:7px 10px 10px; display:flex; flex-direction:column; gap:6px}
+#qb .qb-mats{display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:12px}
+#qb .qb-mats > button{font-size:12px; padding:1px 8px}
+#qb .qb-matn{color:var(--dim)}
+#qb .qb-chip{display:inline-flex; align-items:center; gap:2px; max-width:150px; padding:0 2px 0 7px; border:1px solid var(--line2); border-radius:10px; background:var(--panel2)}
+#qb .qb-chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+#qb .qb-chip button{padding:0 4px; border:0; background:none; color:var(--dim); font-size:13px; line-height:1.3}
+#qb .qb-chip button:hover{color:var(--text); background:none}
+#qb .qb-quick{display:flex; flex-wrap:wrap; gap:5px}
+#qb .qb-quick button{font-size:12px; padding:1px 8px; border-radius:11px}
+#qb .qb-sendrow{display:flex; align-items:flex-end; gap:6px}
+#qb textarea.qb-say{flex:1 1 0; min-height:54px; max-height:190px; overflow:auto}
+#qb button.qb-send{flex:0 0 auto; padding:5px 12px; background:#31456d; border-color:#4a66a0; color:#e3ecff}
+#qb button.qb-send:hover{background:#3a5183}
+#qb button.qb-send.qb-stop{background:none; border-color:var(--warn); color:var(--warn)}
+#qb .qb-chat.qb-drop::after{content:""; position:absolute; left:4px; top:4px; right:4px; bottom:4px; border:2px dashed var(--acc); border-radius:8px; pointer-events:none; background:rgba(122,167,247,.05)}
+
+/* 상태 줄 */
+#qb .qb-status{flex:0 0 26px; height:26px; display:flex; align-items:center; gap:16px; padding:0 12px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden}
+#qb .qb-status .qb-sp{flex:1 1 0}
+#qb .qb-status span{flex:0 0 auto}
+
+/* 좁은 화면의 아래 단추 */
+#qb .qb-nav{display:none}
+
+/* 창 */
+#qb .qb-veil{position:absolute; left:0; top:0; right:0; bottom:0; z-index:50; background:rgba(8,9,11,.55); display:flex; justify-content:center; align-items:flex-start; padding:56px 12px 12px}
+#qb .qb-win{width:560px; max-width:100%; max-height:100%; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line2); border-radius:8px; box-shadow:0 14px 44px rgba(0,0,0,.5); overflow:hidden}
+#qb .qb-cmdin{border:0; border-bottom:1px solid var(--line); border-radius:0; padding:10px 14px; background:none; font-size:15px}
+#qb .qb-cmdin:focus{outline:none; border-color:var(--line)}
+#qb .qb-cmds{overflow:auto; padding:4px}
+#qb .qb-cmd{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:5px 10px; border-radius:5px; cursor:pointer}
+#qb .qb-cmd.qb-cur{background:var(--acc-bg)}
+#qb .qb-cmd.qb-off{color:var(--dim); cursor:default; opacity:.7}
+#qb .qb-cmd .qb-why{font-size:11.5px; color:var(--dim); flex:0 0 auto}
+#qb .qb-setwin{width:640px}
+#qb .qb-winhead{display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--line); font-weight:600; font-size:15px}
+#qb .qb-winbody{overflow:auto; padding:12px 14px; display:flex; flex-direction:column; gap:10px}
+#qb .qb-winfoot{padding:8px 14px; border-top:1px solid var(--line); font-size:12px; color:var(--dim)}
+#qb .qb-f > span{display:block; font-size:12px; color:var(--dim); margin-bottom:2px}
+#qb .qb-chk{display:flex; align-items:center; font-size:13px; cursor:pointer}
+#qb .qb-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}
+#qb .qb-sec{font-weight:600; font-size:13px; margin-top:6px; padding-top:10px; border-top:1px solid var(--line)}
+#qb .qb-sub{font-size:12.5px; color:var(--dim); margin-top:2px}
+#qb .qb-mrow{display:grid; grid-template-columns:110px minmax(0,1.6fr) minmax(0,1fr) auto; gap:6px; align-items:center; margin-bottom:6px}
+#qb .qb-btnrow{display:flex; flex-wrap:wrap; gap:6px}
+#qb textarea.qb-json{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; min-height:120px; resize:vertical; white-space:pre; overflow:auto}
+#qb .qb-msgline{font-size:12.5px; color:var(--dim); min-height:1.2em}
+
+/* 좁은 화면 */
+#qb.qb-narrow .qb-rail,#qb.qb-narrow .qb-split.qb-v,#qb.qb-narrow .qb-status,#qb.qb-narrow .qb-gloss,#qb.qb-narrow .qb-rootname,#qb.qb-narrow .qb-kbd{display:none}
+#qb.qb-narrow .qb-left,#qb.qb-narrow .qb-center,#qb.qb-narrow .qb-chat{flex:1 1 0; min-width:0; width:auto}
+#qb.qb-narrow .qb-nav{display:flex; flex:0 0 50px; height:50px; background:var(--panel); border-top:1px solid var(--line)}
+#qb.qb-narrow .qb-nav button{flex:1 1 0; border:0; border-radius:0; background:none; color:var(--dim); font-size:14px; position:relative; height:50px}
+#qb.qb-narrow .qb-nav button.qb-on{color:var(--text); background:none; box-shadow:inset 0 2px 0 var(--acc)}
+#qb.qb-narrow .qb-nav .qb-dot{position:absolute; top:11px; margin-left:4px}
+#qb.qb-narrow button{min-height:36px; padding:5px 12px; font-size:14px}
+#qb.qb-narrow .qb-brand{flex:0 0 auto}
+#qb.qb-narrow button.qb-find{flex:1 1 0}
+#qb.qb-narrow .qb-topright{flex:0 0 auto}
+#qb.qb-narrow .qb-topright:empty{display:none}
+#qb.qb-narrow input,#qb.qb-narrow textarea,#qb.qb-narrow select{font-size:16px}
+#qb.qb-narrow .qb-row{height:38px}
+#qb.qb-narrow .qb-tri{min-height:0; flex-basis:26px; width:26px; height:36px; padding:0; font-size:12px}
+#qb.qb-narrow .qb-notri{flex-basis:26px}
+#qb.qb-narrow .qb-savelist button{padding:6px 8px}
+#qb.qb-narrow .qb-tab{min-height:0; padding:4px 9px}
+#qb.qb-narrow .qb-tabs{overflow-x:auto; scrollbar-width:none}
+#qb.qb-narrow .qb-tabs::-webkit-scrollbar{display:none}
+#qb.qb-narrow .qb-tabs > *{flex-shrink:0; white-space:nowrap}
+#qb.qb-narrow .qb-tabs .qb-sp{flex:1 0 8px}
+#qb.qb-narrow .qb-body{padding:12px 12px 50px}
+#qb.qb-narrow button.qb-nameb{min-height:0; padding:5px 6px; font-size:15.5px}
+#qb.qb-narrow .qb-def.qb-root button.qb-nameb{font-size:20px}
+#qb.qb-narrow .qb-sent{padding-top:4px; padding-bottom:4px}
+#qb.qb-narrow button.qb-bulb{min-height:0; width:26px; height:30px; padding:0}
+#qb.qb-narrow .qb-quick{flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; scrollbar-width:none}
+#qb.qb-narrow .qb-quick::-webkit-scrollbar{display:none}
+#qb.qb-narrow .qb-quick button{flex:0 0 auto; border-radius:18px}
+#qb.qb-narrow .qb-chip button{min-height:0; padding:4px 7px}
+#qb.qb-narrow .qb-brow .qb-bkind,#qb.qb-narrow .qb-brow .qb-bextra{display:none}
+#qb.qb-narrow .qb-brow .qb-bname{flex:1 1 0}
+#qb.qb-narrow .qb-brow{min-height:40px}
+#qb.qb-narrow .qb-veil{padding:8px}
+#qb.qb-narrow .qb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#qb.qb-narrow .qb-mrow{grid-template-columns:minmax(0,1fr) auto; margin-bottom:12px}
+#qb.qb-narrow .qb-mrow .qb-murl,#qb.qb-narrow .qb-mrow .qb-mtok{grid-column:1 / 3}
+#qb.qb-narrow .qb-mrow .qb-mname{grid-column:1; grid-row:1}
+#qb.qb-narrow .qb-mrow .qb-mdel{grid-column:2; grid-row:1}
+#qb.qb-narrow .qb-user{max-width:92%}

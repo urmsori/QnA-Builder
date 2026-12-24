@@ -1,0 +1,31 @@
+<!-- QnA Builder loader -->
+<div id="qb">Q00 QnA Builder: script did not run.</div>
+<script>
+document.getElementById('qb').textContent = 'Q0A QnA Builder: loader did not run.';
+</script>
+<script>
+(function () {
+  var box = document.getElementById('qb');
+  function meta(name) {
+    var m = document.querySelector('meta[name="' + name + '"]');
+    return m ? m.getAttribute('content') || '' : '';
+  }
+  var id = '', ctx = '';
+  try { if (window.AJS && AJS.params && AJS.params.pageId) id = String(AJS.params.pageId); } catch (e) {}
+  if (!id) id = meta('ajs-page-id');
+  if (!id) { var q = /[?&]pageId=(\d+)/.exec(location.search); if (q) id = q[1]; }
+  try { if (window.AJS && typeof AJS.contextPath === 'function') ctx = AJS.contextPath() || ''; } catch (e) {}
+  if (!ctx) ctx = meta('ajs-context-path');
+  box.textContent = 'QnA Builder: loading...';
+  var url = String(ctx).replace(/\/$/, '') + '/download/attachments/' + id + '/qna_builder.js';
+  function missing(status) { box.textContent = 'QnA Builder: Q01 attachment qna_builder.js not found (' + status + ')'; }
+  fetch(url, { credentials: 'same-origin', cache: 'no-cache' }).then(function (res) {
+    if (!res.ok) { missing(res.status); return null; }
+    return res.text();
+  }, function () { missing(0); return null; }).then(function (code) {
+    if (code == null) return;
+    try { (new Function(code))(); }
+    catch (e) { box.textContent = 'QnA Builder: Q02 ' + (e && e.message ? e.message : e); }
+  });
+})();
+</script>

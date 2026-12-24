@@ -1,9 +1,9 @@
-# 릴리스.json이 바뀌면 그 버전의 산출물로 GitHub 릴리스를 만든다.
+# release.json이 바뀌면 dist의 빌드 산출물로 GitHub 릴리스를 만든다.
 name: release
 on:
   push:
-    branches: [claude/gallant-noether-7gtvd7]
-    paths: [릴리스.json]
+    branches: [claude/definition-tree-toolchain]
+    paths: [release.json]
   workflow_dispatch:
 permissions:
   contents: write
@@ -17,15 +17,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag=$(jq -r .tag 릴리스.json); name=$(jq -r .name 릴리스.json); dir=$(jq -r .dir 릴리스.json)
+          tag=$(jq -r .tag release.json); name=$(jq -r .name release.json); notes=$(jq -r .notes release.json)
           mkdir out
-          cp "$dir/산출물/문답-빌더-skill.zip" "out/qna-builder-skill-$tag.zip"
-          cp "$dir/산출물/문답-빌더-confluence.zip" "out/qna-builder-confluence-$tag.zip"
-          cp "$dir/산출물/문답-빌더-웹-페이지/index.html" "out/qna-builder-web-page-$tag.html"
-          if [ -f "$dir/산출물/문답-빌더-중계.zip" ]; then cp "$dir/산출물/문답-빌더-중계.zip" "out/qna-builder-relay-$tag.zip"; fi
+          cp dist/qna-builder-skill.zip "out/qna-builder-skill-$tag.zip"
+          cp dist/qna-builder-confluence.zip "out/qna-builder-confluence-$tag.zip"
+          cp dist/qna-builder-web-page.html "out/qna-builder-web-page-$tag.html"
+          cp dist/qna-builder-relay.zip "out/qna-builder-relay-$tag.zip"
           if gh release view "$tag" >/dev/null 2>&1; then
             gh release upload "$tag" out/* --clobber
-            gh release edit "$tag" --title "$name" --notes-file "$dir/릴리스_글.md"
+            gh release edit "$tag" --title "$name" --notes-file "$notes"
           else
-            gh release create "$tag" out/* --title "$name" --notes-file "$dir/릴리스_글.md" --target "$GITHUB_SHA"
+            gh release create "$tag" out/* --title "$name" --notes-file "$notes" --target "$GITHUB_SHA"
           fi

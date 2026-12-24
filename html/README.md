@@ -1,0 +1,40 @@
+# 문답 빌더 HTML
+
+`definition-tree/qna-builder-html/정의_트리.md`를 보고 만든 웹 페이지 파일과 Confluence HTML Macro 파일입니다.
+빌드 산출물의 사용법과 동작은 그 정의 트리에 있습니다. 이 글은 이 폴더를 다루는 방법만 적습니다.
+
+## 다시 만들기
+
+```
+python3 html/build.py
+```
+
+- `dist/qna-builder-web-page.html`: 웹 페이지 파일입니다.
+- `dist/qna-builder-confluence/`와 `dist/qna-builder-confluence.zip`: 로더 `confluence_macro.html`과 본체 `qna_builder.js`입니다.
+- `dist/qna-builder-relay/`와 `dist/qna-builder-relay.zip`: `html/relay`에 있는 중계 프로그램의 파일을 복사한 것입니다. 파일이 없으면 건너뜁니다.
+
+문답 빌더 프롬프트, LLM과 주고받는 글, 파일 이름, 로더의 글은 돌릴 때마다 `definition-tree/tree.py`로 정의 트리에서 읽습니다.
+정의 트리를 고친 뒤에는 이 명령을 다시 돌립니다.
+
+## 폴더
+
+- `build.py`: HTML 제작 프로그램입니다.
+- `src/`: 문답 빌더 화면의 모양과 동작입니다. 두 빌드 산출물이 같은 파일을 씁니다.
+  - `10_core.js` 문답 빌더 작업과 브라우저 보관, `20_tree.js` 정의 트리와 LLM과 주고받는 글, `30_llm.js` LLM과 MCP와 화면 행동, `40_save.js` 파일과 폴더와 Confluence, `50_view.js` 화면, `60_main.js` 명령과 설정과 시작
+  - `style.css` 꾸밈 규칙, `page.html` 웹 페이지 파일의 틀, `loader.html` 로더의 틀
+- `test/`: 확인 프로그램입니다.
+- `relay/`: 중계 프로그램입니다. 이 폴더의 다른 파일과 따로 만듭니다.
+
+## 확인하기
+
+```
+python3 html/build.py
+node html/test/run.js
+node html/test/run.js 폴더 MCP
+```
+
+- `dist`의 파일을 실제 브라우저(Chromium, Playwright)로 열어 마우스와 글쇠로 써 봅니다.
+- 이름의 한 부분을 적으면 그 묶음만 돌립니다.
+- LLM, MCP, Confluence는 `test/servers.js`의 흉내 서버가 대신합니다. 포트 8820부터 8824까지 씁니다.
+- 화면 그림은 `QB_SHOTS`에 적은 폴더에 남깁니다. 적지 않으면 임시 폴더 아래 `qb-shots`에 남깁니다.
+- `test/정의_확인.md`에 정의마다 만들었는지와 확인했는지를 적었습니다.

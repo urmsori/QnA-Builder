@@ -44,7 +44,7 @@ for n in names:
     if len(n.split()) > 1 and toks and not any(n != m and n.endswith(m) for m in names):
         tails.setdefault(toks[-1].form, []).append(n)
 
-edges, bare, foreign, rare = set(), {}, {}, {}
+edges, bare, foreign, rare, nolink = set(), {}, {}, {}, {}
 for d in defs:
     for k, s in enumerate(d["sents"], 1):
         spans, m = [], LINK.search(s)
@@ -63,7 +63,9 @@ for d in defs:
             i = rest.find(n)
             while i >= 0:
                 spans.append((i, i + len(n), "term", by_name[n]["id"]))
-                if n != d["name"]: edges.add((d["id"], by_name[n]["id"]))
+                if n != d["name"]:
+                    edges.add((d["id"], by_name[n]["id"]))
+                    if n not in nolink.setdefault(d["name"], []): nolink[d["name"]].append(n)   # 링크 없이 글자로만 쓰인 정의 이름
                 rest = rest[:i] + " " * len(n) + rest[i + len(n):]
                 i = rest.find(n)
         at = f'{d["name"]} {k}: {s}'
@@ -99,6 +101,8 @@ def report():
     o.append(f'6. 학습용 어휘 목록에 없는 명사 {len(rare)}: {", ".join(sorted(rare))}')
     o.append(f"7. 가리키는 정의가 없는 링크 {len(dead)}")
     o += [f"  {x}" for x in dead]
+    o.append(f"8. 링크가 빠진 정의 이름 {sum(len(v) for v in nolink.values())}")
+    o += [f'  {k}: {", ".join(v)}' for k, v in nolink.items()]
     return "\n".join(o) + "\n"
 
 def draw():

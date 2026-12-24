@@ -140,6 +140,11 @@ def _system_file(system):
     return path
 
 
+def think_off(system):
+    """환경 변수 THINK가 off이면 채점 구실을 뺀 호출의 추론을 끈다."""
+    return os.environ.get("THINK") == "off" and system != GRADER_SYSTEM
+
+
 def call_env(user_role=False):
     env = dict(os.environ)
     for name in REMOVED_ENV:
@@ -157,7 +162,7 @@ def call(system, text, model, timeout, user_role=False):
     for attempt in range(1, TRIES + 1):
         try:
             done = subprocess.run(command, input=text, capture_output=True, text=True, encoding="utf-8",
-                                  cwd=os.path.dirname(path), env=call_env(user_role), timeout=timeout)
+                                  cwd=os.path.dirname(path), env=call_env(user_role or think_off(system)), timeout=timeout)
             code, out = done.returncode, (done.stdout or "") + (done.stderr or "")
             if code == 0 and (done.stdout or "").strip():
                 return done.stdout.strip()

@@ -109,10 +109,9 @@ function checkTree(defs) {
 // 점검 제안을 LLM에게 주는 글
 function suggText() {
   var n = 0; W.defs.forEach(function (d) { n += d.sents.length; });
-  return ['정의 ' + W.defs.length + ', 정의 문장 ' + n + ', 제안 ' + U.sugg.length].concat(U.sugg.map(function (s) {
-    return '- ' + s.name + ': ' + s.kind + (s.extra ? ' (' + s.extra + ')' : '');
-  })).join('\n');
+  return ['정의 ' + W.defs.length + ', 정의 문장 ' + n + ', 제안 ' + U.sugg.length].concat(U.sugg.map(suggLine)).join('\n');
 }
+function suggLine(s) { return '- ' + s.name + ': ' + s.kind + (s.extra ? ' (' + s.extra + ')' : ''); }
 // 링크 걸기
 function linkAll(defs) {
   var re = namesRe(defs.map(function (d) { return d.name; })), n = 0;
@@ -146,38 +145,52 @@ function moveDef(defs, i, pName) {
   cut.forEach(function (d) { d.level = Math.max(1, Math.min(6, d.level + delta)); });
   Array.prototype.splice.apply(defs, [subEnd(defs, p), 0].concat(cut));
 }
-// items를 지금의 정의 트리에 갈아 끼운다. 추가하거나 고친 정의 이름을 recent에 적는다.
+// LLM이 낸 정의 하나 it { name, parent, sents, del }를 지금의 정의 트리에 갈아 끼운다.
+// parent는 바로 위 정의의 정의 이름 (없이 왔으면 null). 추가하거나 고친 정의 이름을 recent에 적는다.
+// 돌려주는 것: did 한 일의 목록, lost 찾지 못한 parent의 값 (없으면 null), under 놓은 자리의 정의 이름
+function applyDef(defs, it, recent) {
+  var did = [], j, i = indexOfDef(defs, it.name), p, e;
+  var pName = it.parent == null || it.parent === '' ? null : it.parent, lost = null;
+  if (pName !== null && indexOfDef(defs, pName) < 0) { lost = pName; pName = null; }
+  function out() { return { did: did, lost: lost, under: lost === null ? '' : underOf(defs, it.name) }; }
+  if (!defs.length) {
+    if (it.del) return out();
+    defs.push({ level: 1, name: it.name, sents: it.sents.slice() }); recent[it.name] = 1; did.push('추가');
+    return out();
+  }
+  if (it.del) {
+    if (i > 0 && defs[i].level > 1) {
+      for (j = i + 1, e = subEnd(defs, i); j < e; j++) defs[j].level--;
+      defs.splice(i, 1); did.push('삭제');
+    }
+    lost = null;
+    return out();
+  }
+  if (i >= 0) {
+    if (it.sents.length && !sameList(defs[i].sents, it.sents)) { defs[i].sents = it.sents.slice(); recent[it.name] = 1; did.push('정의 문장 교체'); }
+    if (pName !== null && i > 0 && defs[i].level > 1) {
+      p = indexOfDef(defs, pName);
+      if (p !== parentOf(defs, i) && !(p >= i && p < subEnd(defs, i))) { moveDef(defs, i, pName); recent[it.name] = 1; did.push('이동'); }
+    }
+    return out();
+  }
+  p = pName !== null ? indexOfDef(defs, pName) : -1;
+  if (p < 0) {
+    for (j = 0; j < defs.length; j++) if (defs[j].sents.some(function (s) { return plain(s).indexOf(it.name) >= 0; })) { p = j; break; }
+    if (p < 0) p = 0;
+  }
+  defs.splice(subEnd(defs, p), 0, { level: Math.min(6, defs[p].level + 1), name: it.name, sents: it.sents.slice() });
+  recent[it.name] = 1; did.push('추가');
+  return out();
+}
+function underOf(defs, name) { var i = indexOfDef(defs, name), p = i < 0 ? -1 : parentOf(defs, i); return p < 0 ? '' : defs[p].name; }
+// 정의 구역 읽기로 얻은 items를 차례로 반영한다. 바로 위 정의는 낸 글에서 그 줄보다 위에 있고 #가 더 적은 가장 가까운 정의 이름 줄의 정의.
 function applyItems(defs, items, recent) {
   var any = false;
   items.forEach(function (it, k) {
-    var pName = null, j, i = indexOfDef(defs, it.name), p;
+    var pName = null, j;
     if (it.h > 0) for (j = k - 1; j >= 0; j--) if (items[j].h > 0 && items[j].h < it.h) { pName = items[j].name; break; }
-    if (!defs.length) {
-      if (it.del) return;
-      defs.push({ level: 1, name: it.name, sents: it.sents.slice() }); recent[it.name] = 1; any = true; return;
-    }
-    if (it.del) {
-      if (i > 0 && defs[i].level > 1) {
-        for (j = i + 1, p = subEnd(defs, i); j < p; j++) defs[j].level--;
-        defs.splice(i, 1); any = true;
-      }
-      return;
-    }
-    if (i >= 0) {
-      if (it.sents.length && !sameList(defs[i].sents, it.sents)) { defs[i].sents = it.sents.slice(); recent[it.name] = 1; any = true; }
-      if (pName !== null && i > 0 && defs[i].level > 1) {
-        p = indexOfDef(defs, pName);
-        if (p >= 0 && p !== parentOf(defs, i) && !(p >= i && p < subEnd(defs, i))) { moveDef(defs, i, pName); recent[it.name] = 1; any = true; }
-      }
-      return;
-    }
-    p = pName !== null ? indexOfDef(defs, pName) : -1;
-    if (p < 0) {
-      for (j = 0; j < defs.length; j++) if (defs[j].sents.some(function (s) { return plain(s).indexOf(it.name) >= 0; })) { p = j; break; }
-      if (p < 0) p = 0;
-    }
-    defs.splice(subEnd(defs, p), 0, { level: Math.min(6, defs[p].level + 1), name: it.name, sents: it.sents.slice() });
-    recent[it.name] = 1; any = true;
+    if (applyDef(defs, { name: it.name, parent: pName, sents: it.sents, del: it.del }, recent).did.length) any = true;
   });
   return any;
 }
@@ -186,23 +199,47 @@ function dropCandsThatAreDefs() {
 }
 
 // ---------- 고유어 후보 받기 ----------
+function sentText() { return W.defs.map(function (d) { return d.sents.map(plain).join('\n'); }).join('\n'); }
+// 고유어 하나를 받는다. 받았으면 true
+function takeCand(word, at, all) {
+  if (all == null) all = sentText();
+  if (!word || word.length > 30) return false;
+  if (all.indexOf(word) < 0) return false;
+  if (indexOfDef(W.defs, word) >= 0) return false;
+  if (W.cands.some(function (c) { return c[0] === word; })) return false;
+  if (indexOfDef(W.defs, at) < 0) at = '';
+  W.cands.push([word, at]);
+  return true;
+}
+// 고유어 후보 답 구역의 줄들
 function takeCands(text) {
-  var added = 0, all = W.defs.map(function (d) { return d.sents.map(plain).join('\n'); }).join('\n');
+  var added = 0, all = sentText();
   text.split('\n').forEach(function (line) {
     var t = line.trim().replace(/^- /, '').trim();
     if (!t || t === '(없음)') return;
     var bar = t.indexOf('|'), word = (bar < 0 ? t : t.slice(0, bar)).trim(), at = bar < 0 ? '' : t.slice(bar + 1).trim();
-    if (!word || word.length > 30) return;
-    if (all.indexOf(word) < 0) return;
-    if (indexOfDef(W.defs, word) >= 0) return;
-    if (W.cands.some(function (c) { return c[0] === word; })) return;
-    if (indexOfDef(W.defs, at) < 0) at = '';
-    W.cands.push([word, at]); added++;
+    if (takeCand(word, at, all)) added++;
   });
   return added;
 }
 
 // ---------- 빌드 산출물 받기 ----------
+// 파일 이름과 내용 하나를 빌드 산출물로 받는다. 받았으면 [파일 이름, 내용], 아니면 null
+function takeOut(name, text) {
+  name = String(name == null ? '' : name).replace(/^[#`*\s]+/, '').replace(/[#`*\s]+$/, '');
+  var body = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+  while (body.length && !body[0].trim()) body.shift();
+  while (body.length && !body[body.length - 1].trim()) body.pop();
+  if (body.length >= 2 && /^```/.test(body[0].trim()) && body[body.length - 1].trim() === '```') body = body.slice(1, -1);
+  var content = body.join('\n').replace(/\s+$/, '');
+  if (!name || !content.trim()) return null;
+  content += '\n';
+  var at = -1;
+  W.outs.forEach(function (o, k) { if (o[0] === name) at = k; });
+  if (at >= 0) W.outs[at][1] = content; else W.outs.push([name, content]);
+  return [name, content];
+}
+// 빌드 산출물 구역의 줄들
 function takeOuts(lines) {
   var parts = [], cur = null, n = 0;
   lines.forEach(function (l) {
@@ -213,18 +250,7 @@ function takeOuts(lines) {
     var i = 0;
     while (i < p.length && !p[i].trim()) i++;
     if (i >= p.length) return;
-    var name = p[i].replace(/^[#`*\s]+/, '').replace(/[#`*\s]+$/, '');
-    var body = p.slice(i + 1);
-    while (body.length && !body[0].trim()) body.shift();
-    while (body.length && !body[body.length - 1].trim()) body.pop();
-    if (body.length >= 2 && /^```/.test(body[0].trim()) && body[body.length - 1].trim() === '```') body = body.slice(1, -1);
-    var content = body.join('\n').replace(/\s+$/, '');
-    if (!name || !content.trim()) return;
-    content += '\n';
-    var at = -1;
-    W.outs.forEach(function (o, k) { if (o[0] === name) at = k; });
-    if (at >= 0) W.outs[at][1] = content; else W.outs.push([name, content]);
-    n++;
+    if (takeOut(p[i], p.slice(i + 1).join('\n'))) n++;
   });
   return n;
 }
@@ -273,9 +299,12 @@ function contentText(c) {
   return '';
 }
 
-// ---------- LLM 답 읽기 ----------
+// ---------- 구역 답 읽기 ----------
 var SEC_RE = /^[ \t]*===[ \t]*(.+?)[ \t]*===[ \t]*$/;
 function secName(line) { var m = SEC_RE.exec(line); return m ? m[1] : null; }
+// Claude 밖 화면이 답의 글을 구역 답 읽기로 받을지: 말, 정의, 고유어 후보, 빌드 산출물 구역의 구역 줄이 있는지
+var OUT_SECS = { '말': 1, '정의': 1, '고유어 후보': 1, '빌드 산출물': 1 };
+function hasSecLine(text) { return text.split('\n').some(function (l) { var n = secName(l); return n !== null && OUT_SECS[n] === 1; }); }
 function readAnswer(raw) {
   var lines = stripThink(String(raw || '')).replace(/\r\n?/g, '\n').split('\n');
   var res = { says: [], defs: [], cands: [], acts: [], outLines: null, check: false };
@@ -301,20 +330,30 @@ function readAnswer(raw) {
   flush();
   return res;
 }
-// 조금씩 받는 동안의 모습: 지금 하는 일과 그때까지 받은 말 구역의 글
-function progressOf(content, reasoning) {
-  var th = openThought(content);
-  if (th !== null) return { state: 'think', text: th, say: sayOf(stripThink(content)) };
-  var vis = stripThink(content);
-  if (!vis.trim()) return reasoning ? { state: 'think', text: reasoning, say: '' } : { state: 'wait', say: '' };
-  var lines = vis.split('\n'), cur = null, name = '', count = 0, i, n, m;
-  for (i = 0; i < lines.length; i++) {
-    n = secName(lines[i]);
-    if (n !== null) { cur = n; continue; }
-    if (cur === '정의') { m = HEAD_RE.exec(lines[i].trim()); if (m) { name = cleanName(m[2]); count++; } }
+// 조금씩 받는 동안의 모습: 지금 하는 일과 그때까지 받은 LLM의 말
+// calls는 그때까지 모은 tool_calls, last는 방금 온 조각이 도구 호출이면 그 차례 (아니면 -1), sections는 구역으로 내는 답을 쓰는 화면인지
+function progressOf(content, reasoning, calls, last, sections) {
+  var vis = stripThink(content), say = sections || hasSecLine(vis) ? sayOf(vis) : vis.trim();
+  if (calls && last >= 0 && calls[last]) {
+    if (calls[last].function.name !== 'write_definitions') return { state: 'text', say: say };
+    var before = 0, i, names = argNames(calls[last].function.arguments);
+    for (i = 0; i < last; i++) if (calls[i] && calls[i].function.name === 'write_definitions') before += argNames(calls[i].function.arguments).length;
+    if (!names.length) return { state: 'def', name: '', count: 0, say: say };
+    return { state: 'def', name: names[names.length - 1], count: before + names.length, say: say };
   }
-  if (cur === '정의' && count) return { state: 'def', name: name, count: count, say: sayOf(vis) };
-  return { state: 'text', say: sayOf(vis) };
+  var th = openThought(content);
+  if (th !== null) return { state: 'think', text: th, say: say };
+  if (!vis.trim()) return reasoning ? { state: 'think', text: reasoning, say: '' } : { state: 'wait', say: '' };
+  return { state: 'text', say: say };
+}
+// 도구 호출의 인자로 모은 글에서 "name" 뒤에 :와 닫는 따옴표까지 온 글들
+function argNames(text) {
+  var re = /"name"\s*:\s*"((?:[^"\\]|\\.)*)"/g, out = [], m, v;
+  while ((m = re.exec(String(text || '')))) {
+    try { v = JSON.parse('"' + m[1] + '"'); } catch (e) { v = m[1]; }
+    out.push(String(v));
+  }
+  return out;
 }
 function sayOf(vis) {
   var lines = vis.split('\n');
@@ -335,6 +374,7 @@ function sayOf(vis) {
 
 // ---------- LLM 입력 ----------
 function section(name, body) { return '===' + name + '===\n' + (body && body.trim() ? body.replace(/\s+$/, '') : '(없음)'); }
+// ctx.inside이면 구역으로 내는 답을 쓰는 화면: 할 수 있는 행동 구역과 행동의 결과 구역을 더하고 그 화면의 프롬프트를 쓴다
 function buildInput(ctx) {
   var parts = [
     section('사용자의 자료', W.mats.map(function (m) { return '자료 이름: ' + m[0] + '\n' + m[1].replace(/\s+$/, ''); }).join('\n\n')),
@@ -342,17 +382,19 @@ function buildInput(ctx) {
     section('정의 트리', treeText(W.defs)),
     section('고유어 후보', W.cands.map(function (c) { return c[0] + ' | ' + c[1]; }).join('\n')),
     section('지금의 빌드 산출물', W.outs.map(function (o) { return '파일 이름: ' + o[0] + '\n' + o[1].replace(/\s+$/, ''); }).join('\n\n')),
-    section('정의 트리 점검 도구의 제안', ctx.sugg || ''),
-    section('할 수 있는 행동', ctx.actions),
-    section('행동의 결과', ctx.results.map(function (r) { return '행동: ' + r[0] + '\n결과: ' + r[1]; }).join('\n\n')),
-    section('사용자의 말', ctx.said)
+    section('정의 트리 점검 도구의 제안', ctx.sugg || '')
   ];
-  return QB_PROMPT.replace(/\s+$/, '') + '\n\n' + parts.join('\n\n') + '\n';
+  if (ctx.inside) {
+    parts.push(section('할 수 있는 행동', ctx.actions));
+    parts.push(section('행동의 결과', ctx.results.map(function (r) { return '행동: ' + r[0] + '\n결과: ' + r[1]; }).join('\n\n')));
+  }
+  parts.push(section('사용자의 말', ctx.said));
+  return (ctx.inside ? QB_PROMPT_IN : QB_PROMPT).replace(/\s+$/, '') + '\n\n' + parts.join('\n\n') + '\n';
 }
 
 // 용어 풀이: 문답 빌더 프롬프트에 든 정의의 정의 문장
 var GLOSS = (function () {
   var g = {};
-  parseTree(QB_PROMPT).forEach(function (d) { if (!g[d.name]) g[d.name] = d.sents.map(function (s) { return plain(sentBody(s)); }); });
+  parseTree(QB_PROMPT).concat(parseTree(QB_PROMPT_IN)).forEach(function (d) { if (!g[d.name]) g[d.name] = d.sents.map(function (s) { return plain(sentBody(s)); }); });
   return g;
 })();

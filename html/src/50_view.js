@@ -819,7 +819,7 @@ function progDraw(noScroll) {
   if (!p || p.state === 'wait') E.prog.appendChild(el('div', { cls: 'qb-wait', text: '… ' + Math.floor((now() - PROG.t0) / 1000) + '초' }));
   else {
     if (p.state === 'think') line = '생각하고 있습니다 · ' + p.text.replace(/\s+/g, ' ').trim().slice(-140);
-    else if (p.state === 'def') line = '정의를 작성하고 있습니다 · ' + p.name + ' (' + p.count + '개째)';
+    else if (p.state === 'def') line = '정의를 작성하고 있습니다' + (p.count ? ' · ' + p.name + ' (' + p.count + '개째)' : '');
     else line = '답을 받고 있습니다';
     E.prog.appendChild(el('div', { cls: 'qb-prog', text: line }));
   }

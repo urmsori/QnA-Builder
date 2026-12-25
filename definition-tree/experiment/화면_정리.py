@@ -11,6 +11,7 @@ Python에 딸린 기능과 화면 실험 설치물(Python의 playwright 패키�
 import glob
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -48,27 +49,269 @@ class ScreenError(Exception):
 
 # ---------------------------------------------------------------- 화면 LLM 서버
 
+MCP_NAME = "screen"                     # 화면 MCP 서버의 이름
+TOOL_PREFIX = "mcp__%s__" % MCP_NAME    # LLM이 받는 도구 이름의 앞에 붙는 말
+NO_RESULT = "화면이 이 호출의 결과를 돌려주지 않았습니다."
+NO_RELAY = "이어 갈 claude 명령이 없습니다."
+JSON_KIND = "application/json; charset=utf-8"
+TEXT_KIND = "text/plain; charset=utf-8"
+
+
+def joined(messages):
+    """messages에서 content가 글인 항목의 content를 빈 줄 하나를 사이에 두고 이은 글."""
+    return "\n\n".join(m["content"] for m in messages if isinstance(m, dict) and isinstance(m.get("content"), str))
+
+
+class Relay:
+    """화면 도구 중계. 이어 도는 claude 호출 하나와 화면 MCP 서버의 도구를 맡는다."""
+
+    def __init__(self, name, port, tools, text, model):
+        self.name, self.port, self.text, self.model = name, port, text, model
+        self.tools = []                     # 화면 MCP 서버가 tools/list에 내는 도구
+        for tool in tools:
+            f = tool.get("function") if isinstance(tool, dict) else None
+            if isinstance(f, dict) and isinstance(f.get("name"), str):
+                self.tools.append({"name": f["name"], "description": f.get("description", ""),
+                                   "inputSchema": f.get("parameters") or {"type": "object", "properties": {}}})
+        self.cond = threading.Condition()
+        self.events = []        # 화면에 응답할 답. ("calls", 글, 호출 목록), ("final", 글), ("fail", 까닭)
+        self.calls = []         # 화면에 알릴 도구 호출. {"id", "name", "input"}
+        self.claimed = set()    # tools/call을 받은 호출 id
+        self.results = {}       # 호출 id → 도구 결과
+        self.waiting = []       # 화면에 돌려주고 결과를 기다리는 호출 id
+        self.handed = False     # 화면에 도구를 부른 답을 돌려준 적이 있는지
+        self.dead = False
+        self.process = None
+        self.run = 0            # 실행한 횟수. 앞선 실행이 남긴 줄을 버리는 데 쓴다.
+
+    # ---- 이어 도는 claude 호출
+    def start(self):
+        system = 공통._system_file("")
+        config = json.dumps({"mcpServers": {MCP_NAME: {"type": "http", "url": "http://127.0.0.1:%d/mcp/%s" % (self.port, self.name)}}})
+        command = ["claude", "-p", "--tools", "", "--strict-mcp-config", "--mcp-config", config, "--allowedTools", "mcp__" + MCP_NAME,
+                   "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+                   "--system-prompt-file", system, "--model", self.model]
+        with self.cond:
+            self.run += 1
+            run = self.run
+            self.events, self.calls, self.claimed, self.results, self.waiting = [], [], set(), {}, []
+        try:
+            process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                       cwd=os.path.dirname(system), env=공통.call_env(공통.think_off("")))
+        except OSError as error:
+            self.put(run, ("fail", "실행 못 함, 출력 %s" % error))
+            return
+        with self.cond:
+            self.process = process
+            if self.dead:
+                process.kill()
+        threading.Thread(target=self.feed, args=(process,), daemon=True).start()
+        threading.Thread(target=self.watch, args=(process, run), daemon=True).start()
+
+    def feed(self, process):
+        try:
+            process.stdin.write(self.text.encode("utf-8"))
+            process.stdin.close()
+        except OSError:
+            pass
+
+    def put(self, run, event):
+        with self.cond:
+            if run == self.run:
+                self.events.append(event)
+                self.cond.notify_all()
+
+    def watch(self, process, run):
+        """claude 명령의 출력을 한 줄씩 읽어 화면에 응답할 답을 만든다."""
+        texts, calls, other, done = [], [], [], False
+        for raw in process.stdout:
+            line = raw.decode("utf-8", "replace")
+            try:
+                data = json.loads(line)
+            except ValueError:
+                data = None
+            if not isinstance(data, dict):
+                other.append(line)      # JSON 객체가 아닌 줄은 실패한 까닭에 적을 출력
+                continue
+            kind = data.get("type")
+            event = data.get("event") if isinstance(data.get("event"), dict) else {}
+            if kind == "stream_event" and event.get("type") == "message_start":
+                texts, calls = [], []
+            elif kind == "assistant":
+                content = (data.get("message") or {}).get("content")
+                for part in content if isinstance(content, list) else []:
+                    if not isinstance(part, dict):
+                        continue
+                    if part.get("type") == "text" and isinstance(part.get("text"), str):
+                        texts.append(part["text"])
+                    elif part.get("type") == "tool_use":
+                        call = {"id": str(part.get("id")), "name": str(part.get("name")), "input": part.get("input")}
+                        calls.append(call)
+                        with self.cond:
+                            if run == self.run:
+                                self.calls.append(call)
+                                self.cond.notify_all()
+            elif kind == "stream_event" and event.get("type") == "message_delta":
+                if (event.get("delta") or {}).get("stop_reason") == "tool_use" and calls:
+                    self.put(run, ("calls", "\n\n".join(texts), calls))
+                    texts, calls = [], []
+            elif kind == "result":
+                done = True
+                said = data.get("result")
+                if data.get("is_error"):
+                    self.put(run, ("fail", "종료 값 %s, 출력 %s" % (process.wait(), (said if isinstance(said, str) else line)[:200])))
+                else:
+                    self.put(run, ("final", said.strip() if isinstance(said, str) else ""))
+        code = process.wait()
+        if not done:
+            self.put(run, ("fail", "종료 값 %s, 출력 %s" % (code, "".join(other)[:200])))
+
+    def kill(self):
+        with self.cond:
+            self.dead = True
+            process = self.process
+            self.cond.notify_all()
+        if process is not None and process.poll() is None:
+            try:
+                process.kill()
+            except OSError:
+                pass
+
+    # ---- 화면의 요청
+    def next_answer(self, deadline):
+        """화면에 응답할 답 하나. 제한 시간 안에 얻지 못하면 claude 명령을 끝내고 실패한 까닭을 낸다."""
+        with self.cond:
+            while not self.events:
+                left = deadline - time.time()
+                if left <= 0 or self.dead:
+                    break
+                self.cond.wait(left)
+            if self.events:
+                return self.events.pop(0)
+            self.run += 1       # 이 실행이 뒤늦게 내는 줄을 버린다.
+            process = self.process
+        if process is not None and process.poll() is None:
+            process.kill()
+        return ("fail", "제한 시간 %d초 넘김" % BUILDER_SECONDS if not self.dead else "claude 명령을 종료함")
+
+    def answer(self, deadline):
+        """화면의 요청 하나에 응답할 답. 도구를 부른 답을 돌려준 적이 없으면 실패한 호출을 다섯 번째 시도까지 되풀이한다."""
+        attempt = 1
+        while True:
+            event = self.next_answer(deadline)
+            if event[0] != "fail":
+                break
+            sys.stderr.write("실험 LLM 호출 실패 (%s, 시도 %d): %s\n" % (self.model, attempt, event[1]))
+            sys.stderr.flush()
+            if self.handed or self.dead:
+                return ("fail", "도구를 주고받던 claude 명령이 실패했습니다 (%s): %s" % (self.model, event[1]))
+            if attempt >= 공통.TRIES:
+                return ("fail", "실험 LLM 호출이 다섯 번 모두 실패했습니다 (%s)." % self.model)
+            공통.sleep(attempt * 10)
+            attempt += 1
+            deadline = time.time() + BUILDER_SECONDS
+            self.start()
+        if event[0] == "calls":
+            with self.cond:
+                self.handed = True
+                self.waiting = [call["id"] for call in event[2]]
+        return event
+
+    def give(self, results):
+        """화면이 보낸 도구 결과를 붙잡아 둔 호출에 돌려준다. 돌려준 (호출 id, 결과)의 목록을 낸다."""
+        with self.cond:
+            given = [(call_id, results.get(call_id, NO_RESULT)) for call_id in self.waiting]
+            self.results.update(given)
+            self.waiting = []
+            self.cond.notify_all()
+        return given
+
+    # ---- 화면 MCP 서버
+    def tool_result(self, params):
+        """tools/call 하나의 결과. 화면이 도구 결과를 보낼 때까지 기다린다."""
+        meta = params.get("_meta") if isinstance(params.get("_meta"), dict) else {}
+        call_id = meta.get("claudecode/toolUseId")
+        name = TOOL_PREFIX + str(params.get("name"))
+        with self.cond:
+            run = self.run
+            while not self.dead and run == self.run:
+                if call_id is None:
+                    for call in self.calls:
+                        if call["id"] not in self.claimed and call["name"] == name:
+                            call_id = call["id"]
+                            break
+                if call_id is not None:
+                    self.claimed.add(call_id)
+                if call_id is not None and call_id in self.results:
+                    return {"content": [{"type": "text", "text": self.results[call_id]}], "isError": False}
+                self.cond.wait(1)
+        return {"content": [{"type": "text", "text": "claude 명령이 종료되었습니다."}], "isError": True}
+
+    def rpc(self, body):
+        """JSON-RPC 요청 하나. (상태 번호, 응답할 객체 또는 None)을 돌려준다."""
+        try:
+            request = json.loads(body.decode("utf-8"))
+        except ValueError:
+            request = None
+        if not isinstance(request, dict):
+            return 200, {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "JSON-RPC 요청이 아닙니다."}}
+        if "id" not in request:
+            return 202, None        # 알림
+        method = request.get("method")
+        params = request.get("params") if isinstance(request.get("params"), dict) else {}
+        if method == "initialize":
+            result = {"protocolVersion": params.get("protocolVersion") or "2025-03-26", "capabilities": {"tools": {}},
+                      "serverInfo": {"name": MCP_NAME, "version": "1"}}
+        elif method == "tools/list":
+            result = {"tools": self.tools}
+        elif method == "tools/call":
+            result = self.tool_result(params)
+        elif method == "ping":
+            result = {}
+        else:
+            return 200, {"jsonrpc": "2.0", "id": request["id"], "error": {"code": -32601, "message": "없는 요청입니다."}}
+        return 200, {"jsonrpc": "2.0", "id": request["id"], "result": result}
+
+
 class LlmServer:
     """claude 명령을 OpenAI 호환 형식의 주소로 내놓는 HTTP 서버. 웹 페이지 파일도 같은 주소 아래에 내놓는다."""
 
     def __init__(self, page_path, model, log_path):
         self.page_path, self.model, self.log_path = page_path, model, log_path
-        self.posts = 0          # 처리한 POST 요청의 수
-        self.failures = []      # 실험 LLM 호출이 다섯 번 모두 실패한 까닭
+        self.posts = 0          # 처리한 POST /v1/chat/completions 요청의 수
+        self.failures = []      # 실패한 까닭
+        self.relays = {}        # 중계 이름 → 화면 도구 중계
         self.lock = threading.Lock()
         owner = self
 
         class Handler(BaseHTTPRequestHandler):
+            def relay(self):
+                path = self.path.split("?")[0]
+                return owner.relays.get(path[len("/mcp/"):]) if path.startswith("/mcp/") else None
+
             def do_GET(self):
-                if self.path.split("?")[0] != "/":
-                    return self.reply(404, "text/plain; charset=utf-8", "없는 주소입니다.")
+                path = self.path.split("?")[0]
+                if path.startswith("/mcp/"):
+                    return self.reply(405 if self.relay() else 404, TEXT_KIND, "")
+                if path != "/":
+                    return self.reply(404, TEXT_KIND, "없는 주소입니다.")
                 with open(owner.page_path, "rb") as f:
                     self.reply(200, "text/html; charset=utf-8", f.read())
 
+            def do_DELETE(self):
+                self.reply(405 if self.relay() else 404, TEXT_KIND, "")
+
             def do_POST(self):
-                if self.path.split("?")[0] != "/v1/chat/completions":
-                    return self.reply(404, "text/plain; charset=utf-8", "없는 주소입니다.")
+                path = self.path.split("?")[0]
                 body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                if path.startswith("/mcp/"):
+                    relay = self.relay()
+                    if relay is None:
+                        return self.reply(404, TEXT_KIND, "없는 주소입니다.")
+                    status, said = relay.rpc(body)
+                    return self.reply(status, "application/json", "" if said is None else json.dumps(said, ensure_ascii=False))
+                if path != "/v1/chat/completions":
+                    return self.reply(404, TEXT_KIND, "없는 주소입니다.")
                 self.reply(*owner.answer(body))
 
             def reply(self, status, kind, body):
@@ -92,29 +335,83 @@ class LlmServer:
 
     def answer(self, body):
         """POST 요청 하나를 화면의 LLM 요청으로 처리한다. (상태 번호, Content-Type, 응답의 글)을 돌려준다."""
+        arrived = time.time()
+        text, record, message, failed = "", {}, None, None
         try:
-            messages = json.loads(body.decode("utf-8")).get("messages") or []
-            text = "\n\n".join(m["content"] for m in messages if isinstance(m, dict) and isinstance(m.get("content"), str))
-        except (ValueError, AttributeError) as error:
-            text, failed = "", "화면이 보낸 요청을 읽지 못했습니다: %s" % error
+            request = json.loads(body.decode("utf-8"))
+            messages = request.get("messages") or []
+            tools = request.get("tools")
+            text = joined(messages)
+        except (ValueError, AttributeError, TypeError) as error:
+            failed = "화면이 보낸 요청을 읽지 못했습니다: %s" % error
         else:
-            try:
-                # 문답 빌더 구실의 시스템 프롬프트는 빈 글, 실험 입력 글은 화면이 보낸 글 전체
-                said, failed = 공통.call("", text, self.model, BUILDER_SECONDS), None
-            except 공통.ExperimentError as error:
-                failed = str(error)
+            if isinstance(tools, list) and tools:
+                message, failed = self.relayed(messages, tools, text, arrived + BUILDER_SECONDS, record)
+            else:
+                try:
+                    # 문답 빌더 구실의 시스템 프롬프트는 빈 글, 실험 입력 글은 화면이 보낸 글 전체
+                    message = {"choices": [{"message": {"role": "assistant", "content": 공통.call("", text, self.model, BUILDER_SECONDS)}}]}
+                except 공통.ExperimentError as error:
+                    failed = str(error)
+        line = {"입력": text}
+        if "도구 결과" in record:
+            line["도구 결과"] = record["도구 결과"]
+        line["답"] = failed if failed is not None else message["choices"][0]["message"]["content"]
+        if "도구 호출" in record:
+            line["도구 호출"] = record["도구 호출"]
         with self.lock:
             self.posts += 1
             if failed is not None:
                 self.failures.append(failed)
             with open(self.log_path, "a", encoding="utf-8") as f:
-                f.write(json.dumps({"입력": text, "답": failed if failed is not None else said}, ensure_ascii=False) + "\n")
+                f.write(json.dumps(line, ensure_ascii=False) + "\n")
         if failed is not None:
-            return 500, "text/plain; charset=utf-8", failed
-        reply = {"choices": [{"message": {"role": "assistant", "content": said}}]}
-        return 200, "application/json; charset=utf-8", json.dumps(reply, ensure_ascii=False)
+            return 500, TEXT_KIND, failed
+        return 200, JSON_KIND, json.dumps(message, ensure_ascii=False)
+
+    def relayed(self, messages, tools, text, deadline, record):
+        """화면 도구 중계로 요청 하나를 처리한다. (응답할 객체, 실패한 까닭)을 돌려준다."""
+        results = {}
+        for m in messages:
+            if isinstance(m, dict) and m.get("role") == "tool":
+                content = m.get("content")
+                results[str(m.get("tool_call_id"))] = content if isinstance(content, str) else json.dumps(content, ensure_ascii=False)
+        with self.lock:
+            if not results:         # 첫 요청
+                old = list(self.relays.values())
+                relay = Relay("r%d" % (len(self.relays) + 1), self.port, tools, text, self.model)
+                self.relays[relay.name] = relay
+            else:                   # 이어진 요청
+                old = []
+                relay = next((r for r in self.relays.values() if not r.dead and any(i in results for i in r.waiting)), None)
+        if relay is None:
+            return None, NO_RELAY
+        if not results:
+            for other in old:       # 화면이 결과를 돌려주지 않은 claude 명령을 남기지 않는다.
+                other.kill()
+            relay.start()
+        else:
+            record["도구 결과"] = [{"id": call_id, "결과": result} for call_id, result in relay.give(results)]
+        event = relay.answer(deadline)
+        if event[0] == "fail":
+            relay.kill()
+            return None, event[1]
+        if event[0] == "final":
+            return {"choices": [{"message": {"role": "assistant", "content": event[1]}, "finish_reason": "stop"}]}, None
+        record["도구 호출"] = [{"id": c["id"], "이름": self.tool_name(c["name"]), "인자": c["input"]} for c in event[2]]
+        tool_calls = [{"id": c["id"], "type": "function",
+                       "function": {"name": self.tool_name(c["name"]), "arguments": json.dumps(c["input"], ensure_ascii=False)}}
+                      for c in event[2]]
+        return {"choices": [{"message": {"role": "assistant", "content": event[1], "tool_calls": tool_calls},
+                             "finish_reason": "tool_calls"}]}, None
+
+    @staticmethod
+    def tool_name(name):
+        return name[len(TOOL_PREFIX):] if name.startswith(TOOL_PREFIX) else name
 
     def close(self):
+        for relay in list(self.relays.values()):
+            relay.kill()
         self.server.shutdown()
         self.server.server_close()
 

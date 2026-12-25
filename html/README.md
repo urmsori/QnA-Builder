@@ -14,13 +14,14 @@ python3 html/build.py
 - `dist/qna-builder-relay/`와 `dist/qna-builder-relay.zip`: `html/relay`에 있는 중계 프로그램의 파일을 복사한 것입니다. 파일이 없으면 건너뜁니다.
 
 문답 빌더 프롬프트, LLM과 주고받는 글, 파일 이름, 로더의 글은 돌릴 때마다 `definition-tree/tree.py`로 정의 트리에서 읽습니다.
+프롬프트는 둘입니다. Claude 밖 화면은 `구역으로 내는 답`과 그 아래 정의를 뺀 글(`QB_PROMPT`)을, Claude 안 화면은 `도구로 내는 답`을 뺀 글(`QB_PROMPT_IN`, 웹 페이지 파일에만 담음)을 씁니다.
 정의 트리를 고친 뒤에는 이 명령을 다시 돌립니다.
 
 ## 폴더
 
 - `build.py`: HTML 제작 프로그램입니다.
 - `src/`: 문답 빌더 화면의 모양과 동작입니다. 두 빌드 산출물이 같은 파일을 씁니다.
-  - `10_core.js` 문답 빌더 작업과 브라우저 보관, `20_tree.js` 정의 트리와 LLM과 주고받는 글, `30_llm.js` LLM과 MCP와 화면 행동, `40_save.js` 파일과 폴더와 Confluence, `50_view.js` 화면, `60_main.js` 명령과 설정과 시작
+  - `10_core.js` 문답 빌더 작업과 브라우저 보관, `20_tree.js` 정의 트리와 LLM과 주고받는 글, `30_llm.js` LLM과 MCP와 화면의 도구와 화면 행동, `40_save.js` 파일과 폴더와 Confluence, `50_view.js` 화면, `60_main.js` 명령과 설정과 시작
   - `style.css` 꾸밈 규칙, `page.html` 웹 페이지 파일의 틀, `loader.html` 로더의 틀
 - `test/`: 확인 프로그램입니다.
 - `relay/`: 중계 프로그램입니다. 이 폴더의 다른 파일과 따로 만듭니다.

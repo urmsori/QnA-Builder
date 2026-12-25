@@ -1,13 +1,15 @@
-// 문답 진행, LLM과 주고받는 글, LLM 답 읽기, 화면 행동, LLM 연결, MCP, 오류 알림, 자료 붙이기, 점검, Claude 안 화면
+// 문답 진행, LLM과 주고받는 글, 화면의 도구, LLM 답 읽기, 화면 행동, LLM 연결, MCP, 오류 알림, 자료 붙이기, 점검, Claude 안 화면
 const fs = require('fs');
 const path = require('path');
 const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
-const SECTIONS = ['사용자의 자료', '문답', '정의 트리', '고유어 후보', '지금의 빌드 산출물', '정의 트리 점검 도구의 제안', '할 수 있는 행동', '행동의 결과', '사용자의 말'];
-function prompt() {
-  return execFileSync('python3', ['-c', 'import sys\nsys.path.insert(0, "definition-tree")\nimport tree\nsys.stdout.write(tree.attach(tree.read("qna-builder"), tree.subtree(tree.read("qna-builder-html"), "LLM과 주고받는 글")))'], { cwd: ROOT, encoding: 'utf8' });
+const SECTIONS = ['사용자의 자료', '문답', '정의 트리', '고유어 후보', '지금의 빌드 산출물', '정의 트리 점검 도구의 제안', '사용자의 말'];
+const SECTIONS_IN = SECTIONS.slice(0, 6).concat(['할 수 있는 행동', '행동의 결과', '사용자의 말']);
+// 프롬프트: Claude 밖 화면은 구역으로 내는 답과 그 아래 정의를, Claude 안 화면은 도구로 내는 답을 뺀 글
+function prompt(drop) {
+  return execFileSync('python3', ['-c', 'import sys\nsys.path.insert(0, "definition-tree")\nimport tree\nsys.stdout.write(tree.attach(tree.read("qna-builder"), tree.without(tree.subtree(tree.read("qna-builder-html"), "LLM과 주고받는 글"), sys.argv[1])))', drop || '구역으로 내는 답'], { cwd: ROOT, encoding: 'utf8' });
 }
-// LLM 입력에서 프롬프트 뒤의 아홉 구역
+// LLM 입력에서 프롬프트 뒤의 구역들
 function tail(input, promptText) { return input.slice(promptText.replace(/\s+$/, '').length); }
 
 module.exports = {
@@ -22,11 +24,37 @@ module.exports = {
     T.ok('LLM 입력은 문답 빌더 프롬프트와 LLM과 주고받는 글로 시작', input.startsWith(P.replace(/\s+$/, '') + '\n\n===사용자의 자료===\n'), input.slice(0, 80));
     T.ok('프롬프트는 문답 빌더의 정의 트리로 시작', P.startsWith(fs.readFileSync(path.join(ROOT, 'definition-tree/qna-builder/정의_트리.md'), 'utf8').replace(/\s+$/, '')));
     T.has('프롬프트 뒤에 LLM과 주고받는 글', P, 'LLM과 주고받는 글\n');
+    T.ok('Claude 밖 화면의 프롬프트: 도구로 내는 답은 있고 구역으로 내는 답과 그 아래 정의는 없음', P.includes('#### 도구로 내는 답\n') && !/# (구역으로 내는 답|말 구역|정의 구역|고유어 후보 답 구역|행동 구역|빌드 산출물 구역|할 수 있는 행동 구역|행동의 결과 구역)\n/.test(P) && !P.includes('===말==='));
+    T.ok('뺀 정의로 가는 링크는 말만 남김', !/\]\(#(구역으로-내는-답|말-구역|정의-구역|행동-구역)\)/.test(P));
+    input = String(T.reqs('빵집 예약을 정리하고 싶어')[0].body.messages[0].content);
     let t = tail(input, P);
-    T.eq('아홉 구역의 차례', t.match(/^===[^=\n]+===$/gm), SECTIONS.map((s) => '===' + s + '==='));
-    T.eq('빈 구역은 (없음), 구역 사이에 빈 줄 하나, 이번 말도 문답의 끝에', t, '\n\n===사용자의 자료===\n(없음)\n\n===문답===\n사용자: 빵집 예약을 정리하고 싶어\n\n===정의 트리===\n(없음)\n\n===고유어 후보===\n(없음)\n\n===지금의 빌드 산출물===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n\n===할 수 있는 행동===\n- URL 읽기 | 주소 : 이 화면이 읽을 수 있는 주소를 읽는다. 막힌 주소가 많다\n- 정의 트리 점검 : 정의 트리 점검 도구의 제안을 받는다\n- 사용자는 문답에 글을 붙여 넣거나 파일을 붙여 사용자의 자료를 건넬 수 있다\n\n===행동의 결과===\n(없음)\n\n===사용자의 말===\n빵집 예약을 정리하고 싶어\n');
+    T.eq('일곱 구역의 차례', t.match(/^===[^=\n]+===$/gm), SECTIONS.map((s) => '===' + s + '==='));
+    T.eq('빈 구역은 (없음), 구역 사이에 빈 줄 하나, 이번 말도 문답의 끝에', t, '\n\n===사용자의 자료===\n(없음)\n\n===문답===\n사용자: 빵집 예약을 정리하고 싶어\n\n===정의 트리===\n(없음)\n\n===고유어 후보===\n(없음)\n\n===지금의 빌드 산출물===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n\n===사용자의 말===\n빵집 예약을 정리하고 싶어\n');
+    // 화면의 도구와 도구 호출 수행
+    const first = T.reqs('빵집 예약을 정리하고 싶어');
+    T.eq('도구를 부른 답 뒤에 다시 질문', first.length, 2);
+    T.eq('tools의 차례: 정의 쓰기, 고유어 후보, 빌드 산출물, 지금 수행할 수 있는 화면 행동', T.toolNames(first[0]), ['write_definitions', 'suggest_terms', 'write_build_output', 'read_url', 'check_definition_tree']);
+    T.eq('tool_choice를 적지 않음', 'tool_choice' in first[0].body, false);
+    T.eq('도구 하나의 모양', first[0].body.tools.map((x) => [x.type, Object.keys(x), Object.keys(x.function), x.function.parameters.type]), Array(5).fill(['function', ['type', 'function'], ['name', 'description', 'parameters'], 'object']));
+    T.eq('정의 쓰기 도구', T.tool('write_definitions', first[0]), { name: 'write_definitions', description: '이번에 작성하거나 수정한 정의를 정의 트리에 반영한다. 정의를 추가, 수정, 이동, 삭제할 때마다 부른다. 답의 글에만 적은 정의는 반영되지 않는다. 고치지 않은 정의는 넣지 않는다.', parameters: { type: 'object', properties: { definitions: { type: 'array', description: '반영할 정의의 목록. 위 정의를 아래 정의보다 먼저 적는다', items: { type: 'object', properties: {
+      name: { type: 'string', description: '정의 이름. 앞에 #을 붙이지 않는다' },
+      parent: { type: 'string', description: '바로 위 정의의 정의 이름. 새 정의에는 꼭 적는다. 이미 있는 정의를 다른 정의 아래로 옮길 때도 적는다. 최상위 정의에는 적지 않는다' },
+      sentences: { type: 'array', items: { type: 'string' }, description: '이 정의의 정의 문장 전체. 한 항목에 정의 문장 하나. 앞에 - 를 붙이지 않는다. 적으면 이 정의의 정의 문장이 모두 이 목록으로 바뀐다. 생략하면 정의 문장이 그대로 남는다' },
+      delete: { type: 'boolean', description: 'true이면 이 정의 하나를 삭제한다' } }, required: ['name'] } } }, required: ['definitions'] } });
+    T.eq('고유어 후보 도구', T.tool('suggest_terms', first[0]), { name: 'suggest_terms', description: '정의 문장에서 뽑은 고유어를 고유어 후보로 넘긴다. 사용자가 고유어를 뽑으라고 할 때 부른다. 정의 문장에 쓰인 글자 그대로 적는다.', parameters: { type: 'object', properties: { terms: { type: 'array', description: '고유어 후보의 목록', items: { type: 'object', properties: {
+      term: { type: 'string', description: '정의 문장에 쓰인 글자 그대로의 고유어' }, definition: { type: 'string', description: '그 고유어가 쓰인 정의 문장이 속한 정의의 정의 이름' } }, required: ['term'] } } }, required: ['terms'] } });
+    T.eq('빌드 산출물 도구', T.tool('write_build_output', first[0]), { name: 'write_build_output', description: '제작하거나 수정한 빌드 산출물 파일 하나를 넘긴다. 파일이 여럿이면 파일마다 한 번씩 부른다. 같은 파일 이름이 이미 있으면 내용이 바뀐다.', parameters: { type: 'object', properties: { filename: { type: 'string', description: '파일 이름' }, content: { type: 'string', description: '파일의 내용 전체' } }, required: ['filename', 'content'] } });
+    T.eq('화면 행동의 도구: 설명은 풀이, 인자의 뜻은 값', T.tool('read_url', first[0]), { name: 'read_url', description: '이 화면이 읽을 수 있는 주소를 읽는다. 막힌 주소가 많다', parameters: { type: 'object', properties: { url: { type: 'string', description: '주소' } }, required: ['url'] } });
+    T.eq('인자가 없는 도구의 parameters', T.tool('check_definition_tree', first[0]), { name: 'check_definition_tree', description: '정의 트리 점검 도구의 제안을 받는다', parameters: { type: 'object', properties: {} } });
+    const m2 = first[1].body.messages;
+    T.eq('도구를 부른 답과 결과를 messages의 끝에 추가', m2.map((x) => x.role), ['user', 'assistant', 'tool']);
+    T.eq('assistant 글에 content와 tool_calls', [m2[1].content, m2[1].tool_calls.length, m2[1].tool_calls[0].type, m2[1].tool_calls[0].function.name, typeof m2[1].tool_calls[0].function.arguments], ['**빵집 예약**을 최상위 정의로 세웠습니다. 예약은 누가 받나요?', 1, 'function', 'write_definitions', 'string']);
+    T.eq('결과는 tool_call_id가 그 호출의 id인 글', m2[2].tool_call_id, m2[1].tool_calls[0].id);
+    T.eq('정의 쓰기 도구의 결과: 반영한 수, 항목마다 한 일, 이번에 반영한 정의의 점검 제안', m2[2].content, '정의 3개를 반영했습니다.\n- 빵집 예약 | 추가\n- 예약 주문 | 추가\n- 예약 접수 | 추가\n\n정의 트리 점검 도구의 제안\n- 빵집 예약: 가리키는 정의가 없는 링크 (없는-정의)\n- 빵집 예약: 링크가 빠진 정의 이름 (예약 접수)\n- 예약 주문: 링크가 빠진 정의 이름 (빵집 예약)\n- 예약 접수: 링크가 빠진 정의 이름 (예약 주문)');
+    T.ok('다시 물을 때 messages의 첫 글을 새 LLM 입력으로 교체', T.section(String(first[0].body.messages[0].content), '정의 트리') === '(없음)' && T.section(String(m2[0].content), '정의 트리').startsWith('# 빵집 예약\n- 손님이'), T.section(String(m2[0].content), '정의 트리'));
+    T.eq('다시 묻는 LLM 입력도 일곱 구역', tail(String(m2[0].content), P).match(/^===[^=\n]+===$/gm).length, 7);
     let w = await T.work(p);
-    T.eq('정의 반영: 빈 정의 트리의 첫 정의는 최상위 정의, * 는 - 로', w.defs, [[1, '빵집 예약', ['- 손님이 [예약 주문](#예약-주문)을 미리 넣는 일', '- 점원이 예약 접수로 주문을 확인', '- 손님이 없는 정의로 가는 [죽은 말](#없는-정의)을 확인']], [2, '예약 주문', ['- 손님이 받을 날과 빵을 적은 주문', '- 빵집 예약의 시작']], [2, '예약 접수', ['- 점원이 예약 주문을 확인하는 일']]]);
+    T.eq('정의 반영: 빈 정의 트리의 첫 정의는 최상위 정의, 새 정의는 parent의 아래에', w.defs, [[1, '빵집 예약', ['- 손님이 [예약 주문](#예약-주문)을 미리 넣는 일', '- 점원이 예약 접수로 주문을 확인', '- 손님이 없는 정의로 가는 [죽은 말](#없는-정의)을 확인']], [2, '예약 주문', ['- 손님이 받을 날과 빵을 적은 주문', '- 빵집 예약의 시작']], [2, '예약 접수', ['- 점원이 예약 주문을 확인하는 일']]]);
     T.eq('문답에 기록', w.turns, [{ who: 'user', text: '빵집 예약을 정리하고 싶어' }, { who: 'builder', text: '**빵집 예약**을 최상위 정의로 세웠습니다. 예약은 누가 받나요?' }]);
     T.eq('사용자의 말은 오른쪽 상자', await p.$eval('#qb .qb-user', (e) => [e.textContent, getComputedStyle(e).alignSelf.replace(/^.*-/, '')]), ['빵집 예약을 정리하고 싶어', 'end']);
     T.eq('문답 빌더의 말은 이름 아래', await T.texts(p, '#qb .qb-builder > *'), ['문답 빌더', '빵집 예약을 최상위 정의로 세웠습니다. 예약은 누가 받나요?']);
@@ -40,11 +68,13 @@ module.exports = {
     // 고유어 후보 받기와 생각 걸러 내기
     await p.click(T.btn('고유어를 뽑아봐')); await T.idle(p);
     T.eq('빠른 말은 그대로 보냄', T.said(), '고유어를 뽑아봐');
-    input = T.lastInput();
+    input = String(T.reqs('고유어를 뽑아봐')[0].body.messages[0].content);
+    T.eq('고유어 후보 도구의 결과', T.results(), ['고유어 후보 3개를 받았습니다. 받지 않은 말은 음 사용자가 고유어를 뽑으라고 했으니 생각해 보면 이 정의 문장에는 여러 낱말이 있다, 없는 낱말, 예약 주문입니다. 정의 문장에 글자 그대로 쓰인 서른 글자 이하의 새 말만 받습니다.']);
+    T.eq('다시 묻는 LLM 입력의 고유어 후보 구역', T.section(T.lastInput(), '고유어 후보'), '받을 날 | 예약 주문\n점원 | 예약 접수\n손님 |');
     T.eq('정의 트리 구역', T.section(input, '정의 트리'), '# 빵집 예약\n- 손님이 [예약 주문](#예약-주문)을 미리 넣는 일\n- 점원이 예약 접수로 주문을 확인\n- 손님이 없는 정의로 가는 [죽은 말](#없는-정의)을 확인\n\n## 예약 주문\n- 손님이 받을 날과 빵을 적은 주문\n- 빵집 예약의 시작\n\n## 예약 접수\n- 점원이 예약 주문을 확인하는 일');
     T.eq('문답 구역', T.section(input, '문답'), '사용자: 빵집 예약을 정리하고 싶어\n\n문답 빌더: **빵집 예약**을 최상위 정의로 세웠습니다. 예약은 누가 받나요?\n\n사용자: 고유어를 뽑아봐');
     w = await T.work(p);
-    T.eq('고유어 후보: 정의 문장에 글자 그대로 쓰인 것만, 서른 글자까지, 정의 이름 제외, (없음) 제외, 없는 정의 이름은 비움', w.cands, [['받을 날', '예약 주문'], ['점원', '예약 접수'], ['손님', '']]);
+    T.eq('고유어 후보: 정의 문장에 글자 그대로 쓰인 것만, 서른 글자까지, 정의 이름 제외, 없는 정의 이름은 비움', w.cands, [['받을 날', '예약 주문'], ['점원', '예약 접수'], ['손님', '']]);
     T.eq('생각은 문답에 넣지 않음', w.turns[3].text, '고유어 후보를 뽑았습니다.');
     T.eq('고유어 후보가 늘면 고유어 후보 탭', await p.getAttribute('#qb [data-k=btab-cands]', 'aria-selected'), 'true');
     T.eq('고유어 후보 탭의 이름', await T.text(p, '#qb [data-k=btab-cands]'), '고유어 후보 3');
@@ -54,17 +84,24 @@ module.exports = {
     await T.shot(p, 'llm_02_cands');
     await p.click('#qb [data-k=cdrop-2]');
     T.eq('버리기', (await T.work(p)).cands.length, 2);
+    T.srv.state.llm.length = 0;
     await p.click(T.btn('고유어를 뽑아봐')); await T.idle(p);
-    T.eq('고유어 후보 구역', T.section(T.lastInput(), '고유어 후보'), '받을 날 | 예약 주문\n점원 | 예약 접수');
+    T.eq('고유어 후보 구역', T.section(String(T.srv.state.llm[0].body.messages[0].content), '고유어 후보'), '받을 날 | 예약 주문\n점원 | 예약 접수');
+    T.has('이미 고유어 후보인 말은 받지 않은 말로', T.results()[0], '고유어 후보 1개를 받았습니다. 받지 않은 말은 받을 날, 점원, ');
     T.eq('이미 고유어 후보인 고유어는 제외', (await T.work(p)).cands, [['받을 날', '예약 주문'], ['점원', '예약 접수'], ['손님', '']]);
 
     // 따로 온 생각과 답에 섞인 생각, 진행 표시
     await p.fill('#qb .qb-say', '생각을 섞어 답해 줘'); await p.press('#qb .qb-say', 'Enter');
     T.eq('기다리는 동안 멈추기 단추', await T.text(p, '#qb .qb-send'), '멈추기');
-    const seen = await p.evaluate(() => new Promise((res) => { const got = new Set(); const t = setInterval(() => { const e = document.querySelector('#qb .qb-prog, #qb .qb-wait'); if (e) got.add(e.textContent.replace(/\d+초/, 'N초').replace(/ · .*/, ' · ')); if (document.querySelector('#qb .qb-send').textContent === '보내기') { clearInterval(t); res(Array.from(got)); } }, 3); }));
+    const seen = await p.evaluate(() => new Promise((res) => { const got = new Set(); window.__full = new Set(); const t = setInterval(() => { const e = document.querySelector('#qb .qb-prog, #qb .qb-wait'); if (e) { window.__full.add(e.textContent); got.add(e.textContent.replace(/\d+초/, 'N초').replace(/ · .*/, ' · ')); } if (document.querySelector('#qb .qb-send').textContent === '보내기') { clearInterval(t); res(Array.from(got)); } }, 3); }));
     T.ok('진행 표시: 생각하고 있습니다', seen.includes('생각하고 있습니다 · '), seen);
-    T.ok('진행 표시: 정의를 작성하고 있습니다', seen.includes('정의를 작성하고 있습니다 · '), seen);
+    T.ok('진행 표시: 정의를 작성하고 있습니다 · 정의 이름 (N개째)', seen.includes('정의를 작성하고 있습니다 · '), seen);
+    T.ok('진행 표시: 첫 name이 다 오기 전', seen.includes('정의를 작성하고 있습니다'), seen);
     T.ok('진행 표시: 답을 받고 있습니다', seen.includes('답을 받고 있습니다'), seen);
+    const full = await p.evaluate(() => Array.from(window.__full));
+    T.ok('정의 이름은 마지막으로 다 온 name, N은 다 온 name의 수', full.includes('정의를 작성하고 있습니다 · 예약 접수 (1개째)'), full);
+    T.ok('도구 호출이 여럿이면 앞선 호출에서 센 수를 합산', full.includes('정의를 작성하고 있습니다 · 예약 주문 (2개째)') && full.includes('정의를 작성하고 있습니다 · 빵집 예약 (3개째)'), full);
+    T.eq('정의 문장 없이 온 정의는 그대로', T.results(), ['정의 1개를 반영했습니다.\n- 예약 접수 | 정의 문장 교체', '정의 2개를 반영했습니다.\n- 예약 주문 | 그대로\n- 빵집 예약 | 그대로\n\n정의 트리 점검 도구의 제안\n- 빵집 예약: 가리키는 정의가 없는 링크 (없는-정의)\n- 빵집 예약: 링크가 빠진 정의 이름 (예약 접수)\n- 예약 주문: 링크가 빠진 정의 이름 (빵집 예약)']);
     w = await T.work(p);
     T.eq('생각을 뺀 답', w.turns[w.turns.length - 1].text, '생각을 걸러 낸 답입니다.');
     T.eq('이미 있는 정의에 정의 문장이 함께 오면 정의 문장 전체를 교체', w.defs[2], [2, '예약 접수', ['- 점원이 [예약 주문](#예약-주문)을 확인하는 일', '- 점원이 받을 날을 장부에 기록']]);
@@ -74,16 +111,17 @@ module.exports = {
 
     // 화면 행동
     await T.say(p, '주소를 읽어 줘');
-    T.eq('보내기 한 번에 두 번 질문', T.srv.state.llm.filter((r) => T.section(String(r.body.messages[0].content), '사용자의 말') === '주소를 읽어 줘').length, 2);
+    T.eq('보내기 한 번에 두 번 질문', T.reqs('주소를 읽어 줘').length, 2);
     input = T.lastInput();
     const n = (await T.work(p)).mats[0][1].length;
-    T.eq('행동의 결과 구역', T.section(input, '행동의 결과'), '행동: URL 읽기 | http://localhost:8820/doc.html\n결과: 읽어서 사용자의 자료 「http://localhost:8820/doc.html」에 넣었습니다 (' + n + '자).\n\n행동: URL 읽기 | ftp://x/y\n결과: http와 https 주소만 읽습니다.\n\n행동: 없는 행동 | 값\n결과: 그런 행동이 없습니다.\n\n행동: 정의 트리 점검\n결과: 정의 3, 정의 문장 7, 제안 3\n- 빵집 예약: 가리키는 정의가 없는 링크 (없는-정의)\n- 빵집 예약: 링크가 빠진 정의 이름 (예약 접수)\n- 예약 주문: 링크가 빠진 정의 이름 (빵집 예약)');
+    T.eq('화면 행동의 결과를 도구 호출 수행의 결과로', T.results(), ['읽어서 사용자의 자료 「http://localhost:8820/doc.html」에 넣었습니다 (' + n + '자).', 'http와 https 주소만 읽습니다.', '그런 이름의 도구가 없습니다.', '정의 3, 정의 문장 7, 제안 3\n- 빵집 예약: 가리키는 정의가 없는 링크 (없는-정의)\n- 빵집 예약: 링크가 빠진 정의 이름 (예약 접수)\n- 예약 주문: 링크가 빠진 정의 이름 (빵집 예약)']);
+    T.eq('Claude 밖 화면의 LLM 입력에는 행동의 구역이 없음', [T.section(input, '할 수 있는 행동'), T.section(input, '행동의 결과')], [null, null]);
     w = await T.work(p);
     T.eq('읽은 글을 사용자의 자료에: 스크립트와 꾸밈 규칙을 뺀 글', w.mats[0][0], 'http://localhost:8820/doc.html');
     T.ok('읽은 글', w.mats[0][1].includes('예약은 전날 오후 6시까지 받는다.') && !/숨긴글|color/.test(w.mats[0][1]), w.mats[0][1]);
     T.eq('사용자의 자료 구역', T.section(input, '사용자의 자료'), '자료 이름: http://localhost:8820/doc.html\n' + w.mats[0][1].replace(/\s+$/, ''));
-    T.eq('말 구역들을 빈 줄로 이어 말 하나로', w.turns[w.turns.length - 1].text, '주소를 읽어 보겠습니다.\n\n읽은 글에 따르면 예약은 전날 오후 6시까지 받습니다.');
-    T.eq('행동의 알림 글', (await T.notes(p)).slice(-4), ['행동: URL 읽기 http://localhost:8820/doc.html', '행동: URL 읽기 ftp://x/y', '행동: 없는 행동 값', '행동: 정의 트리 점검']);
+    T.eq('LLM의 말들을 빈 줄로 이어 말 하나로', w.turns[w.turns.length - 1].text, '주소를 읽어 보겠습니다.\n\n읽은 글에 따르면 예약은 전날 오후 6시까지 받습니다.');
+    T.eq('행동의 알림 글', (await T.notes(p)).slice(-3), ['행동: URL 읽기 http://localhost:8820/doc.html', '행동: URL 읽기 ftp://x/y', '행동: 정의 트리 점검']);
     T.ok('알림 글은 가운데의 작고 흐린 글씨', await p.$eval('#qb .qb-note', (e) => { const c = getComputedStyle(e); return c.textAlign === 'center' && parseFloat(c.fontSize) < 13; }));
     T.eq('사용자의 자료 수와 이름', [await T.text(p, '#qb .qb-matn'), await p.$eval('#qb .qb-chip', (e) => e.title)], ['사용자의 자료 1', 'http://localhost:8820/doc.html (' + n + '자)']);
     T.ok('알림 글은 문답과 LLM 입력에 넣지 않음', !input.includes('행동: URL 읽기 http') && !w.turns.some((x) => x.text.startsWith('행동:')));
@@ -91,17 +129,26 @@ module.exports = {
     T.eq('×로 자료를 제외', (await T.work(p)).mats.length, 0);
 
     T.srv.state.llm.length = 0;
+    let notes0 = (await T.notes(p)).length;
     await T.say(p, '행동을 되풀이해 줘');
     T.eq('보내기 한 번에 여덟 번까지 질문', T.srv.state.llm.length, 8);
-    T.eq('여덟 번째에도 행동이 있으면', (await T.notes(p)).pop(), '행동을 여덟 번 되풀이해 멈췄습니다.');
+    T.eq('여덟 번째 답의 도구 호출까지 수행한 뒤 다시 묻지 않고 알림 글', (await T.notes(p)).slice(notes0), Array(8).fill('행동: 정의 트리 점검').concat(['행동을 여덟 번 되풀이해 멈췄습니다.']));
     w = await T.work(p);
-    T.eq('받은 말 구역이 없으면', w.turns[w.turns.length - 1].text, '정의 트리를 고쳤습니다.');
-    T.eq('결과를 모두 차례대로 유지', (T.section(T.lastInput(), '행동의 결과').match(/^행동: /gm) || []).length, 7);
+    T.eq('받은 LLM의 말이 없으면', w.turns[w.turns.length - 1].text, '정의 트리를 고쳤습니다.');
+    T.eq('결과를 모두 차례대로 유지', T.srv.state.llm[7].body.messages.map((x) => x.role).join(' '), 'user' + ' assistant tool'.repeat(7));
+    // 화면 행동은 LLM 답 하나에서 여덟 개까지, 꼭 있어야 하는 인자, JSON이 아닌 인자
+    notes0 = (await T.notes(p)).length;
+    await T.say(p, '도구로: ' + Array(9).fill('check_definition_tree {}').join(' ;; ') + ' ;; read_url {} ;; read_url {틀린 ;; write_build_output {"filename":"a.txt"} ;; check_definition_tree ;; read_folder_file {"path":"x"}');
+    let r = T.results();
+    T.eq('아홉째부터의 화면 행동 도구 호출', [r.slice(0, 8).every((x) => x.startsWith('정의 3, 정의 문장 7, 제안 3')), r[8], (await T.notes(p)).slice(notes0).length], [true, '한 번에 여덟 개까지만 수행합니다.', 8]);
+    T.eq('꼭 있어야 하는 인자가 빠짐, 인자가 JSON이 아님, 인자의 글이 비면 빈 객체, 지금 수행할 수 없는 화면 행동의 도구', r.slice(9), ['url 값이 없습니다.', '도구에 넘긴 값이 JSON이 아닙니다.', 'content 값이 없습니다.', '한 번에 여덟 개까지만 수행합니다.', '그런 이름의 도구가 없습니다.']);
+    T.eq('tool_calls와 함께 온 답의 글도 LLM의 말', (await T.work(p)).turns.pop().text, '도구를 부릅니다.\n\n도구를 마쳤습니다.');
 
     // 빌드 산출물 받기
     await T.say(p, '빌드 산출물을 제작해 줘');
+    T.eq('빌드 산출물 도구의 결과', T.results(), ['빌드 산출물 「예약_안내.md」을 받았습니다 (27자).', '빌드 산출물 「규칙.txt」을 받았습니다 (11자).', '파일 이름이나 내용이 비어 받지 못했습니다.']);
     w = await T.work(p);
-    T.eq('빌드 산출물', w.outs, [['예약_안내.md', '# 예약 안내\n\n===말===\n이 줄도 내용이다\n'], ['규칙.txt', '전날 오후 6시까지\n']]);
+    T.eq('빌드 산출물: 파일 이름의 앞뒤 표시를 떼고, 감싼 백틱 줄을 떼고, 끝에 줄바꿈 하나만', w.outs, [['예약_안내.md', '# 예약 안내\n\n===말===\n이 줄도 내용이다\n'], ['규칙.txt', '전날 오후 6시까지\n']]);
     T.eq('빌드 산출물을 받으면 빌드 산출물 탭', [await p.getAttribute('#qb [data-k=tab-outs]', 'aria-selected'), await T.text(p, '#qb [data-k=tab-outs]')], ['true', '빌드 산출물 2']);
     T.eq('빌드 산출물마다 파일 이름, 내보내기, 삭제, 내용', await p.$$eval('#qb .qb-out', (a) => Array.from(a[1].querySelectorAll('.qb-outname, button, .qb-pre')).map((c) => c.textContent)), ['규칙.txt', '내보내기', '삭제', '전날 오후 6시까지\n']);
     T.ok('내용은 폭이 같은 글씨로 화면 높이의 60%까지', await p.$eval('#qb .qb-pre', (e) => { const c = getComputedStyle(e); return /mono/i.test(c.fontFamily) && Math.abs(parseFloat(c.maxHeight) - 0.6 * 820) < 1; }));
@@ -111,8 +158,9 @@ module.exports = {
     await p.click('#qb [data-k=oexp-0]');
     const d = await dl;
     T.eq('빌드 산출물 내보내기', [await T.dlName(p), fs.readFileSync(await d.path(), 'utf8')], ['예약_안내.md', '# 예약 안내\n\n===말===\n이 줄도 내용이다\n']);
+    T.srv.state.llm.length = 0;
     await T.say(p, '빌드 산출물을 제작해 줘');
-    T.has('지금의 빌드 산출물 구역', T.lastInput(), '\n\n===지금의 빌드 산출물===\n파일 이름: 예약_안내.md\n# 예약 안내\n\n===말===\n이 줄도 내용이다\n\n파일 이름: 규칙.txt\n전날 오후 6시까지\n\n===정의 트리 점검 도구의 제안===\n');
+    T.has('지금의 빌드 산출물 구역', String(T.srv.state.llm[0].body.messages[0].content), '\n\n===지금의 빌드 산출물===\n파일 이름: 예약_안내.md\n# 예약 안내\n\n===말===\n이 줄도 내용이다\n\n파일 이름: 규칙.txt\n전날 오후 6시까지\n\n===정의 트리 점검 도구의 제안===\n');
     T.eq('같은 파일 이름은 내용을 교체', (await T.work(p)).outs.length, 2);
     await p.click('#qb [data-k=odel-0]');
     T.eq('삭제', (await T.work(p)).outs.map((o) => o[0]), ['규칙.txt']);
@@ -120,27 +168,97 @@ module.exports = {
     T.eq('빌드 산출물이 없을 때의 글', await T.text(p, '#qb .qb-outs .qb-none'), '아직 빌드 산출물이 없습니다. 문답에서 만들 것을 말하거나 명령 창에서 빌드 산출물 제작을 고르세요. 가져오기로 파일을 넣을 수도 있습니다.');
     await p.click('#qb [data-k=tab-tree]');
 
-    // 구역 줄이 없는 답, 옮기기, 정의로 세우기, 삭제
+    // 도구 호출 없이 글만 온 답, 옮기기, 정의로 세우기, 삭제
+    T.srv.state.llm.length = 0;
     await T.say(p, '구역 없이 답해 줘');
     w = await T.work(p);
-    T.eq('===가 없으면 답 전체가 말', w.turns[w.turns.length - 1].text, '구역 줄 없이 답합니다. [정의 트리](#정의-트리)를 보세요.');
+    T.eq('tool_calls가 없으면 답의 글을 LLM의 말로 받고 다시 묻지 않음', [w.turns[w.turns.length - 1].text, T.srv.state.llm.length], ['구역 줄 없이 답합니다. [정의 트리](#정의-트리)를 보세요.', 1]);
     T.eq('문답 빌더의 말에 든 링크는 가리키는 말만', (await T.texts(p, '#qb .qb-builder .qb-msgtext')).pop(), '구역 줄 없이 답합니다. 정의 트리를 보세요.');
     await p.click('#qb [data-k=btab-cands]');
     await p.click('#qb [data-k=cup-0]'); await T.idle(p);
     T.eq('정의로 세우기', T.said(), '고유어 후보 「받을 날」를 정의로 세워 줘.');
     w = await T.work(p);
     T.eq('새 정의는 낸 바로 위 정의의 아래 정의들 맨 뒤에, 다음 정의 트리 레벨로', w.defs.map((x) => [x[0], x[1]]), [[1, '빵집 예약'], [2, '예약 주문'], [3, '받을 날'], [2, '예약 접수']]);
-    T.eq('정의 이름만 온 정의의 정의 문장은 그대로', w.defs[1][2].length, 2);
     T.eq('정의로 선 고유어를 고유어 후보에서 제외', w.cands.map((c) => c[0]), ['점원', '손님']);
     await T.say(p, '예약 주문을 옮겨 줘');
     w = await T.work(p);
     T.eq('이미 있는 정의를 다른 정의의 아래에 내면 아래 정의와 함께 이동', w.defs.map((x) => [x[0], x[1]]), [[1, '빵집 예약'], [2, '예약 접수'], [3, '예약 주문'], [4, '받을 날']]);
+    T.eq('옮긴 정의의 정의 문장은 그대로, 결과는 이동', [w.defs[2][2].length, T.results()[0].split('\n').slice(0, 2)], [2, ['정의 1개를 반영했습니다.', '- 예약 주문 | 이동']]);
     await T.say(p, '지워 줘');
     w = await T.work(p);
-    T.eq('(삭제): 그 정의 하나만 삭제하고 최상위 정의는 유지', w.defs.map((x) => [x[0], x[1]]), [[1, '빵집 예약'], [2, '예약 주문'], [3, '받을 날']]);
+    T.eq('delete: 그 정의 하나만 삭제하고 최상위 정의는 유지', w.defs.map((x) => [x[0], x[1]]), [[1, '빵집 예약'], [2, '예약 주문'], [3, '받을 날']]);
+    T.eq('삭제의 결과', T.results(), ['정의 2개를 반영했습니다.\n- 예약 접수 | 삭제\n- 빵집 예약 | 그대로']);
     await p.click(T.btn('되돌리기'));
     T.eq('되돌리기의 까닭은 사용자가 보낸 말의 앞부분', [(await T.notes(p)).pop(), (await T.work(p)).defs.length], ['되돌렸습니다: 지워 줘', 4]);
     await T.done(p, '보내기');
+  },
+
+  async '정의 쓰기 도구와 약한 모델의 실수 받아 주기'(browser, T) {
+    for (const stream of [true, false]) {
+      const tag = stream ? '조금씩 받기' : '한 번에 받기';
+      const p = await T.open(browser, { cfg: { stream }, work: T.TREE });
+      const defs = async () => (await T.work(p)).defs;
+      const write = async (list) => { await T.say(p, '도구로: write_definitions ' + JSON.stringify({ definitions: list })); return T.results()[0]; };
+      // 추가
+      let r = await write([{ name: '예약 확정', parent: '예약 접수', sentences: ['점원이 손님에게 예약을 알리는 일', '예약 접수의 끝'] }, { name: '확정 문자', parent: '예약 확정', sentences: ['점원이 보내는 문자'] }]);
+      T.eq(tag + ' 추가: parent의 정의를 앞선 항목까지 반영한 정의 트리에서 탐색', [(await defs()).map((d) => [d[0], d[1]]), r.split('\n').slice(0, 3)], [[[1, '빵집 예약'], [2, '예약 주문'], [2, '예약 접수'], [3, '예약 확정'], [4, '확정 문자']], ['정의 2개를 반영했습니다.', '- 예약 확정 | 추가', '- 확정 문자 | 추가']]);
+      T.has(tag + ' 이번에 반영한 정의의 점검 제안만', r, '\n\n정의 트리 점검 도구의 제안\n- 예약 확정: 어느 정의 문장에도 쓰이지 않은 정의 이름\n- 예약 확정: 링크가 빠진 정의 이름 (예약 접수)\n- 확정 문자: 어느 정의 문장에도 쓰이지 않은 정의 이름');
+      T.ok(tag + ' 반영하지 않은 정의의 점검 제안은 제외', !r.includes('- 빵집 예약:'), r);
+      // 정의 문장 교체
+      r = await write([{ name: '확정 문자', sentences: ['점원이 예약 확정에 보내는 문자', '손님이 받는 문자'] }]);
+      T.eq(tag + ' 정의 문장 교체', [(await defs())[4][2], r.split('\n')[1]], [['- 점원이 예약 확정에 보내는 문자', '- 손님이 받는 문자'], '- 확정 문자 | 정의 문장 교체']);
+      r = await write([{ name: '확정 문자', sentences: ['점원이 예약 확정에 보내는 문자', '손님이 받는 문자'] }, { name: '예약 주문', sentences: [] }]);
+      T.eq(tag + ' 같은 정의 문장과 빈 sentences는 그대로', r.split('\n').slice(0, 3), ['정의 2개를 반영했습니다.', '- 확정 문자 | 그대로', '- 예약 주문 | 그대로']);
+      // 이동
+      r = await write([{ name: '예약 확정', parent: '예약 주문', sentences: ['점원이 손님에게 예약을 알리는 일'] }]);
+      T.eq(tag + ' 이동: 아래 정의와 함께 새 바로 위 정의의 아래 정의들 맨 뒤로, 한 일을 , 로 이음', [(await defs()).map((d) => [d[0], d[1]]), r.split('\n')[1]], [[[1, '빵집 예약'], [2, '예약 주문'], [3, '예약 확정'], [4, '확정 문자'], [2, '예약 접수']], '- 예약 확정 | 정의 문장 교체, 이동']);
+      r = await write([{ name: '예약 주문', parent: '확정 문자' }, { name: '빵집 예약', parent: '예약 접수' }, { name: '예약 확정', parent: '예약 주문' }]);
+      T.eq(tag + ' 자기 아래 정의의 밑으로 가라는 정의와 최상위 정의와 이미 그 아래에 있는 정의는 제자리', [(await defs()).map((d) => d[1]), r.split('\n').slice(1, 4)], [['빵집 예약', '예약 주문', '예약 확정', '확정 문자', '예약 접수'], ['- 예약 주문 | 그대로', '- 빵집 예약 | 그대로', '- 예약 확정 | 그대로']]);
+      // 못 찾는 parent
+      r = await write([{ name: '예약 장부', parent: '없는 정의', sentences: ['점원이 적는 장부'] }, { name: '받을 날', parent: '어디', sentences: ['손님이 빵을 받는 날'] }, { name: '예약 접수', parent: '없는 위' }, { name: '빵집 예약', parent: '없는 위' }]);
+      T.eq(tag + ' 못 찾는 parent: 바로 위 정의 없이 온 정의로 처리하고 줄 끝에 놓은 자리를 알림', r.split('\n').slice(0, 5), ['정의 4개를 반영했습니다.', '- 예약 장부 | 추가 | 바로 위 정의 「없는 정의」이 없어 「빵집 예약」 아래에 둠', '- 받을 날 | 추가 | 바로 위 정의 「어디」이 없어 「예약 주문」 아래에 둠', '- 예약 접수 | 그대로 | 바로 위 정의 「없는 위」이 없어 「빵집 예약」 아래에 둠', '- 빵집 예약 | 그대로']);
+      T.eq(tag + ' 바로 위 정의 없이 온 새 정의: 그 정의 이름을 쓴 첫 정의의 아래, 없으면 최상위 정의의 아래', (await defs()).map((d) => [d[0], d[1]]), [[1, '빵집 예약'], [2, '예약 주문'], [3, '예약 확정'], [4, '확정 문자'], [3, '받을 날'], [2, '예약 접수'], [2, '예약 장부']]);
+      // 삭제
+      r = await write([{ name: '예약 확정', delete: true }, { name: '빵집 예약', delete: true }, { name: '없는 것', delete: true }]);
+      T.eq(tag + ' 삭제: 그 정의 하나만 삭제하고 아래 정의는 한 레벨 위로, 최상위 정의는 유지', [(await defs()).map((d) => [d[0], d[1]]), r], [[[1, '빵집 예약'], [2, '예약 주문'], [3, '확정 문자'], [3, '받을 날'], [2, '예약 접수'], [2, '예약 장부']], '정의 3개를 반영했습니다.\n- 예약 확정 | 삭제\n- 빵집 예약 | 그대로\n- 없는 것 | 그대로']);
+      // 약한 모델의 흔한 실수
+      await T.say(p, '도구로: write_definitions ' + JSON.stringify({ definitions: { name: '## 실수 하나 ', parent: ' # 예약 접수', sentences: '- 첫 줄\n* 둘째 줄\n\n셋째 줄\n-\n' } }) +
+        ' ;; write_definitions ' + JSON.stringify({ definitions: [{ name: '', sentences: ['이름 없음'] }, { sentences: ['이름 없음'] }, '글', { name: '#실수 둘', parent: '#실수 하나', sentences: ['- 넷째 줄', '', '   ', '* 다섯째 줄'] }] }) +
+        ' ;; write_definitions {틀린 ;; write_definitions {} ;; write_definitions {"definitions":[]} ;; write_definitions {"definitions":[{"name":"  "}]}' +
+        ' ;; write_definitions ' + JSON.stringify({ definitions: JSON.stringify([{ name: '실수 셋', parent: '실수 둘', sentences: ['글로 온 목록'] }]) }) +
+        ' ;; write_definitions ' + JSON.stringify([{ name: '실수 넷', parent: '실수 셋', delete: 'true' }, { name: '실수 다섯', parent: '실수 셋' }]));
+      r = T.results();
+      const d = await defs();
+      T.eq(tag + ' definitions가 object 하나, sentences가 글 하나, #와 앞뒤 빈칸, - 와 * , 빈 정의 문장', [d.filter((x) => x[1] === '실수 하나')[0], r[0].split('\n').slice(0, 2)], [[3, '실수 하나', ['- 첫 줄', '- 둘째 줄', '- 셋째 줄']], ['정의 1개를 반영했습니다.', '- 실수 하나 | 추가']]);
+      T.eq(tag + ' name이 빈 항목은 건너뜀', [d.filter((x) => x[1] === '실수 둘')[0], r[1].split('\n').slice(0, 5)], [[4, '실수 둘', ['- 넷째 줄', '- 다섯째 줄']], ['정의 1개를 반영했습니다.', '- (정의 이름 없음) | 건너뜀', '- (정의 이름 없음) | 건너뜀', '- (정의 이름 없음) | 건너뜀', '- 실수 둘 | 추가']]);
+      T.eq(tag + ' JSON이 아닌 인자, 빠진 definitions, 반영한 항목이 없음', r.slice(2, 6), ['도구에 넘긴 값이 JSON이 아닙니다.', 'definitions 값이 없습니다.', '반영한 정의가 없습니다. definitions의 항목마다 name을 적어 주세요.', '반영한 정의가 없습니다. definitions의 항목마다 name을 적어 주세요.']);
+      T.eq(tag + ' (스스로 정함) JSON 글로 온 목록과 목록만 온 인자도 수신', [d.filter((x) => /실수 (셋|넷|다섯)/.test(x[1])).map((x) => [x[0], x[1]]), r[7].split('\n').slice(0, 3)], [[[5, '실수 셋'], [6, '실수 다섯']], ['정의 2개를 반영했습니다.', '- 실수 넷 | 그대로', '- 실수 다섯 | 추가']]);
+      // 정의 트리 레벨 6을 넘는 정의, 6만 자
+      await T.say(p, '긴 결과를 내 줘'); r = T.results()[0];
+      T.eq(tag + ' 정의 트리 레벨 6까지, 결과는 6만 자까지', [(await defs()).filter((x) => x[1] === '일곱째')[0][0], r.length], [6, 60000]);
+      await T.done(p, '정의 쓰기 도구 (' + tag + ')');
+    }
+    // 빈 정의 트리, 고유어로 선 정의, 방금 수정한 정의
+    const p = await T.open(browser, { edit: true });
+    await T.say(p, '도구로: write_definitions ' + JSON.stringify({ definitions: [{ name: '없는 것', delete: true }, { name: '첫 정의', parent: '없는 위', sentences: ['손님이 낱말 하나를 확인'] }, { name: '둘째 정의', sentences: ['첫 정의의 한 부분'] }] }) + ' ;; suggest_terms ' + JSON.stringify({ terms: { term: '낱말 하나' } }) + ' ;; suggest_terms ' + JSON.stringify({ terms: ['손님', { definition: '첫 정의' }] }) + ' ;; suggest_terms {}');
+    T.eq('빈 정의 트리의 처음 온 정의는 최상위 정의, 고유어 후보 도구의 실수 받아 주기', T.results(), ['정의 3개를 반영했습니다.\n- 없는 것 | 그대로\n- 첫 정의 | 추가\n- 둘째 정의 | 추가\n\n정의 트리 점검 도구의 제안\n- 둘째 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름\n- 둘째 정의: 링크가 빠진 정의 이름 (첫 정의)', '고유어 후보 1개를 받았습니다.', '고유어 후보 1개를 받았습니다.', 'terms 값이 없습니다.']);
+    let w = await T.work(p);
+    T.eq('정의와 고유어 후보', [w.defs.map((x) => [x[0], x[1]]), w.cands], [[[1, '첫 정의'], [2, '둘째 정의']], [['낱말 하나', ''], ['손님', '']]]);
+    T.eq('추가하거나 고친 정의를 방금 수정한 정의로 표시', await T.count(p, '#qb .qb-def.qb-recent'), 2);
+    T.eq('고유어 후보가 늘면 고유어 후보 탭', await p.getAttribute('#qb [data-k=btab-cands]', 'aria-selected'), 'true');
+    await T.say(p, '도구로: write_definitions ' + JSON.stringify({ definitions: [{ name: '낱말 하나', parent: '첫 정의', sentences: ['손님이 확인하는 낱말'] }] }));
+    T.eq('정의로 선 고유어를 고유어 후보에서 제외', (await T.work(p)).cands, [['손님', '']]);
+
+    // 도구 호출 없이 글에 구역 줄이 든 답
+    T.srv.state.llm.length = 0;
+    const notes0 = (await T.notes(p)).length;
+    await T.say(p, '구역으로 답해 줘');
+    w = await T.work(p);
+    T.eq('글에 구역 줄이 든 답은 구역 답 읽기로 수신', [w.turns.pop().text, w.defs.filter((x) => x[1] === '구역 정의'), w.cands, w.outs], ['구역으로 답합니다.\n\n둘째 말입니다.', [[2, '구역 정의', ['- 구역으로 온 정의 문장', '- 손님이 구역 낱말을 확인']]], [['손님', ''], ['구역 낱말', '구역 정의']], [['구역.txt', '구역으로 온 내용\n']]]);
+    T.eq('Claude 밖 화면은 답의 글에 든 행동 구역을 수행하지 않고 다시 묻지도 않음', [T.srv.state.llm.length, (await T.notes(p)).length - notes0, w.mats.length], [1, 0, 0]);
+    await T.say(p, '행동 구역만 내 줘');
+    T.eq('(스스로 정함) 말, 정의, 고유어 후보, 빌드 산출물의 구역 줄이 없는 글은 그대로 LLM의 말', (await T.work(p)).turns.pop().text, '글만 답합니다.\n===행동===\n정의 트리 점검');
+    await T.done(p, '글에 구역 줄이 든 답');
   },
 
   async '조금씩 받기와 멈추기와 문답 새로 시작'(browser, T) {
@@ -168,7 +286,7 @@ module.exports = {
     T.eq('보낸 말을 곧바로 브라우저 보관에 기록', (await T.work(p)).turns.pop(), { who: 'user', text: '느리게 답해 줘' });
     T.ok('첫 글이 오기 전의 진행 표시', /^… \d+초$/.test(await T.text(p, '#qb .qb-wait') || await T.text(p, '#qb .qb-prog') || ''), await T.text(p, '#qb .qb-builder:last-child'));
     await p.waitForFunction(() => { const e = document.querySelector('#qb .qb-log .qb-builder:last-child .qb-msgtext'); return e && e.textContent.includes('천천히'); });
-    T.ok('말 구역의 글을 받는 대로 표시', true);
+    T.ok('생각을 뺀 답의 글을 받는 대로 표시', true);
     T.ok('흐리고 기울인 글씨 한 줄', await p.$eval('#qb .qb-prog', (e) => getComputedStyle(e).fontStyle === 'italic'));
     T.ok('멈추기 단추는 경고 색 테두리', await p.$eval('#qb .qb-send', (e) => getComputedStyle(e).borderTopColor) === await T.warn(p));
     await T.shot(p, 'llm_04_stream');
@@ -186,7 +304,7 @@ module.exports = {
     T.eq('멈췄습니다.', (await T.notes(p)).pop(), '멈췄습니다.');
     w = await T.work(p);
     T.ok('그때까지 받은 말을 문답 빌더의 말로 기록', w.turns[w.turns.length - 1].who === 'builder' && w.turns[w.turns.length - 1].text.startsWith('천천히 답하는 중'), w.turns[w.turns.length - 1]);
-    T.eq('멈춘 답의 정의는 반영하지 않음', w.defs.length, 3);
+    T.eq('멈춘 답의 도구 호출은 수행하지 않음', w.defs.length, 3);
     const count = T.srv.state.llm.length;
     await p.waitForTimeout(300);
     T.eq('요청을 끊은 뒤 다시 묻지 않음', T.srv.state.llm.length, count);
@@ -237,7 +355,7 @@ module.exports = {
     let p = await T.open(browser, { cfg: { key: 'k1', remember: true, effort: 'high', temperature: '0.2', top_p: '0.9', max_tokens: '4096', extra: '{"chat_template_kwargs": {"enable_thinking": false}, "temperature": 0.7}' } });
     await T.say(p, '안녕');
     const b = T.lastReq().body;
-    T.eq('함께 보내는 값을 맨 뒤에 합침, 같은 이름은 그 밖의 값으로', [Object.keys(b), b.reasoning_effort, b.temperature, b.top_p, b.max_tokens, b.chat_template_kwargs], [['messages', 'model', 'stream', 'reasoning_effort', 'temperature', 'top_p', 'max_tokens', 'chat_template_kwargs'], 'high', 0.7, 0.9, 4096, { enable_thinking: false }]);
+    T.eq('함께 보내는 값을 맨 뒤에 합침, 같은 이름은 그 밖의 값으로', [Object.keys(b), b.reasoning_effort, b.temperature, b.top_p, b.max_tokens, b.chat_template_kwargs], [['messages', 'model', 'tools', 'stream', 'reasoning_effort', 'temperature', 'top_p', 'max_tokens', 'chat_template_kwargs'], 'high', 0.7, 0.9, 4096, { enable_thinking: false }]);
     T.eq('키', T.lastReq().auth, 'Bearer k1');
     // 그 밖의 값이 JSON 객체가 아님
     await p.click('#qb .qb-rail button[title="LLM과 MCP 설정"]');
@@ -256,8 +374,23 @@ module.exports = {
     await T.say(p, '안녕');
     T.eq('LLM이 200번대가 아닌 상태 번호로 답함', (await T.errs(p)).pop(), 'LLM이 500로 답했습니다. LLM이 보낸 글: 모델을 찾지 못했습니다 주소, 모델, 키와 함께 보내는 값을 확인해 주세요.');
     T.srv.state.llmFail = 0;
+    // tools를 받지 못하는 서버
+    T.srv.state.llmNoTools = true;
+    await T.say(p, '안녕');
+    const noTools = (await T.errs(p)).pop();
+    T.eq('tools를 받지 못하는 서버: LLM이 보낸 글에 tool이 있으면 (대소문자를 가리지 않고, 앞의 300자까지)', noTools, 'LLM이 도구 호출(tools)을 받지 못했습니다 (400). 이 화면은 도구 호출로 정의를 받습니다. 도구 호출을 받는 모델이나 서버로 바꿔 주세요. LLM이 보낸 글: ' + ('{"error":{"message":"This model does not support Tools. ' + '가'.repeat(400)).slice(0, 300));
+    T.srv.state.llmNoTools = false;
+    // 그 밖의 값으로 tool_choice
+    await p.click('#qb .qb-rail button[title="LLM과 MCP 설정"]');
+    await p.fill('#qb .qb-setwin textarea >> nth=0', '{"tool_choice": "required"}');
+    await p.click(T.btn('닫기'));
+    await T.say(p, '안녕');
+    T.eq('그 밖의 값 칸에 tool_choice를 적어 변경', T.lastReq().body.tool_choice, 'required');
+    await p.click('#qb .qb-rail button[title="LLM과 MCP 설정"]');
+    await p.fill('#qb .qb-setwin textarea >> nth=0', '');
+    await p.click(T.btn('닫기'));
     let w = await T.work(p);
-    T.eq('오류 알림은 문답에 넣지 않음', w.turns.filter((t) => t.who === 'builder').length, 1);
+    T.eq('오류 알림은 문답에 넣지 않음', w.turns.filter((t) => t.who === 'builder').length, 2);
     await T.shot(p, 'llm_05_error');
     await p.context().close();
     // 닿지 못함
@@ -323,14 +456,15 @@ module.exports = {
     T.eq('알림은 id 없이', [m[1].id, m[4].headers.session], [undefined, 'sess-2']);
     T.eq('tools/call', m[6].params, { name: 'echo', arguments: { text: '안녕' } });
     const reqs = T.srv.state.llm;
-    T.eq('도구를 LLM 요청의 tools에: 이름을 바꾸고 MCP의 차례를 앞에', reqs[0].body.tools, [{ type: 'function', function: { name: 'm1_echo', description: '받은 글을 돌려준다', parameters: { type: 'object', properties: { text: { type: 'string' } } } } }, { type: 'function', function: { name: 'm1______', description: '한글 이름의 도구', parameters: { type: 'object', properties: {} } } }, { type: 'function', function: { name: 'm2_time_now', description: '지금 시각', parameters: { type: 'object', properties: {} } } }]);
+    T.eq('MCP 도구는 tools의 화면의 도구 뒤에', T.toolNames(reqs[0]).slice(0, 5), ['write_definitions', 'suggest_terms', 'write_build_output', 'read_url', 'check_definition_tree']);
+    T.eq('도구를 LLM 요청의 tools에: 이름을 바꾸고 MCP의 차례를 앞에', reqs[0].body.tools.slice(5), [{ type: 'function', function: { name: 'm1_echo', description: '받은 글을 돌려준다', parameters: { type: 'object', properties: { text: { type: 'string' } } } } }, { type: 'function', function: { name: 'm1______', description: '한글 이름의 도구', parameters: { type: 'object', properties: {} } } }, { type: 'function', function: { name: 'm2_time_now', description: '지금 시각', parameters: { type: 'object', properties: {} } } }]);
     const msgs = reqs[1].body.messages;
-    T.eq('도구를 부른 답과 결과를 더해 다시 요청', msgs.map((x) => x.role), ['user', 'assistant', 'tool', 'tool']);
-    T.eq('assistant 글에 tool_calls', msgs[1].tool_calls.map((c) => [c.id, c.type, c.function.name, c.function.arguments]), [['call_1', 'function', 'm1_echo', '{"text":"안녕"}'], ['call_2', 'function', '없는_도구', '{}']]);
-    T.eq('도구의 결과', msgs.slice(2), [{ role: 'tool', tool_call_id: 'call_1', content: '메아리: 안녕\n둘째 줄' }, { role: 'tool', tool_call_id: 'call_2', content: '그런 이름의 도구가 없습니다.' }]);
+    T.eq('도구를 부른 답과 결과를 더해 다시 요청', msgs.map((x) => x.role), ['user', 'assistant', 'tool', 'tool', 'tool']);
+    T.eq('assistant 글에 tool_calls', msgs[1].tool_calls.slice(0, 2).map((c) => [c.id, c.type, c.function.name, c.function.arguments]), [['call_1', 'function', 'm1_echo', '{"text":"안녕"}'], ['call_2', 'function', '없는_도구', '{}']]);
+    T.eq('도구의 결과', msgs.slice(2, 4), [{ role: 'tool', tool_call_id: 'call_1', content: '메아리: 안녕\n둘째 줄' }, { role: 'tool', tool_call_id: 'call_2', content: '그런 이름의 도구가 없습니다.' }]);
+    T.eq('MCP 도구와 화면의 도구를 함께: 적힌 차례대로 수행', [msgs[4].content, (await T.work(p)).defs], ['정의 1개를 반영했습니다.\n- 도구와 함께 | 추가', [[1, '도구와 함께', ['- MCP 도구와 함께 온 정의 문장']]]]);
     T.eq('알림 글', (await T.notes(p)).filter((x) => x.startsWith('MCP')), ['MCP 도구 echo를 불렀습니다.']);
-    T.has('할 수 있는 행동 구역에 MCP 도구 안내', T.section(T.lastInput(), '할 수 있는 행동'), '- 사용자는 문답에 글을 붙여 넣거나 파일을 붙여 사용자의 자료를 건넬 수 있다\n- MCP 도구는 도구 부르기로 쓴다');
-    T.eq('문답 빌더의 말', (await T.work(p)).turns.pop().text, '도구가 돌려준 글: 메아리: 안녕\n둘째 줄 / 그런 이름의 도구가 없습니다.');
+    T.eq('문답 빌더의 말', (await T.work(p)).turns.pop().text, '도구가 돌려준 글: 메아리: 안녕\n둘째 줄 / 그런 이름의 도구가 없습니다. / 정의 1개를 반영했습니다.\n- 도구와 함께 | 추가');
     await p.click('#qb .qb-rail button[title="LLM과 MCP 설정"]');
     T.eq('붙은 뒤 설정 창의 글', await T.text(p, '#qb .qb-setwin .qb-sub'), 'MCP 2곳에 붙었습니다. 도구 3개.');
     await p.keyboard.press('Escape');
@@ -339,17 +473,17 @@ module.exports = {
     T.eq('설정이 같으면 다시 붙지 않음', m.length, before);
     await T.say(p, '도구에 틀린 값을 넘겨 줘');
     T.eq('인자가 JSON이 아닌 경우와 MCP에 요청하다 실패한 경우', (await T.work(p)).turns.pop().text, '도구에 넘긴 값이 JSON이 아닙니다. / 도구를 부르지 못했습니다. MCP ' + T.MCP + '가 tools/call 요청에 500로 답했습니다. MCP가 보낸 글: boom 주소와 키를 확인해 주세요.');
-    // 열두 번
-    T.srv.state.llm.length = 0;
+    // 여덟 번
+    T.srv.state.llm.length = 0; T.srv.state.mcp.length = 0;
     await T.say(p, '도구를 끝없이 불러 줘');
-    T.eq('도구를 부르는 답을 열두 번까지 처리', [T.srv.state.llm.length, (await T.errs(p)).pop()], [13, 'LLM이 도구를 너무 여러 번 불러 멈췄습니다. 다시 보내 주세요.']);
+    T.eq('MCP 도구도 여덟 번까지만 다시 질문, 여덟 번째 답의 도구 호출까지 수행', [T.srv.state.llm.length, T.srv.state.mcp.filter((x) => x.method === 'tools/call').length, (await T.notes(p)).pop(), (await T.errs(p)).length], [8, 8, '행동을 여덟 번 되풀이해 멈췄습니다.', 0]);
     await p.context().close();
 
     // 조금씩 받기를 끈 채 도구 부르기, isError
     T.srv.state.llm.length = 0;
     p = await T.open(browser, { cfg: { stream: false, remember: true, mcp: [{ name: 'b', url: T.MCP + '2', headers: {} }] } });
     await T.say(p, '도구를 끝없이 불러 줘');
-    T.eq('MCP가 하나면 도구 이름 앞에 차례를 붙이지 않음', T.srv.state.llm[0].body.tools[0].function.name, 'time_now');
+    T.eq('MCP가 하나면 도구 이름 앞에 차례를 붙이지 않음', T.toolNames(T.srv.state.llm[0]).pop(), 'time_now');
     T.eq('isError와 글이 없는 답', T.srv.state.llm[1].body.messages[2].content, '도구가 실패했습니다. (글이 없는 답)');
     await p.context().close();
 
@@ -372,7 +506,14 @@ module.exports = {
     T.srv.state.mcp.length = 0; T.srv.state.llm.length = 0;
     p = await T.open(browser, { cfg: { remember: true, mcp: [{ name: 'a', url: 'http://localhost:8822/noversion', headers: {} }] } });
     await T.say(p, '안녕');
-    T.eq('MCP-Protocol-Version 헤더를 빼고 한 번 더 요청', [await T.errs(p), T.srv.state.mcp.map((x) => x.method + ':' + x.headers.version), (T.srv.state.llm[0].body.tools || []).length], [[], ['initialize:', 'notifications/initialized:', 'tools/list:'], 2]);
+    T.eq('MCP-Protocol-Version 헤더를 빼고 한 번 더 요청', [await T.errs(p), T.srv.state.mcp.map((x) => x.method + ':' + x.headers.version), (T.srv.state.llm[0].body.tools || []).length], [[], ['initialize:', 'notifications/initialized:', 'tools/list:'], 7]);
+    await p.context().close();
+    // 이름이 화면의 도구와 같은 MCP 도구, 꼭 있어야 하는 인자
+    T.srv.state.llm.length = 0; T.srv.state.mcp.length = 0;
+    p = await T.open(browser, { cfg: { remember: true, mcp: [{ name: 'a', url: 'http://localhost:8822/mcp3', headers: {} }] } });
+    await T.say(p, '도구로: m1_read_url {"url":"http://localhost:8820/doc.txt"} ;; read_url {"url":"http://localhost:8820/doc.txt"} ;; need {} ;; need {"text":"값"}');
+    T.eq('이름이 화면의 도구와 같은 MCP 도구에는 MCP가 하나여도 m1_', T.toolNames(T.srv.state.llm[0]).slice(-2), ['m1_read_url', 'need']);
+    T.eq('MCP 도구와 화면의 도구를 가려 수행', [T.results(), T.srv.state.mcp.filter((x) => x.method === 'tools/call').map((x) => x.params)], [['MCP가 읽음: http://localhost:8820/doc.txt', '읽어서 사용자의 자료 「http://localhost:8820/doc.txt」에 넣었습니다 (15자).', 'text 값이 없습니다.', '받음: 값'], [{ name: 'read_url', arguments: { url: 'http://localhost:8820/doc.txt' } }, { name: 'need', arguments: { text: '값' } }]]);
     await p.context().close();
     // MCP에 붙지 못해도 LLM에게는 묻는다 (정의 트리에 없어 스스로 정한 동작)
     // 옛 설정
@@ -469,12 +610,19 @@ module.exports = {
   async 'Claude 안 화면'(browser, T) {
     const init = () => {
       window.__calls = []; window.__saves = []; window.__mode = 'ok';
+      const sec = (input, name) => { const mark = '===' + name + '===\n', at = input.lastIndexOf(mark); if (at < 0) return null; const rest = input.slice(at + mark.length), end = rest.search(/\n===[^=\n]+===\n/); return (end < 0 ? rest : rest.slice(0, end)).trim(); };
       window.claude = {
         use: async (name) => {
           if (name === 'sample') return window.__noSample ? null : async (input, opt) => {
             window.__calls.push({ input: input, cache: opt && opt.cache, hasSignal: !!(opt && opt.signal) });
             if (window.__mode !== 'ok') { const e = new Error('x'); e.code = window.__mode; throw e; }
-            const text = '===말===\nClaude가 답합니다.\n===정의===\n# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n';
+            const said = sec(input, '사용자의 말'), results = sec(input, '행동의 결과');
+            let text = '===말===\nClaude가 답합니다.\n===정의===\n# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n';
+            if (said.includes('구역으로 모두')) text = results === '(없음)'
+              ? '<think>구역으로 답하자</think>=== 말 ===\n주소를 읽어 보겠습니다.\n===정의===\n# 클로드 정의\n## 아래 정의\n* 손님이 구역 낱말을 확인\n### 더 아래 정의\n- 가장 아래\n===고유어 후보===\n- 구역 낱말 | 아래 정의\n없는 말 | 아래 정의\n===행동===\nURL 읽기 | http://localhost:8820/doc.txt\n없는 행동 | 값\n===점검===\n===빌드 산출물===\n`구역.txt`\n```\n구역으로 온 내용\n```\n===빌드 산출물===\n둘.txt\n둘째\n'
+              : '===말===\n읽었습니다.\n===정의===\n## 더 아래 정의\n### 아래 정의\n(삭제)\n';
+            if (said.includes('행동을 되풀이')) text = '===행동===\n정의 트리 점검\n';
+            if (said.includes('구역 없이')) text = '구역 줄 없이 답합니다.';
             if (opt && opt.onText) { opt.onText({ text: text.slice(0, 20) }); await new Promise((r) => setTimeout(r, 30)); opt.onText({ text: text }); }
             return { text: text };
           };
@@ -493,10 +641,40 @@ module.exports = {
     T.eq('LLM 서버에는 묻지 않음', T.srv.state.llm.length, 0);
     let w = await T.work(p);
     T.eq('Claude의 답을 반영', [w.turns[1].text, w.defs], ['Claude가 답합니다.', [[1, '클로드 정의', ['- Claude 안 화면에서 온 정의 문장']]]]);
+    // 구역으로 내는 답의 프롬프트와 LLM 입력
+    const PIN = prompt('도구로 내는 답');
+    T.ok('Claude 안 화면의 프롬프트: 구역으로 내는 답과 그 아래 정의는 있고 도구로 내는 답은 없음', calls[0].input.startsWith(PIN.replace(/\s+$/, '') + '\n\n===사용자의 자료===\n') && PIN.includes('#### 구역으로 내는 답\n') && PIN.includes('##### 할 수 있는 행동 구역\n') && PIN.includes('===말===') && !PIN.includes('도구로 내는 답\n') && !PIN.includes('write_definitions'), calls[0].input.slice(0, 60));
+    T.eq('Claude 안 화면의 LLM 입력: 할 수 있는 행동 구역과 행동의 결과 구역을 더한 아홉 구역', tail(calls[0].input, PIN), '\n\n===사용자의 자료===\n(없음)\n\n===문답===\n사용자: 정리해 줘\n\n===정의 트리===\n(없음)\n\n===고유어 후보===\n(없음)\n\n===지금의 빌드 산출물===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n\n===할 수 있는 행동===\n- URL 읽기 | 주소 : 이 화면이 읽을 수 있는 주소를 읽는다. 막힌 주소가 많다\n- 정의 트리 점검 : 정의 트리 점검 도구의 제안을 받는다\n- 사용자는 문답에 글을 붙여 넣거나 파일을 붙여 사용자의 자료를 건넬 수 있다\n\n===행동의 결과===\n(없음)\n\n===사용자의 말===\n정리해 줘\n');
+    T.eq('구역의 차례', tail(calls[0].input, PIN).match(/^===[^=\n]+===$/gm), SECTIONS_IN.map((x) => '===' + x + '==='));
     await T.shot(p, 'claude_01');
+    // 구역 답 읽기: 말, 정의, 고유어 후보, 행동, 점검, 빌드 산출물
+    await p.evaluate(() => { window.__calls.length = 0; });
+    await T.say(p, '구역으로 모두 답해 줘');
+    let cs = await p.evaluate(() => window.__calls);
+    w = await T.work(p);
+    T.eq('행동 구역이 있으면 화면 행동을 수행하고 다시 질문', cs.length, 2);
+    T.eq('행동의 결과 구역', T.section(cs[1].input, '행동의 결과'), '행동: URL 읽기 | http://localhost:8820/doc.txt\n결과: 읽어서 사용자의 자료 「http://localhost:8820/doc.txt」에 넣었습니다 (15자).\n\n행동: 없는 행동 | 값\n결과: 그런 행동이 없습니다.\n\n행동: 정의 트리 점검\n결과: 정의 3, 정의 문장 3, 제안 2\n- 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름\n- 더 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름');
+    T.eq('행동의 알림 글', (await T.notes(p)).slice(-3), ['행동: URL 읽기 http://localhost:8820/doc.txt', '행동: 없는 행동 값', '행동: 정의 트리 점검']);
+    T.eq('읽은 글은 사용자의 자료 구역에', T.section(cs[1].input, '사용자의 자료'), '자료 이름: http://localhost:8820/doc.txt\n빵집은 아침 7시에 연다.');
+    T.eq('말 구역들을 빈 줄로 이어 말 하나로, 생각은 제외', w.turns.pop().text, '주소를 읽어 보겠습니다.\n\n읽었습니다.');
+    T.eq('정의 구역 읽기와 정의 반영: 추가, 이동, (삭제)', w.defs, [[1, '클로드 정의', ['- Claude 안 화면에서 온 정의 문장']], [2, '더 아래 정의', ['- 가장 아래']]]);
+    T.eq('첫 답 뒤의 정의 트리 구역: #의 수는 바로 위 정의를 찾는 데에만, * 는 - 로', T.section(cs[1].input, '정의 트리'), '# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n\n## 아래 정의\n- 손님이 구역 낱말을 확인\n\n### 더 아래 정의\n- 가장 아래');
+    T.eq('고유어 후보 답 구역', [T.section(cs[1].input, '고유어 후보'), w.cands], ['구역 낱말 | 아래 정의', [['구역 낱말', '아래 정의']]]);
+    T.eq('빌드 산출물 구역', w.outs, [['구역.txt', '구역으로 온 내용\n'], ['둘.txt', '둘째\n']]);
+    await p.evaluate(() => { window.__calls.length = 0; });
+    const nn = (await T.notes(p)).length;
+    await T.say(p, '행동을 되풀이해 줘');
+    cs = await p.evaluate(() => window.__calls);
+    T.eq('여덟 번까지 질문, 여덟 번째 답의 행동 구역까지 수행한 뒤 알림 글', [cs.length, (await T.notes(p)).slice(nn), (T.section(cs[7].input, '행동의 결과').match(/^행동: /gm) || []).length], [8, Array(8).fill('행동: 정의 트리 점검').concat(['행동을 여덟 번 되풀이해 멈췄습니다.']), 7]);
+    T.eq('받은 말 구역이 없으면', (await T.work(p)).turns.pop().text, '정의 트리를 고쳤습니다.');
+    await T.say(p, '구역 없이 답해 줘');
+    T.eq('===가 없으면 답 전체가 말', (await T.work(p)).turns.pop().text, '구역 줄 없이 답합니다.');
+    T.eq('LLM 서버에는 끝까지 묻지 않음', T.srv.state.llm.length, 0);
+    await p.click('#qb [data-k=tab-tree]');
+    await T.say(p, '정리해 줘');
     await p.click(T.btn('내보내기'));
     await p.waitForFunction(() => window.__saves.length === 1);
-    T.eq('내려받는 자리의 save에 filename과 data', await p.evaluate(() => window.__saves[0]), { filename: '정의_트리.md', data: '# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n' });
+    T.eq('내려받는 자리의 save에 filename과 data', await p.evaluate(() => window.__saves[0]), { filename: '정의_트리.md', data: '# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n\n## 더 아래 정의\n- 가장 아래\n' });
     const errs = async () => (await T.errs(p)).pop();
     await p.evaluate(() => { window.__down = 'declined'; });
     await p.click(T.btn('내보내기')); await p.waitForFunction(() => window.__saves.length === 2);
@@ -532,6 +710,10 @@ module.exports = {
     p = await T.open(browser, { init: () => { window.claude = { use: async () => null }; }, noLlm: true });
     await p.waitForSelector('#qb .qb-setwin');
     T.eq('묻는 자리를 주지 않으면 Claude 밖 화면으로 동작', await T.count(p, '#qb .qb-rail button[title="LLM과 MCP 설정"]'), 1);
+    await p.fill('#qb .qb-setwin input >> nth=0', T.LLM);
+    await p.click(T.btn('닫기'));
+    await T.say(p, '빵집 예약을 정리하고 싶어');
+    T.eq('Claude 밖 화면으로 동작할 때는 도구로 내는 답', [T.toolNames(T.srv.state.llm[0]).slice(0, 3), T.lastInput().includes('#### 도구로 내는 답\n'), T.section(T.lastInput(), '할 수 있는 행동'), (await T.work(p)).defs.length], [['write_definitions', 'suggest_terms', 'write_build_output'], true, null, 3]);
     await T.done(p, 'Claude 밖 화면으로');
   }
 };

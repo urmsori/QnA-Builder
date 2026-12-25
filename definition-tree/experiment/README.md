@@ -34,7 +34,7 @@ python3 화면_정리.py scenarios/빵집_예약.md 새_화면/결과/화면_정
 PAGE=옛_페이지.html python3 화면_정리.py scenarios/빵집_예약.md 옛_화면/결과/화면_정리/sonnet/빵집_예약/1 sonnet
 ```
 
-모델을 생략하면 `opus`, 차례 상한을 생략하면 60입니다. 환경 변수 `PAGE`로 웹 페이지 파일을 정합니다. 없으면 `dist/qna-builder-web-page.html`을 씁니다. 결과 폴더에 `사용자의_자료.md`, `정의_트리.md`, `문답.md`, `작업.json`, `화면_LLM.jsonl`, `화면_<차례 번호>.png`, `자람.json`, `채점.md`, `결과.json`을 씁니다. 화면을 다루다 실험을 이어 가지 못하면 `화면_오류.png`와 `오류.md`를 쓰고 `결과.json` 없이 종료 값 1로 끝납니다.
+모델을 생략하면 `opus`, 차례 상한을 생략하면 60입니다. 환경 변수 `PAGE`로 웹 페이지 파일을 정합니다. 없으면 `dist/qna-builder-web-page.html`을 씁니다. 결과 폴더에 `사용자의_자료.md`, `정의_트리.md`, `문답.md`, `작업.json`, `화면_LLM.jsonl`, `화면_<차례 번호>.png`, `자람.json`, `채점.md`, `결과.json`을 씁니다. 웹 페이지가 요청에 `tools`를 넣어 보내면 화면 LLM 서버가 그 도구를 MCP 도구로 `claude` 명령에 붙여, 실제 모델이 낸 도구 호출을 화면에 `tool_calls`로 전합니다. `tools`가 없는 옛 웹 페이지 파일은 글만 주고받습니다. 화면을 다루다 실험을 이어 가지 못하면 `화면_오류.png`와 `오류.md`를 쓰고 `결과.json` 없이 종료 값 1로 끝납니다.
 
 미리 아래 둘을 설치합니다. 환경 변수 `PLAYWRIGHT_BROWSERS_PATH`가 있으면 그 폴더에 설치된 Chromium을 씁니다.
 

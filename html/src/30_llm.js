@@ -1,4 +1,4 @@
-// ---------- LLM 연결: 설정, LLM 요청, 조금씩 받기, MCP 연결, 화면 행동, 보내기 ----------
+// ---------- LLM 연결: 설정, LLM 요청, 조금씩 받기, MCP 연결, 화면의 도구, 화면 행동, 보내기 ----------
 var CFG = { url: '', model: '', key: '', remember: false, stream: true, effort: '', temperature: '', top_p: '', max_tokens: '', extra: '', mcp: [] };
 var MCP = { sig: null, servers: [], status: '' };
 var RUN = { ctl: null, says: [], partial: '' };
@@ -153,7 +153,7 @@ async function mcpConnect(signal) {
       var tl = await rpc(sv, 'tools/list', {}, signal);
       sv.tools = (Array.isArray(tl.tools) ? tl.tools : []).filter(function (t) { return t && typeof t.name === 'string'; }).map(function (t) {
         var nm = t.name.replace(/[^A-Za-z0-9_-]/g, '_');
-        if (list.length >= 2) nm = 'm' + sv.n + '_' + nm;
+        if (list.length >= 2 || SCREEN_TOOL_NAMES[nm] === 1) nm = 'm' + sv.n + '_' + nm;
         return { name: t.name, llm: nm.slice(0, 64), description: t.description || '', schema: t.inputSchema || { type: 'object', properties: {} } };
       });
       servers.push(sv);
@@ -174,22 +174,143 @@ function mcpTools() {
   MCP.servers.forEach(function (sv) { sv.tools.forEach(function (t) { out.push({ type: 'function', function: { name: t.llm, description: t.description, parameters: t.schema } }); }); });
   return out;
 }
+function mcpFind(name) {
+  var found = null;
+  MCP.servers.forEach(function (sv) { sv.tools.forEach(function (t) { if (!found && t.llm === name) found = { tool: t, sv: sv }; }); });
+  return found;
+}
 // MCP 도구 부르기
-async function callTool(tc, signal) {
-  var fn = tc.function || {}, found = null, svOf = null;
-  MCP.servers.forEach(function (sv) { sv.tools.forEach(function (t) { if (!found && t.llm === fn.name) { found = t; svOf = sv; } }); });
-  if (!found) return '그런 이름의 도구가 없습니다.';
-  var args = fn.arguments;
-  if (args == null || args === '') args = {};
-  else if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { return '도구에 넘긴 값이 JSON이 아닙니다.'; } }
-  showNote('MCP 도구 ' + found.name + '를 불렀습니다.');
+async function callMcp(found, args, signal) {
+  showNote('MCP 도구 ' + found.tool.name + '를 불렀습니다.');
   var r;
-  try { r = await rpc(svOf, 'tools/call', { name: found.name, arguments: args }, signal); }
+  try { r = await rpc(found.sv, 'tools/call', { name: found.tool.name, arguments: args }, signal); }
   catch (e2) { if (isAbort(e2)) throw e2; return '도구를 부르지 못했습니다. ' + (e2.qb || ''); }
   var text = (Array.isArray(r.content) ? r.content : []).filter(function (c) { return c && c.type === 'text' && typeof c.text === 'string'; }).map(function (c) { return c.text; }).join('\n');
   if (!text) text = '(글이 없는 답)';
   if (r.isError) text = '도구가 실패했습니다. ' + text;
-  return text.slice(0, 60000);
+  return text;
+}
+
+// ---------- 화면의 도구 ----------
+function toolOf(name, desc, props, required) {
+  var params = { type: 'object', properties: props };
+  if (required && required.length) params.required = required;
+  return { type: 'function', function: { name: name, description: desc, parameters: params } };
+}
+var TOOL_DEFS = toolOf('write_definitions', '이번에 작성하거나 수정한 정의를 정의 트리에 반영한다. 정의를 추가, 수정, 이동, 삭제할 때마다 부른다. 답의 글에만 적은 정의는 반영되지 않는다. 고치지 않은 정의는 넣지 않는다.', {
+  definitions: { type: 'array', description: '반영할 정의의 목록. 위 정의를 아래 정의보다 먼저 적는다', items: { type: 'object', properties: {
+    name: { type: 'string', description: '정의 이름. 앞에 #을 붙이지 않는다' },
+    parent: { type: 'string', description: '바로 위 정의의 정의 이름. 새 정의에는 꼭 적는다. 이미 있는 정의를 다른 정의 아래로 옮길 때도 적는다. 최상위 정의에는 적지 않는다' },
+    sentences: { type: 'array', items: { type: 'string' }, description: '이 정의의 정의 문장 전체. 한 항목에 정의 문장 하나. 앞에 - 를 붙이지 않는다. 적으면 이 정의의 정의 문장이 모두 이 목록으로 바뀐다. 생략하면 정의 문장이 그대로 남는다' },
+    delete: { type: 'boolean', description: 'true이면 이 정의 하나를 삭제한다' }
+  }, required: ['name'] } }
+}, ['definitions']);
+var TOOL_TERMS = toolOf('suggest_terms', '정의 문장에서 뽑은 고유어를 고유어 후보로 넘긴다. 사용자가 고유어를 뽑으라고 할 때 부른다. 정의 문장에 쓰인 글자 그대로 적는다.', {
+  terms: { type: 'array', description: '고유어 후보의 목록', items: { type: 'object', properties: {
+    term: { type: 'string', description: '정의 문장에 쓰인 글자 그대로의 고유어' },
+    definition: { type: 'string', description: '그 고유어가 쓰인 정의 문장이 속한 정의의 정의 이름' }
+  }, required: ['term'] } }
+}, ['terms']);
+var TOOL_OUT = toolOf('write_build_output', '제작하거나 수정한 빌드 산출물 파일 하나를 넘긴다. 파일이 여럿이면 파일마다 한 번씩 부른다. 같은 파일 이름이 이미 있으면 내용이 바뀐다.', {
+  filename: { type: 'string', description: '파일 이름' },
+  content: { type: 'string', description: '파일의 내용 전체' }
+}, ['filename', 'content']);
+// MCP 도구의 이름과 겹치는지 볼 화면의 도구 이름
+var SCREEN_TOOL_NAMES = { write_definitions: 1, suggest_terms: 1, write_build_output: 1, read_url: 1, read_confluence_page: 1, list_confluence_children: 1, search_confluence: 1, list_folder_files: 1, read_folder_file: 1, check_definition_tree: 1 };
+// 화면 행동의 도구: 설명은 풀이, 인자의 뜻은 값
+function actionTool(a) {
+  var props = {};
+  if (a.arg) props[a.arg] = { type: 'string', description: a.value };
+  return toolOf(a.tool, a.desc, props, a.arg && a.need ? [a.arg] : null);
+}
+// LLM 요청의 tools: 정의 쓰기, 고유어 후보, 빌드 산출물, 지금 수행할 수 있는 화면 행동, MCP로 받은 도구의 차례
+function screenTools() {
+  return [TOOL_DEFS, TOOL_TERMS, TOOL_OUT].concat(actionList().map(actionTool)).concat(mcpTools());
+}
+function asList(v) { return Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []; }
+function bareName(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).replace(/^[#\s]+/, '').replace(/\s+/g, ' ').trim() : ''; }
+// 정의 쓰기 도구
+function runWriteDefs(args) {
+  var list = args.definitions, before = treeText(W.defs), lines = [], done = [], n = 0;
+  // 목록이 JSON 글로 온 것도 받는다
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }
+  asList(list).forEach(function (d) {
+    var name = d && typeof d === 'object' ? bareName(d.name) : '';
+    if (!name) { lines.push('- (정의 이름 없음) | 건너뜀'); return; }
+    var sents = d.sentences;
+    if (typeof sents === 'string') sents = sents.split('\n');
+    sents = (Array.isArray(sents) ? sents : []).map(function (x) { return String(x == null ? '' : x).replace(/\s+/g, ' ').trim().replace(/^[-*] /, '').replace(/^[-*]$/, '').trim(); })
+      .filter(function (x) { return x; }).map(function (x) { return '- ' + x; });
+    var del = d.delete === true || d.delete === 'true';
+    var r = applyDef(W.defs, { name: name, parent: bareName(d.parent), sents: sents, del: del }, U.recent);
+    n++;
+    if (!del) done.push(name);
+    lines.push('- ' + name + ' | ' + (r.did.length ? r.did.join(', ') : '그대로') + (r.lost !== null && r.under ? ' | 바로 위 정의 「' + r.lost + '」이 없어 「' + r.under + '」 아래에 둠' : ''));
+  });
+  dropCandsThatAreDefs();
+  afterDefs(before);
+  if (!n) return '반영한 정의가 없습니다. definitions의 항목마다 name을 적어 주세요.';
+  var out = ['정의 ' + n + '개를 반영했습니다.'].concat(lines);
+  var sugg = U.sugg.filter(function (s) { return done.indexOf(s.name) >= 0; });
+  if (sugg.length) out = out.concat(['', '정의 트리 점검 도구의 제안'], sugg.map(suggLine));
+  return out.join('\n');
+}
+// 고유어 후보 도구
+function runTerms(args) {
+  var list = args.terms, n = 0, no = [], all = sentText();
+  if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = [list]; } }
+  (Array.isArray(list) ? list : asList(list)).forEach(function (t) {
+    var word = typeof t === 'string' ? t.trim() : t && typeof t === 'object' && t.term != null ? String(t.term).trim() : '';
+    if (!word) return;
+    if (takeCand(word, t && typeof t === 'object' ? bareName(t.definition) : '', all)) n++; else no.push(word);
+  });
+  if (n) U.btab = 'cands';
+  U.dirty = true; saveWork(); renderAll();
+  return '고유어 후보 ' + n + '개를 받았습니다.' + (no.length ? ' 받지 않은 말은 ' + no.join(', ') + '입니다. 정의 문장에 글자 그대로 쓰인 서른 글자 이하의 새 말만 받습니다.' : '');
+}
+// 빌드 산출물 도구
+function runOut(args) {
+  var o = takeOut(args.filename, args.content);
+  if (!o) return '파일 이름이나 내용이 비어 받지 못했습니다.';
+  U.tab = 'outs';
+  U.dirty = true; saveWork(); renderAll();
+  return '빌드 산출물 「' + o[0] + '」을 받았습니다 (' + o[1].length + '자).';
+}
+// 정의 트리가 바뀌었으면 점검을 다시 하고 화면에 그린다
+function afterDefs(before) {
+  if (treeText(W.defs) !== before) {
+    if (U.narrow && U.npane !== 'center') U.treeDot = true;
+    afterTree();
+  }
+  U.dirty = true; saveWork();
+  renderAll();
+}
+// 도구 호출 수행: 호출 하나를 수행하고 결과 글을 돌려준다. count.acts는 이 답에서 수행한 화면 행동의 수
+async function runCall(tc, signal, count) {
+  var fn = tc.function || {}, name = fn.name, need, act, found, i;
+  var builtin = name === 'write_definitions' ? TOOL_DEFS : name === 'suggest_terms' ? TOOL_TERMS : name === 'write_build_output' ? TOOL_OUT : null;
+  if (!builtin) {
+    act = actionList().filter(function (a) { return a.tool === name; })[0];
+    if (!act) found = mcpFind(name);
+    if (!act && !found) return '그런 이름의 도구가 없습니다.';
+  }
+  var args = fn.arguments;
+  if (args == null || (typeof args === 'string' && !args.trim())) args = {};
+  else if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { return '도구에 넘긴 값이 JSON이 아닙니다.'; } }
+  // 정의의 목록만 온 것도 받는다
+  if (builtin === TOOL_DEFS && Array.isArray(args)) args = { definitions: args };
+  if (!args || typeof args !== 'object' || Array.isArray(args)) args = {};
+  need = builtin ? builtin.function.parameters.required : act ? (act.arg && act.need ? [act.arg] : []) : found.tool.schema && Array.isArray(found.tool.schema.required) ? found.tool.schema.required : [];
+  for (i = 0; i < need.length; i++) if (args[need[i]] == null) return need[i] + ' 값이 없습니다.';
+  if (builtin === TOOL_DEFS) return runWriteDefs(args);
+  if (builtin === TOOL_TERMS) return runTerms(args);
+  if (builtin === TOOL_OUT) return runOut(args);
+  if (act) {
+    if (count.acts >= 8) return '한 번에 여덟 개까지만 수행합니다.';
+    count.acts++;
+    return runAction(act, act.arg && args[act.arg] != null ? String(args[act.arg]).trim() : '', signal);
+  }
+  return callMcp(found, args, signal);
 }
 
 // ---------- LLM 요청 ----------
@@ -214,10 +335,17 @@ function llmUrl() {
 }
 var LLM_UNREACH = 'LLM 주소에 닿지 못했습니다. 주소가 맞는지, 이 페이지에서 그 주소로 보내는 것이 막혀 있지 않은지 확인해 주세요.';
 var NO_ANSWER = '답을 받지 못했습니다. 다시 보내 주세요.';
+function normCalls(list) {
+  return (Array.isArray(list) ? list : []).filter(function (c) { return c && typeof c === 'object'; }).map(function (c, n) {
+    var f = c.function && typeof c.function === 'object' ? c.function : {}, a = f.arguments;
+    return { id: c.id ? String(c.id) : 'call_' + n, type: 'function', function: { name: typeof f.name === 'string' ? f.name : '', arguments: typeof a === 'string' ? a : a == null ? '' : JSON.stringify(a) } };
+  });
+}
+// LLM 요청 한 번. onDelta(답의 글, 생각, 모은 tool_calls, 방금 온 조각이 도구 호출이면 그 차례 아니면 -1)
 async function llmOnce(messages, signal, onDelta) {
-  var body = { messages: messages }, tools = mcpTools(), ex = extraValues(), k;
+  var body = { messages: messages }, ex = extraValues(), k;
   if (CFG.model.trim()) body.model = CFG.model.trim();
-  if (tools.length) body.tools = tools;
+  body.tools = screenTools();
   if (CFG.stream) body.stream = true;
   for (k in ex) body[k] = ex[k];
   var h = { 'Content-Type': 'application/json' };
@@ -227,6 +355,7 @@ async function llmOnce(messages, signal, onDelta) {
   catch (e) { if (isAbort(e)) throw e; throw fail(LLM_UNREACH); }
   if (!res.ok) {
     var t = ''; try { t = (await res.text()).trim(); } catch (e2) { if (isAbort(e2)) throw e2; }
+    if (/tool/i.test(t)) throw fail('LLM이 도구 호출(tools)을 받지 못했습니다 (' + res.status + '). 이 화면은 도구 호출로 정의를 받습니다. 도구 호출을 받는 모델이나 서버로 바꿔 주세요. LLM이 보낸 글: ' + t.slice(0, 300));
     throw fail('LLM이 ' + res.status + '로 답했습니다.' + (t ? ' LLM이 보낸 글: ' + t.slice(0, 300) : '') + ' 주소, 모델, 키와 함께 보내는 값을 확인해 주세요.');
   }
   var out = { content: '', reasoning: '', calls: [] };
@@ -247,8 +376,11 @@ async function llmOnce(messages, signal, onDelta) {
       out.content += contentText(d.content);
       var r = d.reasoning_content != null ? d.reasoning_content : d.reasoning;
       if (typeof r === 'string') out.reasoning += r;
+      var last = -1;
       (Array.isArray(d.tool_calls) ? d.tool_calls : []).forEach(function (tc, n) {
+        if (!tc || typeof tc !== 'object') return;
         var idx = typeof tc.index === 'number' ? tc.index : n, c = out.calls[idx];
+        last = idx;
         if (!c) c = out.calls[idx] = { id: '', type: 'function', function: { name: '', arguments: '' } };
         if (tc.id) c.id = tc.id;
         if (tc.function) {
@@ -257,7 +389,7 @@ async function llmOnce(messages, signal, onDelta) {
           else if (tc.function.arguments && typeof tc.function.arguments === 'object') c.function.arguments = JSON.stringify(tc.function.arguments);
         }
       });
-      if (onDelta) onDelta(out.content, out.reasoning);
+      if (onDelta) onDelta(out.content, out.reasoning, out.calls, last);
     };
     while (!done) {
       var chunk = await reader.read();
@@ -270,76 +402,61 @@ async function llmOnce(messages, signal, onDelta) {
     if (!done && buf) take(buf);
     try { reader.cancel(); } catch (e4) {}
     if (!any) throw fail(NO_ANSWER);
-    out.calls = out.calls.filter(function (c) { return c; });
-    out.calls.forEach(function (c, n) { if (!c.id) c.id = 'call_' + n; });
+    out.calls = normCalls(out.calls);
   } else {
     var j2; try { j2 = await res.json(); } catch (e5) { if (isAbort(e5)) throw e5; throw fail(NO_ANSWER); }
     var msg = j2 && j2.choices && j2.choices[0] && j2.choices[0].message;
     if (!msg) throw fail(NO_ANSWER);
     out.content = contentText(msg.content);
-    out.calls = Array.isArray(msg.tool_calls) ? msg.tool_calls : [];
-    if (onDelta) onDelta(out.content, '');
+    out.calls = normCalls(msg.tool_calls);
+    if (onDelta) onDelta(out.content, '', out.calls, -1);
   }
   return out;
 }
-// LLM 입력 하나를 LLM에게 묻고 LLM 답을 받는다
-async function askLLM(input, signal, onDelta) {
-  if (CL.inside) {
-    var sample = await CL.ready;
-    if (sample) {
-      try {
-        var r = await sample(input, { cache: false, signal: signal, onText: function (o) { if (onDelta && o && typeof o.text === 'string') onDelta(o.text, ''); } });
-        return r && typeof r.text === 'string' ? r.text : typeof r === 'string' ? r : '';
-      } catch (e) {
-        if (isAbort(e)) throw e;
-        if (e && e.code === 'rate_limited') throw fail('잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.');
-        if (e && e.code === 'not_granted') throw fail('Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.');
-        throw fail(NO_ANSWER);
-      }
-    }
-    if (!CFG.url.trim()) { var er = fail('LLM 설정에 주소를 적어 주세요.'); er.settings = true; throw er; }
-    await mcpConnect(signal);
-  }
-  var messages = [{ role: 'user', content: input }], rounds = 0;
-  for (;;) {
-    var a = await llmOnce(messages, signal, onDelta);
-    if (!a.calls.length) return a.content;
-    if (++rounds > 12) throw fail('LLM이 도구를 너무 여러 번 불러 멈췄습니다. 다시 보내 주세요.');
-    messages.push({ role: 'assistant', content: a.content || '', tool_calls: a.calls });
-    for (var i = 0; i < a.calls.length; i++) {
-      var result = await callTool(a.calls[i], signal);
-      messages.push({ role: 'tool', tool_call_id: a.calls[i].id, content: result });
-    }
-    if (onDelta) onDelta('', '');
+// Claude 안 화면: 묻는 자리에 LLM 입력 전체를 글 하나로 넘겨 Claude의 답을 받는다
+async function askClaude(sample, input, signal, onDelta) {
+  try {
+    var r = await sample(input, { cache: false, signal: signal, onText: function (o) { if (onDelta && o && typeof o.text === 'string') onDelta(o.text, ''); } });
+    return r && typeof r.text === 'string' ? r.text : typeof r === 'string' ? r : '';
+  } catch (e) {
+    if (isAbort(e)) throw e;
+    if (e && e.code === 'rate_limited') throw fail('잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.');
+    if (e && e.code === 'not_granted') throw fail('Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.');
+    throw fail(NO_ANSWER);
   }
 }
 
 // ---------- 화면 행동 ----------
+// 화면 행동마다 행동 이름, 값, 풀이, 도구 이름, 인자 (need: 꼭 있어야 하는 인자인지)
 function actionList() {
-  var a = [{ name: 'URL 읽기', value: '주소', desc: CONF ? '이 Confluence의 페이지와 이 화면이 읽을 수 있는 주소를 읽는다' : '이 화면이 읽을 수 있는 주소를 읽는다. 막힌 주소가 많다', run: actUrl }];
-  if (CONF) a.push({ name: 'Confluence 페이지 읽기', value: '페이지 id 또는 제목', desc: '이 Confluence의 페이지 본문을 읽는다', run: actCfPage });
-  if (CONF && CF.pageId) a.push({ name: 'Confluence 하위 페이지 목록', value: '페이지 id. 비우면 이 페이지', desc: '하위 페이지의 id와 제목을 받는다', run: actCfChildren });
-  if (CONF) a.push({ name: 'Confluence 검색', value: '찾을 말', desc: '이 Confluence에서 그 말이 든 페이지의 id와 제목을 받는다', run: actCfSearch });
+  var a = [{ name: 'URL 읽기', value: '주소', tool: 'read_url', arg: 'url', need: true, desc: CONF ? '이 Confluence의 페이지와 이 화면이 읽을 수 있는 주소를 읽는다' : '이 화면이 읽을 수 있는 주소를 읽는다. 막힌 주소가 많다', run: actUrl }];
+  if (CONF) a.push({ name: 'Confluence 페이지 읽기', value: '페이지 id 또는 제목', tool: 'read_confluence_page', arg: 'page', need: true, desc: '이 Confluence의 페이지 본문을 읽는다', run: actCfPage });
+  if (CONF && CF.pageId) a.push({ name: 'Confluence 하위 페이지 목록', value: '페이지 id. 비우면 이 페이지', tool: 'list_confluence_children', arg: 'page_id', need: false, desc: '하위 페이지의 id와 제목을 받는다', run: actCfChildren });
+  if (CONF) a.push({ name: 'Confluence 검색', value: '찾을 말', tool: 'search_confluence', arg: 'query', need: true, desc: '이 Confluence에서 그 말이 든 페이지의 id와 제목을 받는다', run: actCfSearch });
   if (FS.dir) {
-    a.push({ name: '폴더 파일 목록', value: '하위 경로. 비우면 폴더 전체', desc: '사용자가 연 폴더의 파일 경로를 받는다', run: actDirList });
-    a.push({ name: '폴더 파일 읽기', value: '파일 경로', desc: '사용자가 연 폴더의 파일을 읽는다', run: actDirRead });
+    a.push({ name: '폴더 파일 목록', value: '하위 경로. 비우면 폴더 전체', tool: 'list_folder_files', arg: 'path', need: false, desc: '사용자가 연 폴더의 파일 경로를 받는다', run: actDirList });
+    a.push({ name: '폴더 파일 읽기', value: '파일 경로', tool: 'read_folder_file', arg: 'path', need: true, desc: '사용자가 연 폴더의 파일을 읽는다', run: actDirRead });
   }
-  a.push({ name: '정의 트리 점검', value: '', desc: '정의 트리 점검 도구의 제안을 받는다', run: actCheck });
+  a.push({ name: '정의 트리 점검', value: '', tool: 'check_definition_tree', arg: '', need: false, desc: '정의 트리 점검 도구의 제안을 받는다', run: actCheck });
   return a;
 }
+// 할 수 있는 행동 구역 (구역으로 내는 답을 쓰는 화면)
 function actionsText() {
   var lines = actionList().map(function (a) { return '- ' + a.name + (a.value ? ' | ' + a.value : '') + ' : ' + a.desc; });
   lines.push('- 사용자는 문답에 글을 붙여 넣거나 파일을 붙여 사용자의 자료를 건넬 수 있다');
-  if (!CL.inside && mcpTools().length) lines.push('- MCP 도구는 도구 부르기로 쓴다');
   return lines.join('\n');
 }
-async function doAction(line, signal) {
-  var bar = line.indexOf('|'), name = (bar < 0 ? line : line.slice(0, bar)).trim(), value = bar < 0 ? '' : line.slice(bar + 1).trim();
-  showNote('행동: ' + name + (value ? ' ' + value : ''));
-  var act = actionList().filter(function (a) { return a.name === name; })[0];
-  if (!act) return '그런 행동이 없습니다.';
+async function runAction(act, value, signal) {
+  showNote('행동: ' + act.name + (value ? ' ' + value : ''));
   try { return await act.run(value, signal); }
   catch (e) { if (isAbort(e)) throw e; return '행동을 수행하지 못했습니다.'; }
+}
+// 행동 구역의 한 줄
+async function doAction(line, signal) {
+  var bar = line.indexOf('|'), name = (bar < 0 ? line : line.slice(0, bar)).trim(), value = bar < 0 ? '' : line.slice(bar + 1).trim();
+  var act = actionList().filter(function (a) { return a.name === name; })[0];
+  if (!act) { showNote('행동: ' + name + (value ? ' ' + value : '')); return '그런 행동이 없습니다.'; }
+  return runAction(act, value, signal);
 }
 // 읽은 글을 사용자의 자료에 넣고 결과 글을 돌려준다
 function putMat(name, text) {
@@ -425,21 +542,53 @@ async function send(text, opt) {
   progStart();
   function endTurn() { if (RUN.says.length) { W.turns.push({ who: 'builder', text: RUN.says.join('\n\n') }); U.log.push({ k: 'turn', t: W.turns[W.turns.length - 1] }); } }
   try {
-    if (!CL.inside) await mcpConnect(signal);
-    for (var round = 1; round <= 8; round++) {
-      var input = buildInput({ sugg: sugg, actions: actionsText(), results: results, said: text });
-      progStart();
-      var raw = await askLLM(input, signal, function (c, r) { var p = progressOf(c, r); RUN.partial = p.say; progShow(p); });
-      RUN.partial = '';
-      var a = readAnswer(raw);
-      applyAnswer(a);
-      a.says.forEach(function (s) { RUN.says.push(s); });
-      var acts = a.acts.slice(0, 8);
-      if (a.check && acts.length < 8 && !acts.some(function (l) { return l.split('|')[0].trim() === '정의 트리 점검'; })) acts.push('정의 트리 점검');
-      if (!acts.length) break;
-      if (round === 8) { showNote('행동을 여덟 번 되풀이해 멈췄습니다.'); break; }
-      progStart();
-      for (var i = 0; i < acts.length; i++) results.push([acts[i], await doAction(acts[i], signal)]);
+    var sample = CL.inside ? await CL.ready : null, round, i;
+    if (!sample) {
+      if (!CFG.url.trim()) { var er = fail('LLM 설정에 주소를 적어 주세요.'); er.settings = true; throw er; }
+      await mcpConnect(signal);
+    }
+    if (sample) {
+      // Claude 안 화면: 구역으로 내는 답
+      for (round = 1; round <= 8; round++) {
+        var input = buildInput({ inside: true, sugg: sugg, actions: actionsText(), results: results, said: text });
+        progStart();
+        var raw = await askClaude(sample, input, signal, function (c, r) { var p = progressOf(c, r, null, -1, true); RUN.partial = p.say; progShow(p); });
+        RUN.partial = '';
+        var a = readAnswer(raw);
+        applyAnswer(a);
+        a.says.forEach(function (s) { RUN.says.push(s); });
+        var acts = a.acts.slice(0, 8);
+        if (a.check && acts.length < 8 && !acts.some(function (l) { return l.split('|')[0].trim() === '정의 트리 점검'; })) acts.push('정의 트리 점검');
+        if (!acts.length) break;
+        progStart();
+        for (i = 0; i < acts.length; i++) results.push([acts[i], await doAction(acts[i], signal)]);
+        if (round === 8) { showNote('행동을 여덟 번 되풀이해 멈췄습니다.'); break; }
+      }
+    } else {
+      // Claude 밖 화면: 도구로 내는 답
+      var messages = [{ role: 'user', content: '' }];
+      for (round = 1; round <= 8; round++) {
+        messages[0].content = buildInput({ sugg: sugg, said: text });
+        progStart();
+        var ans = await llmOnce(messages, signal, function (c, r, calls, last) { var p = progressOf(c, r, calls, last, false); RUN.partial = p.say; progShow(p); });
+        RUN.partial = '';
+        var vis = stripThink(ans.content).replace(/\r\n?/g, '\n');
+        if (hasSecLine(vis)) {
+          // 답의 글에 구역 줄이 있으면 구역 답 읽기로 받는다. 행동 구역은 수행하지 않는다.
+          var sec = readAnswer(vis);
+          applyAnswer(sec);
+          sec.says.forEach(function (s) { RUN.says.push(s); });
+        } else if (vis.trim()) RUN.says.push(vis.trim());
+        if (!ans.calls.length) break;
+        progStart();
+        messages.push({ role: 'assistant', content: ans.content || '', tool_calls: ans.calls });
+        var count = { acts: 0 };
+        for (i = 0; i < ans.calls.length; i++) {
+          var result = await runCall(ans.calls[i], signal, count);
+          messages.push({ role: 'tool', tool_call_id: ans.calls[i].id, content: String(result).slice(0, 60000) });
+        }
+        if (round === 8) { showNote('행동을 여덟 번 되풀이해 멈췄습니다.'); break; }
+      }
     }
     if (!RUN.says.length) RUN.says.push('정의 트리를 고쳤습니다.');
     endTurn();
@@ -470,10 +619,5 @@ function applyAnswer(a) {
   a.cands.forEach(function (sec) { nCand += takeCands(sec); });
   if (nCand) U.btab = 'cands';
   if (a.outLines && takeOuts(a.outLines)) U.tab = 'outs';
-  if (treeText(W.defs) !== before) {
-    if (U.narrow && U.npane !== 'center') U.treeDot = true;
-    afterTree();
-  }
-  U.dirty = true; saveWork();
-  renderAll();
+  afterDefs(before);
 }

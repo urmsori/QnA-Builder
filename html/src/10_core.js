@@ -1,5 +1,5 @@
 // ---------- 바탕: 도우미, 문답 빌더 작업, 브라우저 보관 ----------
-// QB_MODE('page' 또는 'confluence'), QB_PROMPT, QB_CSS는 build.py가 이 파일들 앞에 적어 준다.
+// QB_MODE('page' 또는 'confluence'), QB_PROMPT(Claude 밖 화면의 프롬프트), QB_PROMPT_IN(Claude 안 화면의 프롬프트), QB_CSS는 build.py가 이 파일들 앞에 적어 준다.
 var CONF = QB_MODE === 'confluence';
 var BOX = document.getElementById('qb');
 var doc = document;

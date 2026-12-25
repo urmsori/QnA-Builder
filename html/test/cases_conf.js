@@ -27,6 +27,10 @@ module.exports = {
     T.eq('꾸밈 규칙은 모두 #qb 아래', sels.filter((s) => !s.startsWith('#qb')), []);
     T.ok('html, body, :root에 거는 꾸밈 규칙이 없음', !sels.some((s) => /(^|[\s,>])(html|body|:root)\b/.test(s)));
     T.ok('웹 페이지 파일과 본체에 문답 빌더 프롬프트', [page, body].every((t) => t.includes('var QB_PROMPT = "# 문답 빌더')));
+    const pr = (t, name) => JSON.parse((t.split('\n').find((l) => l.startsWith('var ' + name + ' = ')) || '').slice(('var ' + name + ' = ').length, -1).replace(/<\\\//g, '</') || '""');
+    T.ok('Claude 밖 화면의 프롬프트는 구역으로 내는 답과 그 아래 정의를 뺀 글', [page, body].every((t) => pr(t, 'QB_PROMPT').includes('#### 도구로 내는 답\n') && !pr(t, 'QB_PROMPT').includes('구역으로 내는 답\n') && !pr(t, 'QB_PROMPT').includes('# 말 구역\n')));
+    T.ok('Claude 안 화면의 프롬프트는 도구로 내는 답을 뺀 글이고 웹 페이지 파일에만', pr(page, 'QB_PROMPT_IN').includes('#### 구역으로 내는 답\n') && pr(page, 'QB_PROMPT_IN').includes('##### 행동의 결과 구역\n') && !pr(page, 'QB_PROMPT_IN').includes('도구로 내는 답\n') && pr(body, 'QB_PROMPT_IN') === '');
+    console.log('    프롬프트 글자 수: Claude 밖 화면 ' + pr(page, 'QB_PROMPT').length + '자, Claude 안 화면 ' + pr(page, 'QB_PROMPT_IN').length + '자');
     T.has('프롬프트 뒤에 LLM과 주고받는 글', body, 'LLM과 주고받는 글');
     T.ok('프롬프트 안의 링크는 같은 글 안의 링크', !/QB_PROMPT = "[^\n]*정의_트리\.md#/.test(body.split('\n').find((l) => l.startsWith('var QB_PROMPT')) || ''));
     T.ok('build.py와 html/src에 프롬프트를 글자로 적지 않음', ['build.py', 'src/10_core.js', 'src/20_tree.js', 'src/30_llm.js', 'src/40_save.js', 'src/50_view.js', 'src/60_main.js'].every((f) => !fs.readFileSync(path.join(ROOT, 'html', f), 'utf8').includes('사용자의 생각을 문답으로')));
@@ -262,9 +266,14 @@ module.exports = {
   async 'Confluence 화면 행동'(browser, T) {
     const p = await T.open(browser, { url: T.CONF, workKey: 'qna-builder-v1:100' });
     await T.say(p, '행동해: Confluence 페이지 읽기 | 101 ;; Confluence 페이지 읽기 | 다른 공간의 글 ;; Confluence 페이지 읽기 | 999 ;; Confluence 페이지 읽기 | 없는 제목 ;; Confluence 하위 페이지 목록 ;; Confluence 하위 페이지 목록 | 101 ;; Confluence 검색 | 빵집 ;; Confluence 검색 | 어디에도없는말');
-    const input = T.lastInput();
-    T.has('할 수 있는 행동 구역', T.section(input, '할 수 있는 행동'), '- URL 읽기 | 주소 : 이 Confluence의 페이지와 이 화면이 읽을 수 있는 주소를 읽는다\n- Confluence 페이지 읽기 | 페이지 id 또는 제목 : 이 Confluence의 페이지 본문을 읽는다\n- Confluence 하위 페이지 목록 | 페이지 id. 비우면 이 페이지 : 하위 페이지의 id와 제목을 받는다\n- Confluence 검색 | 찾을 말 : 이 Confluence에서 그 말이 든 페이지의 id와 제목을 받는다\n- 정의 트리 점검 : 정의 트리 점검 도구의 제안을 받는다\n');
-    const res = T.section(input, '행동의 결과').split('\n\n행동: ').map((x) => x.split('\n결과: ')[1]);
+    T.eq('지금 수행할 수 있는 화면 행동의 도구', T.lastReq().body.tools.slice(3).map((x) => x.function), [
+      { name: 'read_url', description: '이 Confluence의 페이지와 이 화면이 읽을 수 있는 주소를 읽는다', parameters: { type: 'object', properties: { url: { type: 'string', description: '주소' } }, required: ['url'] } },
+      { name: 'read_confluence_page', description: '이 Confluence의 페이지 본문을 읽는다', parameters: { type: 'object', properties: { page: { type: 'string', description: '페이지 id 또는 제목' } }, required: ['page'] } },
+      { name: 'list_confluence_children', description: '하위 페이지의 id와 제목을 받는다', parameters: { type: 'object', properties: { page_id: { type: 'string', description: '페이지 id. 비우면 이 페이지' } } } },
+      { name: 'search_confluence', description: '이 Confluence에서 그 말이 든 페이지의 id와 제목을 받는다', parameters: { type: 'object', properties: { query: { type: 'string', description: '찾을 말' } }, required: ['query'] } },
+      { name: 'check_definition_tree', description: '정의 트리 점검 도구의 제안을 받는다', parameters: { type: 'object', properties: {} } }]);
+    T.ok('본체의 프롬프트는 도구로 내는 답', T.lastInput().includes('#### 도구로 내는 답\n') && !T.lastInput().includes('구역으로 내는 답\n'));
+    const res = T.results();
     const w = await T.work(p, 'qna-builder-v1:100');
     T.eq('Confluence 페이지 읽기: 자료 이름', w.mats.map((m) => m[0]), ['Confluence 페이지 회의록', 'Confluence 페이지 다른 공간의 글']);
     T.ok('본문에서 글만', /회의 결과/.test(w.mats[0][1]) && /예약은 전화로 받는다/.test(w.mats[0][1]) && !/<h1|<li/.test(w.mats[0][1]), w.mats[0][1]);
@@ -272,22 +281,22 @@ module.exports = {
     T.eq('결과', [res[0], res[2], res[3], res[4], res[5], res[6], res[7]], ['읽어서 사용자의 자료 「Confluence 페이지 회의록」에 넣었습니다 (' + w.mats[0][1].length + '자).', '그런 Confluence 페이지를 찾지 못했습니다.', '그런 Confluence 페이지를 찾지 못했습니다.', '101 | 회의록\n102 | 손으로 감싼 트리', '(하위 페이지 없음)', '150 | 다른 공간의 글', '(찾은 페이지 없음)']);
     // URL 읽기: 같은 Confluence의 페이지 주소
     await T.say(p, '행동해: URL 읽기 | http://localhost:8823/wiki/pages/viewpage.action?pageId=101 ;; URL 읽기 | http://localhost:8823/wiki/display/DOC/회의록 ;; URL 읽기 | http://localhost:8820/doc.txt ;; URL 읽기 | http://localhost:8824/x ;; URL 읽기 | http://localhost:8820/missing ;; URL 읽기 | 주소가 아닌 글');
-    const r2 = T.section(T.lastInput(), '행동의 결과').split('\n\n행동: ').map((x) => x.split('\n결과: ')[1]);
+    const r2 = T.results();
     T.ok('같은 Confluence의 페이지 주소는 Confluence 페이지 읽기로', /「Confluence 페이지 회의록」/.test(r2[0]) && /「Confluence 페이지 회의록」/.test(r2[1]), r2.slice(0, 2));
     T.eq('URL 읽기의 결과', r2.slice(2), ['읽어서 사용자의 자료 「http://localhost:8820/doc.txt」에 넣었습니다 (15자).', '이 화면에서는 읽을 수 없는 주소입니다. 읽어 주는 MCP 도구가 있으면 그 도구를 쓰고, 없으면 사용자에게 내용을 붙여 달라고 하세요.', '주소가 404로 답했습니다.', '주소가 아닙니다.']);
     // 읽지 못함
     await p.route('**/rest/api/content/**', (route) => route.fulfill({ status: 500, body: 'x' }));
     await T.say(p, '행동해: Confluence 페이지 읽기 | 101');
-    T.eq('읽지 못하면', T.section(T.lastInput(), '행동의 결과').split('\n결과: ')[1], 'Confluence에서 읽지 못했습니다 (500).');
+    T.eq('읽지 못하면', T.results()[0], 'Confluence에서 읽지 못했습니다 (500).');
     await T.done(p, 'Confluence 화면 행동');
     // 20만 자
     const q = await T.open(browser);
     await T.say(q, '행동해: URL 읽기 | http://localhost:8820/big.txt');
-    T.eq('20만 자를 넘으면', T.section(T.lastInput(), '행동의 결과').split('\n결과: ')[1], '읽어서 사용자의 자료 「http://localhost:8820/big.txt」에 넣었습니다 (200010자, 앞의 200000자만).');
+    T.eq('20만 자를 넘으면', T.results()[0], '읽어서 사용자의 자료 「http://localhost:8820/big.txt」에 넣었습니다 (200010자, 앞의 200000자만).');
     T.eq('자료 하나에 20만 자까지', (await T.work(q)).mats[0][1].length, 200000);
     await T.say(q, '행동해: 정의 트리 점검');
-    T.eq('정의가 없으면', T.section(T.lastInput(), '행동의 결과').split('\n결과: ')[1], '정의가 없습니다.');
-    T.ok('웹 페이지 파일에서는 Confluence 행동을 알리지 않음', !T.section(T.lastInput(), '할 수 있는 행동').includes('Confluence'));
+    T.eq('정의가 없으면', T.results()[0], '정의가 없습니다.');
+    T.eq('웹 페이지 파일에서는 Confluence 행동의 도구를 주지 않음', T.toolNames().slice(3), ['read_url', 'check_definition_tree']);
     await q.context().close();
   }
 };

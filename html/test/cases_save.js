@@ -198,7 +198,8 @@ module.exports = {
     T.eq('폴더 다시 열기는 폴더 고르는 창 없이 같은 폴더', [await p.evaluate(() => window.__picks) - picks, await T.text(p, '#qb .qb-savetitle')], [0, '폴더 작업']);
     // 폴더 행동
     await T.say(p, '안녕');
-    T.has('폴더를 연 동안 폴더 행동을 제공', T.section(T.lastInput(), '할 수 있는 행동'), '- 폴더 파일 목록 | 하위 경로. 비우면 폴더 전체 : 사용자가 연 폴더의 파일 경로를 받는다\n- 폴더 파일 읽기 | 파일 경로 : 사용자가 연 폴더의 파일을 읽는다\n');
+    T.eq('폴더를 연 동안 폴더 행동의 도구를 제공', T.lastReq().body.tools.slice(4, 6).map((x) => x.function), [{ name: 'list_folder_files', description: '사용자가 연 폴더의 파일 경로를 받는다', parameters: { type: 'object', properties: { path: { type: 'string', description: '하위 경로. 비우면 폴더 전체' } } } }, { name: 'read_folder_file', description: '사용자가 연 폴더의 파일을 읽는다', parameters: { type: 'object', properties: { path: { type: 'string', description: '파일 경로' } }, required: ['path'] } }]);
+    T.eq('도구의 차례', T.toolNames(), ['write_definitions', 'suggest_terms', 'write_build_output', 'read_url', 'list_folder_files', 'read_folder_file', 'check_definition_tree']);
     // 다른 저장 단위 열기: 저장 안 한 변경
     await p.click(T.btn('고치기'));
     await p.click('#qb [data-k=name-1]'); await p.click(T.btn('아래에 정의 추가')); await p.keyboard.type('새 아래 정의'); await p.keyboard.press('Enter');
@@ -234,7 +235,7 @@ module.exports = {
     await put(p, '작업/가나다/깊은/글.txt', '깊은 곳의 글');
     await put(p, '작업/가나다/그림.bin', '\u0000\u0001');
     await T.say(p, '행동해: 폴더 파일 목록 | 가나다 ;; 폴더 파일 목록 | 없는 곳 ;; 폴더 파일 목록 | ../밖 ;; 폴더 파일 목록 | 그냥_폴더/빈 ;; 폴더 파일 읽기 | 가나다/깊은/글.txt ;; 폴더 파일 읽기 | 가나다/없음.txt ;; 폴더 파일 읽기 | 가나다/그림.bin ;; 폴더 파일 목록');
-    const res = T.section(T.lastInput(), '행동의 결과').split('\n\n').map((x) => x.split('\n결과: ')[1]);
+    const res = T.results();
     T.eq('폴더 파일 목록: 하위 폴더 안의 파일까지 한 줄에 경로 하나씩', res[0], '가나다/그림.bin\n가나다/깊은/글.txt\n가나다/정의_트리.md');
     T.eq('경로가 없으면', [res[1], res[2]], ['폴더에서 그 경로를 찾지 못했습니다.', '폴더에서 그 경로를 찾지 못했습니다.']);
     T.eq('폴더 파일 읽기', [res[4], res[5], res[6]], ['읽어서 사용자의 자료 「폴더 파일 가나다/깊은/글.txt」에 넣었습니다 (7자).', '폴더에서 그 파일을 찾지 못했습니다.', '글로 된 파일이 아닙니다.']);
@@ -242,7 +243,7 @@ module.exports = {
     T.eq('읽은 글을 사용자의 자료에', (await T.work(p)).mats.pop(), ['폴더 파일 가나다/깊은/글.txt', '깊은 곳의 글']);
     await p.evaluate(async () => { const r = await navigator.storage.getDirectory(); const d = await (await r.getDirectoryHandle('작업')).getDirectoryHandle('빈_폴더', { create: true }); });
     await T.say(p, '행동해: 폴더 파일 목록 | 빈_폴더');
-    T.eq('파일이 없으면', T.section(T.lastInput(), '행동의 결과').split('\n결과: ')[1], '(파일 없음)');
+    T.eq('파일이 없으면', T.results()[0], '(파일 없음)');
     // 다른 폴더 열기
     await p.evaluate(() => { window.__folder = '다른'; });
     await p.click('#qb [data-k=folder]');

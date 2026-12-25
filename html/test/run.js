@@ -35,6 +35,12 @@ const T = {
   lastReq() { return srv.state.llm[srv.state.llm.length - 1]; },
   lastInput() { const r = T.lastReq(); return r ? String(r.body.messages[0].content) : ''; },
   said() { return section(T.lastInput(), '사용자의 말'); },
+  // 사용자의 말이 said인 LLM 요청들 (보내기 한 번에 여러 번 묻는다)
+  reqs(said) { return srv.state.llm.filter((r) => section(String(r.body.messages[0].content), '사용자의 말') === said); },
+  // 마지막 LLM 요청에 든 도구의 결과들 (role이 tool인 글의 content)
+  results() { const r = T.lastReq(); return r ? r.body.messages.filter((m) => m.role === 'tool').map((m) => m.content) : []; },
+  toolNames(r) { r = r || T.lastReq(); return r && r.body.tools ? r.body.tools.map((t) => t.function.name) : []; },
+  tool(name, r) { r = r || T.lastReq(); return ((r && r.body.tools) || []).map((t) => t.function).find((f) => f.name === name); },
   async idle(p) { await p.waitForFunction(() => { const b = document.querySelector('#qb .qb-send'); return b && b.textContent === '보내기'; }, null, { timeout: 15000 }); await p.waitForTimeout(30); },
   async say(p, text) { await p.fill('#qb .qb-say', text); await p.press('#qb .qb-say', 'Enter'); await T.idle(p); },
   async texts(p, sel) { return p.$$eval(sel, (a) => a.map((e) => e.textContent)); },
@@ -90,7 +96,7 @@ T.TREE = { kind: 'qna-builder', turns: [{ who: 'user', text: '빵집 예약을 �
     for (const name of Object.keys(cases)) {
       if (filters.length && !filters.some((f) => name.includes(f))) continue;
       const before = failed.length, t0 = Date.now();
-      srv.state.llm.length = 0; srv.state.mcp.length = 0; srv.state.llmFail = 0; srv.state.mcpMode = 'json'; srv.seedConf(); srv.state.bodyMissing = srv.state.bodyBroken = false;
+      srv.state.llm.length = 0; srv.state.mcp.length = 0; srv.state.llmFail = 0; srv.state.llmNoTools = false; srv.state.mcpMode = 'json'; srv.seedConf(); srv.state.bodyMissing = srv.state.bodyBroken = false;
       try { await cases[name](browser, T); }
       catch (e) { ok(name + ': 끝까지 돌기', false, String(e && e.stack || e).split('\n').slice(0, 6).join(' / ')); }
       console.log((failed.length === before ? '통과 ' : '실패 ') + name + ' (' + (Date.now() - t0) + 'ms)');

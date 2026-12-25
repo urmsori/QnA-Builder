@@ -47,51 +47,79 @@ function sectionOf(input, name) {
   const end = rest.search(/\n===[^=\n]+===\n/);
   return (end < 0 ? rest : rest.slice(0, end)).trim();
 }
-// 사용자의 말에 따라 정해진 답을 낸다
+// 사용자의 말에 따라 정해진 답을 낸다. Claude 밖 화면에는 도구 호출(tool_calls)로 답한다.
+let callSeq = 0;
+function call(name, args) { return { id: 'call_' + (++callSeq), type: 'function', function: { name, arguments: typeof args === 'string' ? args : JSON.stringify(args) } }; }
+const ACTION_TOOLS = { 'URL 읽기': ['read_url', 'url'], 'Confluence 페이지 읽기': ['read_confluence_page', 'page'], 'Confluence 하위 페이지 목록': ['list_confluence_children', 'page_id'], 'Confluence 검색': ['search_confluence', 'query'], '폴더 파일 목록': ['list_folder_files', 'path'], '폴더 파일 읽기': ['read_folder_file', 'path'], '정의 트리 점검': ['check_definition_tree', ''] };
 function answerFor(input, messages) {
   const said = sectionOf(input, '사용자의 말');
-  const results = sectionOf(input, '행동의 결과');
   const hasTool = messages.some((m) => m.role === 'tool');
-  if (said.includes('빵집 예약을 정리')) return { content: '===말===\n**빵집 예약**을 최상위 정의로 세웠습니다. 예약은 누가 받나요?\n===정의===\n# 빵집 예약\n- 손님이 [예약 주문](#예약-주문)을 미리 넣는 일\n- 점원이 예약 접수로 주문을 확인\n- 손님이 없는 정의로 가는 [죽은 말](#없는-정의)을 확인\n## 예약 주문\n- 손님이 받을 날과 빵을 적은 주문\n- 빵집 예약의 시작\n## 예약 접수\n* 점원이 예약 주문을 확인하는 일\n' };
-  if (said.includes('고유어를 뽑아봐') || said.includes('고유어를 뽑아')) return { content: '<think>받을 날이 고유어일까 생각 중이다. 고유어 후보에 넣자.</think>===말===\n고유어 후보를 뽑았습니다.\n===고유어 후보===\n받을 날 | 예약 주문\n- 점원 | 예약 접수\n음 사용자가 고유어를 뽑으라고 했으니 생각해 보면 이 정의 문장에는 여러 낱말이 있다 | 예약 주문\n없는 낱말 | 예약 주문\n예약 주문 | 빵집 예약\n손님 | 없는 정의 이름\n(없음)\n' };
-  if (said.includes('생각을 섞어')) return { reasoning: '사용자가 생각을 섞으라고 했다. 따로 온 생각이다.', content: '<thinking>답에 섞은 생각이다</thinking>===말===\n생각을 걸러 낸 답입니다.\n===정의===\n## 예약 접수\n- 점원이 [예약 주문](#예약-주문)을 확인하는 일\n- 점원이 받을 날을 장부에 기록\n' };
+  const done = (text) => ({ content: text || '' });
+  if (said.includes('빵집 예약을 정리')) return hasTool ? done() : { content: '**빵집 예약**을 최상위 정의로 세웠습니다. 예약은 누가 받나요?', tool_calls: [call('write_definitions', { definitions: [
+    { name: '빵집 예약', sentences: ['손님이 [예약 주문](#예약-주문)을 미리 넣는 일', '점원이 예약 접수로 주문을 확인', '손님이 없는 정의로 가는 [죽은 말](#없는-정의)을 확인'] },
+    { name: '예약 주문', parent: '빵집 예약', sentences: ['손님이 받을 날과 빵을 적은 주문', '빵집 예약의 시작'] },
+    { name: '예약 접수', parent: '빵집 예약', sentences: ['점원이 예약 주문을 확인하는 일'] }] })] };
+  if (said.includes('고유어를 뽑아')) return hasTool ? done() : { content: '<think>받을 날이 고유어일까 생각 중이다. 고유어 후보에 넣자.</think>고유어 후보를 뽑았습니다.', tool_calls: [call('suggest_terms', { terms: [
+    { term: '받을 날', definition: '예약 주문' }, { term: '점원', definition: '예약 접수' },
+    { term: '음 사용자가 고유어를 뽑으라고 했으니 생각해 보면 이 정의 문장에는 여러 낱말이 있다', definition: '예약 주문' },
+    { term: '없는 낱말', definition: '예약 주문' }, { term: '예약 주문', definition: '빵집 예약' }, { term: '손님', definition: '없는 정의 이름' }] })] };
+  if (said.includes('생각을 섞어')) return hasTool ? done() : { reasoning: '사용자가 생각을 섞으라고 했다. 따로 온 생각이다.', content: '<thinking>답에 섞은 생각이다</thinking>생각을 걸러 낸 답입니다.', tool_calls: [
+    call('write_definitions', { definitions: [{ name: '예약 접수', sentences: ['점원이 [예약 주문](#예약-주문)을 확인하는 일', '점원이 받을 날을 장부에 기록'] }] }),
+    call('write_definitions', { definitions: [{ name: '예약 주문' }, { name: '빵집 예약' }] })] };
   if (said.includes('주소를 읽어')) {
-    if (!results || results === '(없음)') return { content: '===말===\n주소를 읽어 보겠습니다.\n===행동===\nURL 읽기 | http://localhost:8820/doc.html\nURL 읽기 | ftp://x/y\n없는 행동 | 값\n===점검===\n' };
-    return { content: '===말===\n읽은 글에 따르면 예약은 전날 오후 6시까지 받습니다.\n' };
+    if (!hasTool) return { content: '주소를 읽어 보겠습니다.', tool_calls: [call('read_url', { url: 'http://localhost:8820/doc.html' }), call('read_url', { url: 'ftp://x/y' }), call('없는_도구', {}), call('check_definition_tree', {})] };
+    return done('읽은 글에 따르면 예약은 전날 오후 6시까지 받습니다.');
   }
-  if (said.startsWith('행동해:')) return (!results || results === '(없음)') ? { content: '===행동===\n' + said.slice(4).split(';;').map((x) => x.trim()).join('\n') + '\n' } : { content: '===말===\n행동을 마쳤습니다.\n' };
-  if (said.includes('행동을 되풀이')) return { content: '===행동===\n정의 트리 점검\n' };
-  if (said.includes('빌드 산출물을 제작')) return { content: '===말===\n빌드 산출물을 제작했습니다.\n===빌드 산출물===\n`예약_안내.md`\n```\n# 예약 안내\n\n===말===\n이 줄도 내용이다\n```\n\n===빌드 산출물===\n\n**규칙.txt**\n전날 오후 6시까지\n\n\n' };
+  if (said.startsWith('행동해:')) return hasTool ? done('행동을 마쳤습니다.') : { content: '', tool_calls: said.slice(4).split(';;').map((x) => {
+    const bar = x.indexOf('|'), name = (bar < 0 ? x : x.slice(0, bar)).trim(), value = bar < 0 ? null : x.slice(bar + 1).trim(), t = ACTION_TOOLS[name] || [name, 'value'];
+    return call(t[0], value === null || !t[1] ? {} : { [t[1]]: value });
+  }) };
+  // 도구로: 도구 이름 인자의 글 ;; 도구 이름 인자의 글 …  (인자의 글은 그대로 arguments가 된다)
+  if (said.startsWith('도구로:')) return hasTool ? done('도구를 마쳤습니다.') : { content: '도구를 부릅니다.', tool_calls: said.slice(4).split(';;').map((x) => {
+    x = x.trim(); const sp = x.indexOf(' ');
+    return call(sp < 0 ? x : x.slice(0, sp), sp < 0 ? '' : x.slice(sp + 1));
+  }) };
+  if (said.includes('긴 결과')) return hasTool ? done() : { content: '', tool_calls: [call('write_definitions', { definitions: [{ name: '일곱째', parent: '실수 다섯', sentences: ['레벨 6을 넘는 자리'] }].concat(Array.from({ length: 40 }, (x, i) => ({ name: '많은 정의 ' + i, parent: '없는 위의 정의 이름 '.repeat(180) + i }))) })] };
+  if (said.includes('행동을 되풀이')) return { content: '', tool_calls: [call('check_definition_tree', {})] };
+  if (said.includes('빌드 산출물을 제작')) return hasTool ? done() : { content: '빌드 산출물을 제작했습니다.', tool_calls: [
+    call('write_build_output', { filename: '`예약_안내.md`', content: '```\n# 예약 안내\n\n===말===\n이 줄도 내용이다\n```\n' }),
+    call('write_build_output', { filename: '**규칙.txt**', content: '전날 오후 6시까지\n\n\n' }),
+    call('write_build_output', { filename: '빈.txt', content: '  \n' })] };
   if (said.includes('도구를 써')) {
-    if (!hasTool) return { content: '', tool_calls: [{ id: 'call_1', type: 'function', function: { name: (messages.toolNames || []).find((n) => /echo/.test(n)) || 'echo', arguments: '{"text":"안녕"}' } }, { id: 'call_2', type: 'function', function: { name: '없는_도구', arguments: '{}' } }] };
+    if (!hasTool) return { content: '', tool_calls: [{ id: 'call_1', type: 'function', function: { name: (messages.toolNames || []).find((n) => /echo/.test(n)) || 'echo', arguments: '{"text":"안녕"}' } }, { id: 'call_2', type: 'function', function: { name: '없는_도구', arguments: '{}' } },
+      call('write_definitions', { definitions: [{ name: '도구와 함께', sentences: ['MCP 도구와 함께 온 정의 문장'] }] })] };
     const tool = messages.filter((m) => m.role === 'tool').map((m) => m.content).join(' / ');
-    return { content: '===말===\n도구가 돌려준 글: ' + tool + '\n' };
+    return done('도구가 돌려준 글: ' + tool);
   }
   if (said.includes('도구에 틀린 값')) {
     if (!hasTool) return { content: '', tool_calls: [{ id: 'c1', type: 'function', function: { name: 'm1_echo', arguments: '{틀린' } }, { id: 'c2', type: 'function', function: { name: 'm1______', arguments: '{}' } }] };
-    return { content: '===말===\n' + messages.filter((m) => m.role === 'tool').map((m) => m.content).join(' / ') + '\n' };
+    return done(messages.filter((m) => m.role === 'tool').map((m) => m.content).join(' / '));
   }
-  if (said.includes('도구를 끝없이')) return { content: '', tool_calls: [{ id: 'c' + messages.length, type: 'function', function: { name: (messages.toolNames || [])[0] || 'echo', arguments: '{"text":"x"}' } }] };
-  if (said.includes('옮겨')) return { content: '===정의===\n## 예약 접수\n### 예약 주문\n' };
-  if (said.includes('지워')) return { content: '===말===\n지웠습니다.\n===정의===\n## 예약 접수\n(삭제)\n# 빵집 예약\n(삭제)\n' };
-  if (said.includes('정의로 세워')) return { content: '===말===\n정의로 세웠습니다.\n===정의===\n## 예약 주문\n### 받을 날\n- 손님이 빵을 받으러 오는 날\n' };
-  if (said.includes('구역 없이')) return { content: '구역 줄 없이 답합니다. [정의 트리](#정의-트리)를 보세요.' };
-  if (said.includes('느리게')) return { content: '===말===\n천천히 답하는 중입니다. 이 말은 길게 이어집니다. 하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열.\n===정의===\n## 느린 정의\n- 천천히 온 정의 문장\n', slow: 120 };
-  if (said.includes('점검')) return { content: '===말===\n받은 제안: ' + sectionOf(input, '정의 트리 점검 도구의 제안').split('\n')[0] + '\n' };
-  return { content: '===말===\n알겠습니다. 말씀하신 것은 「' + said.slice(0, 40) + '」입니다.\n' };
+  if (said.includes('도구를 끝없이')) return { content: '', tool_calls: [{ id: 'c' + messages.length, type: 'function', function: { name: (messages.toolNames || []).find((n) => !/^(write_|suggest_|read_|list_|search_|check_)/.test(n)) || 'echo', arguments: '{"text":"x"}' } }] };
+  if (said.includes('옮겨')) return hasTool ? done() : { content: '', tool_calls: [call('write_definitions', { definitions: [{ name: '예약 주문', parent: '예약 접수' }] })] };
+  if (said.includes('지워')) return hasTool ? done() : { content: '지웠습니다.', tool_calls: [call('write_definitions', { definitions: [{ name: '예약 접수', delete: true }, { name: '빵집 예약', delete: true }] })] };
+  if (said.includes('정의로 세워')) return hasTool ? done() : { content: '정의로 세웠습니다.', tool_calls: [call('write_definitions', { definitions: [{ name: '받을 날', parent: '예약 주문', sentences: ['손님이 빵을 받으러 오는 날'] }] })] };
+  if (said.includes('구역 없이')) return done('구역 줄 없이 답합니다. [정의 트리](#정의-트리)를 보세요.');
+  // 도구 호출 없이 글에 구역 줄을 넣은 답
+  if (said.includes('구역으로 답해')) return done('<think>구역으로 답하자</think>===말===\n구역으로 답합니다.\n=== 정의 ===\n## 구역 정의\n* 구역으로 온 정의 문장\n- 손님이 구역 낱말을 확인\n===고유어 후보===\n구역 낱말 | 구역 정의\n===행동===\n정의 트리 점검\nURL 읽기 | http://localhost:8820/doc.txt\n===말===\n둘째 말입니다.\n===빌드 산출물===\n구역.txt\n구역으로 온 내용\n');
+  if (said.includes('행동 구역만')) return done('글만 답합니다.\n===행동===\n정의 트리 점검\n');
+  if (said.includes('느리게')) return { content: '천천히 답하는 중입니다. 이 말은 길게 이어집니다. 하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열.', tool_calls: [call('write_definitions', { definitions: [{ name: '느린 정의', parent: '빵집 예약', sentences: ['천천히 온 정의 문장'] }] })], slow: 120 };
+  if (said.includes('점검')) return done('받은 제안: ' + sectionOf(input, '정의 트리 점검 도구의 제안').split('\n')[0]);
+  return done('알겠습니다. 말씀하신 것은 「' + said.slice(0, 40) + '」입니다.');
 }
 async function llm(req, res) {
   cors(req, res);
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/_log') return json(res, 200, state.llm);
-  if (u.pathname === '/_reset') { state.llm = []; state.llmFail = 0; return json(res, 200, {}); }
+  if (u.pathname === '/_reset') { state.llm = []; state.llmFail = 0; state.llmNoTools = false; return json(res, 200, {}); }
   if (u.pathname === '/_fail') { state.llmFail = +u.searchParams.get('status') || 500; return json(res, 200, {}); }
   const raw = (await body(req)).toString('utf8');
   let j; try { j = JSON.parse(raw); } catch (e) { return send(res, 400, 'text/plain', 'bad json'); }
   state.llm.push({ url: req.url, auth: req.headers.authorization || '', body: j });
   if (!/\/chat\/completions$/.test(u.pathname)) return send(res, 404, 'text/plain', 'no such path');
   if (state.llmFail) return send(res, state.llmFail, 'text/plain', '모델을 찾지 못했습니다');
+  if (state.llmNoTools && j.tools) return json(res, 400, { error: { message: 'This model does not support Tools. ' + '가'.repeat(400) } });
   const messages = j.messages || [];
   messages.toolNames = (j.tools || []).map((t) => t.function.name);
   const a = answerFor(String(messages[0] && messages[0].content || ''), messages);
@@ -103,10 +131,13 @@ async function llm(req, res) {
     if (a.slow) await sleep(1300);
     if (a.reasoning) for (const piece of a.reasoning.match(/[\s\S]{1,12}/g)) { put({ reasoning_content: piece }); await sleep(15); }
     for (const piece of (a.content || '').match(/[\s\S]{1,7}/g) || []) { if (res.destroyed) return; put({ content: piece }); await sleep(a.slow || 4); }
-    (a.tool_calls || []).forEach((tc, i) => {
+    let i = 0;
+    for (const tc of a.tool_calls || []) {
+      if (res.destroyed) return;
       put({ tool_calls: [{ index: i, id: tc.id, type: 'function', function: { name: tc.function.name, arguments: '' } }] });
-      for (const piece of tc.function.arguments.match(/[\s\S]{1,5}/g) || []) put({ tool_calls: [{ index: i, function: { arguments: piece } }] });
-    });
+      for (const piece of tc.function.arguments.match(new RegExp('[\\s\\S]{1,' + Math.max(5, Math.ceil(tc.function.arguments.length / 60)) + '}', 'g')) || []) { put({ tool_calls: [{ index: i, function: { arguments: piece } }] }); await sleep(a.slow ? 10 : 3); }
+      i++;
+    }
     res.write('data: [DONE]\n\n');
     return res.end();
   }
@@ -133,9 +164,12 @@ async function mcp(req, res) {
   if (u.pathname === '/nosession' && j.method !== 'initialize' && !req.headers['mcp-session-id']) return send(res, 400, 'text/plain', 'session required');
   if (u.pathname === '/rpcerror') return json(res, 200, { jsonrpc: '2.0', id: j.id, error: { code: -32000, message: '받을 수 없는 요청' } });
   const second = u.pathname === '/mcp2';
+  const third = u.pathname === '/mcp3';
   let result = {};
   if (j.method === 'initialize') { res.setHeader('Mcp-Session-Id', second ? 'sess-2' : 'sess-1'); result = { protocolVersion: '2025-06-18', capabilities: { tools: {} }, serverInfo: { name: 'fake', version: '1' } }; }
   else if (j.method === 'notifications/initialized') { res.writeHead(202); return res.end(); }
+  else if (j.method === 'tools/list' && third) result = { tools: [{ name: 'read_url', description: 'MCP의 주소 읽기', inputSchema: { type: 'object', properties: { url: { type: 'string' } } } }, { name: 'need', description: '꼭 있어야 하는 인자가 있는 도구', inputSchema: { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] } }] };
+  else if (j.method === 'tools/call' && third) result = { content: [{ type: 'text', text: j.params.name === 'read_url' ? 'MCP가 읽음: ' + j.params.arguments.url : '받음: ' + j.params.arguments.text }] };
   else if (j.method === 'tools/list') result = { tools: second ? [{ name: 'time.now', description: '지금 시각', inputSchema: { type: 'object', properties: {} } }] : [{ name: 'echo', description: '받은 글을 돌려준다', inputSchema: { type: 'object', properties: { text: { type: 'string' } } } }, { name: '글 읽기!', description: '한글 이름의 도구' }] };
   else if (j.method === 'tools/call') {
     if (j.params.name === 'echo') result = { content: [{ type: 'text', text: '메아리: ' + j.params.arguments.text }, { type: 'image', data: 'x' }, { type: 'text', text: '둘째 줄' }] };

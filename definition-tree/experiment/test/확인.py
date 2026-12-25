@@ -532,6 +532,147 @@ def test_screen_server():
     fake.close()
 
 
+def test_screen_tools():
+    """화면 도구 중계. 브라우저 없이 요청을 직접 보내고 가짜 claude가 화면 MCP 서버의 도구를 부른다."""
+    import urllib.error
+    import urllib.request
+    import 화면_정리 as 화면
+    write = {"definitions": [{"name": "빵집", "sentences": ["빵을 파는 가게"]}]}
+    fake = Fake({"문답 빌더": [
+        {"turns": [{"text": "정리합니다.", "calls": [{"name": "write_definitions", "arguments": write},
+                                                 {"name": "read_url", "arguments": {"url": "http://가.example"}}]},
+                   {"calls": [{"name": "read_url", "arguments": {}}], "no_meta": True},
+                   {"text": "  다 했습니다.\n"}]},
+        "글만 낸 답",
+        {"out": "깨짐", "exit": 3},
+        {"turns": [{"text": "다시 한 답"}]},
+        {"turns": [{"calls": [{"name": "read_url", "arguments": {}}]}, {"exit": 4, "out": "중간에 끝남"}]},
+        {"turns": [{"calls": [{"name": "read_url", "arguments": {}}]}, {"text": "버려진 뒤"}]},
+        "글만 주고받은 답",
+        {"turns": [{"text": "오류로 끝남", "error": True}]},
+    ]})
+    page_path = os.path.join(fake.dir, "페이지.html")
+    공통.write(page_path, "<!doctype html>")
+    log_path = os.path.join(fake.dir, "화면_LLM.jsonl")
+    old_env, old_sleep = dict(os.environ), 공통.sleep
+    os.environ.clear()
+    os.environ.update(fake.env)
+    waited = []
+    공통.sleep = waited.append
+    stderr, sys.stderr = sys.stderr, open(os.path.join(fake.dir, "오류.txt"), "w", encoding="utf-8")
+    server = 화면.LlmServer(page_path, "haiku", log_path)
+    base = "http://127.0.0.1:%d" % server.port
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    tools = [{"type": "function", "function": {"name": "write_definitions", "description": "정의를 반영한다.",
+                                               "parameters": {"type": "object", "properties": {"definitions": {"type": "array"}},
+                                                              "required": ["definitions"]}}},
+             {"type": "function", "function": {"name": "read_url", "description": "주소의 글을 읽는다."}}]
+
+    def ask(path, body=None, method=None):
+        data = json.dumps(body).encode("utf-8") if body is not None else None
+        request = urllib.request.Request(base + path, data=data, headers={"Content-Type": "application/json"} if data else {}, method=method)
+        try:
+            with opener.open(request, timeout=60) as got:
+                return got.status, got.headers.get("Content-Type"), got.read().decode("utf-8")
+        except urllib.error.HTTPError as error:
+            return error.code, error.headers.get("Content-Type"), error.read().decode("utf-8")
+
+    def chat(messages, **more):
+        status, kind, text = ask("/v1/chat/completions", dict({"messages": messages, "tools": tools}, **more))
+        return (status, json.loads(text)) if status == 200 else (status, text)
+
+    def mcp_notes():
+        return [json.loads(line) for line in 공통.read(os.path.join(fake.dir, "mcp.jsonl")).split("\n") if line]
+
+    try:
+        first = [{"role": "user", "content": "첫 입력"}]
+        status, said = chat(first, stream=True, model="아무 모델", tool_choice="auto")
+        message = said["choices"][0]["message"]
+        check("도구: 답 하나의 도구 호출을 모두 낸 차례대로 한 tool_calls에, stream이 true여도 한 번에", (status, said),
+              (200, {"choices": [{"message": {"role": "assistant", "content": "정리합니다.", "tool_calls": [
+                  {"id": "toolu_1_1", "type": "function",
+                   "function": {"name": "write_definitions", "arguments": json.dumps(write, ensure_ascii=False)}},
+                  {"id": "toolu_1_2", "type": "function", "function": {"name": "read_url", "arguments": '{"url": "http://가.example"}'}}]},
+                  "finish_reason": "tool_calls"}]}))
+        call = fake.log("문답 빌더")[0]
+        config = {"mcpServers": {"screen": {"type": "http", "url": base + "/mcp/r1"}}}
+        check("도구: 이어 도는 claude 호출의 명령", call["argv"],
+              ["-p", "--tools", "", "--strict-mcp-config", "--mcp-config", json.dumps(config), "--allowedTools", "mcp__screen",
+               "--output-format", "stream-json", "--verbose", "--include-partial-messages",
+               "--system-prompt-file", call["system_path"], "--model", "haiku"])
+        check("도구: 표준 입력, 시스템 프롬프트, 환경 변수는 문답 빌더 구실의 실험 LLM 호출과 동일",
+              (call["stdin"], call["system"], call["env"]), ("첫 입력", "", {"CLAUDE_CODE_EXTRA_BODY": '{"output_config":{"effort":"low"}}'}))
+        note = mcp_notes()[0]
+        check("MCP: initialize", (note["initialize"][0], note["initialize"][1]["result"]),
+              (200, {"protocolVersion": "2025-11-25", "capabilities": {"tools": {}}, "serverInfo": {"name": "screen", "version": "1"}}))
+        check("MCP: id가 없는 알림에 202와 빈 글", note["알림"], [202, None])
+        check("MCP: tools/list에 화면이 준 tools를 차례대로", note["tools"],
+              [{"name": "write_definitions", "description": "정의를 반영한다.", "inputSchema": tools[0]["function"]["parameters"]},
+               {"name": "read_url", "description": "주소의 글을 읽는다.", "inputSchema": {"type": "object", "properties": {}}}])
+        check("MCP: tools/call은 도구 결과가 올 때까지 대기", len(mcp_notes()), 1)
+        check("MCP: GET, DELETE, 그 밖의 요청, 없는 중계 이름",
+              (ask("/mcp/r1")[0], ask("/mcp/r1", method="DELETE")[0], json.loads(ask("/mcp/r1", {"jsonrpc": "2.0", "id": 7, "method": "없음"})[2])["error"]["code"],
+               json.loads(ask("/mcp/r1", {"jsonrpc": "2.0", "id": 8, "method": "ping"})[2]), ask("/mcp/zz", {"jsonrpc": "2.0", "id": 1, "method": "ping"})[0]),
+              (405, 405, -32601, {"jsonrpc": "2.0", "id": 8, "result": {}}, 404))
+        second = [{"role": "user", "content": "바뀐 입력"}, dict(message),
+                  {"role": "tool", "tool_call_id": "toolu_1_1", "content": "정의 1개를 반영했습니다."}]
+        status, said = chat(second)
+        check("도구: 이어진 요청에 다음 도구를 부른 답, 글이 없으면 빈 글",
+              (status, said["choices"][0]["message"]["content"], [c["id"] for c in said["choices"][0]["message"]["tool_calls"]]),
+              (200, "", ["toolu_1_3"]))
+        check("도구: tool_call_id로 결과를 돌려줌, 결과가 없는 호출은 정한 글",
+              [(n["id"], n["결과"]) for n in mcp_notes()[1:]],
+              [("toolu_1_1", {"content": [{"type": "text", "text": "정의 1개를 반영했습니다."}], "isError": False}),
+               ("toolu_1_2", {"content": [{"type": "text", "text": "화면이 이 호출의 결과를 돌려주지 않았습니다."}], "isError": False})])
+        third = second + [dict(said["choices"][0]["message"]), {"role": "tool", "tool_call_id": "toolu_1_3", "content": "읽은 글"}]
+        check("도구: 도구 호출 없이 끝나면 마지막 답의 글", chat(third),
+              (200, {"choices": [{"message": {"role": "assistant", "content": "다 했습니다."}, "finish_reason": "stop"}]}))
+        check("MCP: claudecode/toolUseId가 없으면 이름이 같은 첫 호출", mcp_notes()[-1],
+              {"id": "toolu_1_3", "결과": {"content": [{"type": "text", "text": "읽은 글"}], "isError": False}})
+        check("도구: claude 명령은 한 번만 실행, 호출 수는 화면의 요청만", (len(fake.log("문답 빌더")), server.posts), (1, 3))
+        lines = [json.loads(line) for line in 공통.read(log_path).split("\n") if line]
+        check("도구: 화면_LLM.jsonl", [list(line.items()) for line in lines], [
+            [("입력", "첫 입력"), ("답", "정리합니다."),
+             ("도구 호출", [{"id": "toolu_1_1", "이름": "write_definitions", "인자": write},
+                         {"id": "toolu_1_2", "이름": "read_url", "인자": {"url": "http://가.example"}}])],
+            [("입력", "바뀐 입력\n\n정리합니다.\n\n정의 1개를 반영했습니다."),
+             ("도구 결과", [{"id": "toolu_1_1", "결과": "정의 1개를 반영했습니다."},
+                         {"id": "toolu_1_2", "결과": "화면이 이 호출의 결과를 돌려주지 않았습니다."}]),
+             ("답", ""), ("도구 호출", [{"id": "toolu_1_3", "이름": "read_url", "인자": {}}])],
+            [("입력", "바뀐 입력\n\n정리합니다.\n\n정의 1개를 반영했습니다.\n\n\n\n읽은 글"),
+             ("도구 결과", [{"id": "toolu_1_3", "결과": "읽은 글"}]), ("답", "다 했습니다.")]])
+
+        check("도구: 도구를 부르지 않는 답", chat(first),
+              (200, {"choices": [{"message": {"role": "assistant", "content": "글만 낸 답"}, "finish_reason": "stop"}]}))
+        check("도구: 도구를 부른 답을 돌려주기 전의 실패는 다시 실행", (chat(first)[1]["choices"][0]["message"]["content"], waited, len(fake.log("문답 빌더"))),
+              ("다시 한 답", [10], 4))
+        status, said = chat(first)
+        gone = said["choices"][0]["message"]["tool_calls"][0]["id"]
+        status, text = chat(first + [{"role": "tool", "tool_call_id": gone, "content": "결과"}])
+        check("도구: 도구를 부른 답을 돌려준 뒤의 실패는 다시 실행하지 않고 500",
+              (status, "도구를 주고받던 claude 명령이 실패" in text, len(fake.log("문답 빌더")), server.failures), (500, True, 5, [text]))
+        status, said = chat(first)
+        left = said["choices"][0]["message"]["tool_calls"][0]["id"]
+        relay = server.relays["r5"]
+        status, kind, text = ask("/v1/chat/completions", {"messages": first, "tools": []})
+        check("도구: tools가 빈 목록이면 글만 주고받는 방식", (status, json.loads(text), "--mcp-config" in fake.log("문답 빌더")[-1]["argv"], relay.dead),
+              (200, {"choices": [{"message": {"role": "assistant", "content": "글만 주고받은 답"}}]}, False, False))
+        del waited[:]
+        status, text = chat(first)
+        check("도구: 새 첫 요청이 오면 앞선 claude 명령을 종료", (relay.dead, relay.process.wait(timeout=30) != 0), (True, True))
+        check("도구: result 줄의 is_error가 참이면 실패, 다섯 번 모두 실패하면 500", (status, "다섯 번 모두 실패" in text, waited), (500, True, [10, 20, 30, 40]))
+        check("도구: 맞는 화면 도구 중계가 없는 이어진 요청은 500",
+              chat(first + [{"role": "tool", "tool_call_id": left, "content": "결과"}]), (500, "이어 갈 claude 명령이 없습니다."))
+    finally:
+        server.close()
+        sys.stderr.close()
+        sys.stderr = stderr
+        공통.sleep = old_sleep
+        os.environ.clear()
+        os.environ.update(old_env)
+    fake.close()
+
+
 def test_screen():
     """화면 정리 프로그램. 실제 브라우저로 웹 페이지 파일을 열고 LLM만 가짜로 바꿔 끼운다."""
     try:
@@ -711,7 +852,7 @@ def test_compare():
 
 
 if __name__ == "__main__":
-    for test in (test_section, test_tree, test_scenario, test_prompt, test_grade_guide, test_call, test_solo, test_single, test_multi, test_screen_server, test_screen, test_compare):
+    for test in (test_section, test_tree, test_scenario, test_prompt, test_grade_guide, test_call, test_solo, test_single, test_multi, test_screen_server, test_screen_tools, test_screen, test_compare):
         before = len(failed)
         test()
         print("%s: %s" % (test.__name__, "맞음" if len(failed) == before else "어긋남 %d" % (len(failed) - before)))

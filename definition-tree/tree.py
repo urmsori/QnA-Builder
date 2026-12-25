@@ -2,6 +2,7 @@
 
 - read(name): definition-tree/<name>/정의_트리.md의 글 전체
 - subtree(text, 정의 이름): 그 정의와 그 아래 정의의 글
+- without(text, 정의 이름): 그 정의와 그 아래 정의를 뺀 글
 - sentences(text, 정의 이름): 그 정의의 정의 문장들 ('- '를 뗀 글)
 - attach(main, sub): 프롬프트가 되는 정의 트리 뒤에 다른 정의 트리의 한 부분을 붙인 글.
   붙이는 부분에서 문답 빌더 정의 트리로 가는 링크는 같은 글 안의 링크로 바꾼다.
@@ -35,6 +36,11 @@ def _span(text, name):
 def subtree(text, name):
     lines, i, end = _span(text, name)
     return "\n".join(lines[i:end]).strip()
+
+
+def without(text, name):
+    lines, i, end = _span(text, name)
+    return "\n".join(lines[:i] + lines[end:]).strip()
 
 
 def sentences(text, name):

@@ -64,7 +64,7 @@ module.exports = {
     const r = T.lastReq();
     T.eq('주소 끝의 /를 떼고 /chat/completions를 이음', r.url, '/v1/chat/completions');
     T.eq('키를 Authorization으로', r.auth, 'Bearer sk-secret');
-    T.eq('요청의 값', [r.body.model, r.body.stream, r.body.messages.length, r.body.messages[0].role, Object.keys(r.body)], ['모델-1', true, 1, 'user', ['messages', 'model', 'stream']]);
+    T.eq('요청의 값', [r.body.model, r.body.stream, r.body.messages.length, r.body.messages[0].role, Object.keys(r.body)], ['모델-1', true, 1, 'user', ['messages', 'model', 'tools', 'stream']]);
     // 기억을 고르면 키를 남김
     await p.click('#qb .qb-rail button[title="LLM과 MCP 설정"]');
     await p.click('#qb .qb-setwin .qb-chk >> nth=0');

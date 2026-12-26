@@ -16,9 +16,8 @@
 - dist/qna-builder-relay/, dist/qna-builder-relay.zip   중계 프로그램 (html/relay에 파일이 있을 때만)
 
 화면에 담기는 프롬프트(문답 빌더 정의 트리 전체와 그 뒤에 붙는 `LLM과 주고받는 글`)는
-돌릴 때마다 정의 트리에서 읽는다. 화면마다 그 화면이 쓰는 방식의 LLM 답만 남긴 글을 쓴다.
-- Claude 밖 화면: `구역으로 내는 답`과 그 아래 정의를 뺀 글 (QB_PROMPT)
-- Claude 안 화면: `도구로 내는 답`을 뺀 글 (QB_PROMPT_IN. Claude 안에서 열 수 있는 웹 페이지 파일에만 담는다) 화면의 용어 풀이는 화면이 이 프롬프트에서 정의 문장을 읽어 보여 준다.
+돌릴 때마다 정의 트리에서 읽는다. Claude 밖 화면과 Claude 안 화면이 같은 글을 쓴다.
+화면의 용어 풀이는 화면이 이 프롬프트에서 정의 문장을 읽어 보여 준다.
 """
 import html as htmllib
 import json
@@ -65,19 +64,18 @@ def js_string(text):
     return json.dumps(text, ensure_ascii=False).replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
 
 
-def prompt_text(main, sub, drop):
-    """문답 빌더 프롬프트 뒤에 `LLM과 주고받는 글`과 그 아래 정의를 붙인 글. drop의 정의와 그 아래 정의는 뺀다."""
-    return tree.attach(main, tree.without(tree.subtree(sub, "LLM과 주고받는 글"), drop))
+def prompt_text(main, sub):
+    """문답 빌더 프롬프트 뒤에 `LLM과 주고받는 글`과 그 아래 정의를 그대로 붙인 글."""
+    return tree.attach(main, tree.subtree(sub, "LLM과 주고받는 글"))
 
 
-def script(mode, prompt, prompt_in, src):
-    """화면 하나를 만드는 스크립트. mode는 'page' 또는 'confluence'. prompt_in은 Claude 안 화면의 프롬프트."""
+def script(mode, prompt, src):
+    """화면 하나를 만드는 스크립트. mode는 'page' 또는 'confluence'."""
     parts = [
         "(function () {",
         '"use strict";',
         "var QB_MODE = " + js_string(mode) + ";",
         "var QB_PROMPT = " + js_string(prompt) + ";",
-        "var QB_PROMPT_IN = " + js_string(prompt_in) + ";",
         "var QB_CSS = " + js_string(read(os.path.join(src, "style.css"))) + ";",
     ]
     parts += [read(os.path.join(src, name)).rstrip() for name in SOURCES]
@@ -116,14 +114,13 @@ def build():
     loader_name = tree.value(loader_s, "파일 이름은 ")
     body_name = tree.value(body_s, "파일 이름은 ")
 
-    prompt = prompt_text(main, sub, "구역으로 내는 답")
-    prompt_in = prompt_text(main, sub, "도구로 내는 답")
+    prompt = prompt_text(main, sub)
     made = []
 
     # 웹 페이지 파일
     fonts = [tree.value(page_s, "웹 페이지 파일이 글꼴 ")] + ticks(starting(page_s, "글꼴을 받지 못하면 "))
     page = read(os.path.join(src, "page.html"))
-    page_script = script("page", prompt, prompt_in, src).replace("<!--", "<\\!--")
+    page_script = script("page", prompt, src).replace("<!--", "<\\!--")
     for key, value in [
         ("{{TITLE}}", htmllib.escape(tree.value(page_s, "브라우저의 제목은 "))),
         ("{{SEARCH}}", htmllib.escape(tree.plain(tree.sentences(sub, "문답 빌더 화면")[0]), quote=True)),
@@ -150,7 +147,7 @@ def build():
     ]:
         loader = loader.replace(key, value)
     write(os.path.join(conf, loader_name), loader)
-    write(os.path.join(conf, body_name), script("confluence", prompt, "", src))
+    write(os.path.join(conf, body_name), script("confluence", prompt, src))
     made.append(conf)
     zip_folder(conf, [loader_name, body_name], os.path.join(ROOT, conf_zip))
     made.append(os.path.join(ROOT, conf_zip))

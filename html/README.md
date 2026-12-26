@@ -14,7 +14,7 @@ python3 html/build.py
 - `dist/qna-builder-relay/`와 `dist/qna-builder-relay.zip`: `html/relay`에 있는 중계 프로그램의 파일을 복사한 것입니다. 파일이 없으면 건너뜁니다.
 
 문답 빌더 프롬프트, LLM과 주고받는 글, 파일 이름, 로더의 글은 돌릴 때마다 `definition-tree/tree.py`로 정의 트리에서 읽습니다.
-프롬프트는 둘입니다. Claude 밖 화면은 `구역으로 내는 답`과 그 아래 정의를 뺀 글(`QB_PROMPT`)을, Claude 안 화면은 `도구로 내는 답`을 뺀 글(`QB_PROMPT_IN`, 웹 페이지 파일에만 담음)을 씁니다.
+프롬프트는 하나(`QB_PROMPT`)입니다. 문답 빌더 프롬프트 뒤에 `LLM과 주고받는 글`과 그 아래 정의를 그대로 붙인 글이고, Claude 밖 화면과 Claude 안 화면이 같은 글을 씁니다. LLM의 답은 두 화면 모두 도구 호출로만 받습니다.
 정의 트리를 고친 뒤에는 이 명령을 다시 돌립니다.
 
 ## 폴더
@@ -36,6 +36,6 @@ node html/test/run.js 폴더 MCP
 
 - `dist`의 파일을 실제 브라우저(Chromium, Playwright)로 열어 마우스와 글쇠로 써 봅니다.
 - 이름의 한 부분을 적으면 그 묶음만 돌립니다.
-- LLM, MCP, Confluence는 `test/servers.js`의 흉내 서버가 대신합니다. 포트 8820부터 8824까지 씁니다.
+- LLM, MCP, Confluence는 `test/servers.js`의 흉내 서버가 대신합니다. Claude 안 화면은 `tools`의 `execute`를 실제로 부르는 흉내 `window.claude`(`test/cases_llm.js`)로 확인합니다. 포트 8820부터 8824까지 씁니다.
 - 화면 그림은 `QB_SHOTS`에 적은 폴더에 남깁니다. 적지 않으면 임시 폴더 아래 `qb-shots`에 남깁니다.
 - `test/정의_확인.md`에 정의마다 만들었는지와 확인했는지를 적었습니다.

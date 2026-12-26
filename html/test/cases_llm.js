@@ -4,10 +4,9 @@ const path = require('path');
 const { execFileSync } = require('child_process');
 const ROOT = path.resolve(__dirname, '..', '..');
 const SECTIONS = ['사용자의 자료', '문답', '정의 트리', '고유어 후보', '지금의 빌드 산출물', '정의 트리 점검 도구의 제안', '사용자의 말'];
-const SECTIONS_IN = SECTIONS.slice(0, 6).concat(['할 수 있는 행동', '행동의 결과', '사용자의 말']);
-// 프롬프트: Claude 밖 화면은 구역으로 내는 답과 그 아래 정의를, Claude 안 화면은 도구로 내는 답을 뺀 글
-function prompt(drop) {
-  return execFileSync('python3', ['-c', 'import sys\nsys.path.insert(0, "definition-tree")\nimport tree\nsys.stdout.write(tree.attach(tree.read("qna-builder"), tree.without(tree.subtree(tree.read("qna-builder-html"), "LLM과 주고받는 글"), sys.argv[1])))', drop || '구역으로 내는 답'], { cwd: ROOT, encoding: 'utf8' });
+// 프롬프트: 문답 빌더 프롬프트 뒤에 LLM과 주고받는 글과 그 아래 정의를 그대로 붙인 글. Claude 밖 화면과 Claude 안 화면이 같은 글을 쓴다
+function prompt() {
+  return execFileSync('python3', ['-c', 'import sys\nsys.path.insert(0, "definition-tree")\nimport tree\nsys.stdout.write(tree.attach(tree.read("qna-builder"), tree.subtree(tree.read("qna-builder-html"), "LLM과 주고받는 글")))'], { cwd: ROOT, encoding: 'utf8' });
 }
 // LLM 입력에서 프롬프트 뒤의 구역들
 function tail(input, promptText) { return input.slice(promptText.replace(/\s+$/, '').length); }
@@ -24,8 +23,7 @@ module.exports = {
     T.ok('LLM 입력은 문답 빌더 프롬프트와 LLM과 주고받는 글로 시작', input.startsWith(P.replace(/\s+$/, '') + '\n\n===사용자의 자료===\n'), input.slice(0, 80));
     T.ok('프롬프트는 문답 빌더의 정의 트리로 시작', P.startsWith(fs.readFileSync(path.join(ROOT, 'definition-tree/qna-builder/정의_트리.md'), 'utf8').replace(/\s+$/, '')));
     T.has('프롬프트 뒤에 LLM과 주고받는 글', P, 'LLM과 주고받는 글\n');
-    T.ok('Claude 밖 화면의 프롬프트: 도구로 내는 답은 있고 구역으로 내는 답과 그 아래 정의는 없음', P.includes('#### 도구로 내는 답\n') && !/# (구역으로 내는 답|말 구역|정의 구역|고유어 후보 답 구역|행동 구역|빌드 산출물 구역|할 수 있는 행동 구역|행동의 결과 구역)\n/.test(P) && !P.includes('===말==='));
-    T.ok('뺀 정의로 가는 링크는 말만 남김', !/\]\(#(구역으로-내는-답|말-구역|정의-구역|행동-구역)\)/.test(P));
+    T.ok('프롬프트의 LLM 답은 도구 호출 하나의 방식: 구역으로 내는 답과 그 아래 정의는 없음', P.includes('### LLM 답\n') && P.includes('write_definitions') && !/# (구역으로 내는 답|도구로 내는 답|말 구역|정의 구역|고유어 후보 답 구역|행동 구역|빌드 산출물 구역|할 수 있는 행동 구역|행동의 결과 구역)\n/.test(P) && !P.includes('===말===') && !P.includes('===정의==='));
     input = String(T.reqs('빵집 예약을 정리하고 싶어')[0].body.messages[0].content);
     let t = tail(input, P);
     T.eq('일곱 구역의 차례', t.match(/^===[^=\n]+===$/gm), SECTIONS.map((s) => '===' + s + '==='));
@@ -249,15 +247,16 @@ module.exports = {
     await T.say(p, '도구로: write_definitions ' + JSON.stringify({ definitions: [{ name: '낱말 하나', parent: '첫 정의', sentences: ['손님이 확인하는 낱말'] }] }));
     T.eq('정의로 선 고유어를 고유어 후보에서 제외', (await T.work(p)).cands, [['손님', '']]);
 
-    // 도구 호출 없이 글에 구역 줄이 든 답
+    // 도구 호출 없이 글에 구역 줄이 든 답: 정의 트리에 반영하지 않고 말로만 보인다
     T.srv.state.llm.length = 0;
     const notes0 = (await T.notes(p)).length;
+    const before = await T.work(p);
     await T.say(p, '구역으로 답해 줘');
     w = await T.work(p);
-    T.eq('글에 구역 줄이 든 답은 구역 답 읽기로 수신', [w.turns.pop().text, w.defs.filter((x) => x[1] === '구역 정의'), w.cands, w.outs], ['구역으로 답합니다.\n\n둘째 말입니다.', [[2, '구역 정의', ['- 구역으로 온 정의 문장', '- 손님이 구역 낱말을 확인']]], [['손님', ''], ['구역 낱말', '구역 정의']], [['구역.txt', '구역으로 온 내용\n']]]);
-    T.eq('Claude 밖 화면은 답의 글에 든 행동 구역을 수행하지 않고 다시 묻지도 않음', [T.srv.state.llm.length, (await T.notes(p)).length - notes0, w.mats.length], [1, 0, 0]);
-    await T.say(p, '행동 구역만 내 줘');
-    T.eq('(스스로 정함) 말, 정의, 고유어 후보, 빌드 산출물의 구역 줄이 없는 글은 그대로 LLM의 말', (await T.work(p)).turns.pop().text, '글만 답합니다.\n===행동===\n정의 트리 점검');
+    const SAID = '===말===\n구역으로 답합니다.\n=== 정의 ===\n## 구역 정의\n* 구역으로 온 정의 문장\n- 손님이 구역 낱말을 확인\n===고유어 후보===\n구역 낱말 | 구역 정의\n===행동===\n정의 트리 점검\nURL 읽기 | http://localhost:8820/doc.txt\n===말===\n둘째 말입니다.\n===빌드 산출물===\n구역.txt\n구역으로 온 내용';
+    T.eq('답의 글에 적힌 정의, 고유어 후보, 빌드 산출물은 반영하지 않고 LLM의 말로만', [w.turns.pop().text, w.defs, w.cands, w.outs], [SAID, before.defs, before.cands, before.outs]);
+    T.eq('문답 칸에도 그 글을 말로만 표시', (await T.texts(p, '#qb .qb-builder .qb-msgtext')).pop(), SAID);
+    T.eq('답의 글에 든 행동을 수행하지 않고 다시 묻지도 않음', [T.srv.state.llm.length, (await T.notes(p)).length - notes0, w.mats.length], [1, 0, 0]);
     await T.done(p, '글에 구역 줄이 든 답');
   },
 
@@ -608,73 +607,165 @@ module.exports = {
   },
 
   async 'Claude 안 화면'(browser, T) {
+    // 흉내 window.claude: 사용자의 말에 따라 정해진 차례로 onText를 부르고 tools의 execute를 실제로 부른다
     const init = () => {
-      window.__calls = []; window.__saves = []; window.__mode = 'ok';
+      window.__calls = []; window.__saves = []; window.__mode = 'ok'; window.__results = []; window.__prog = [];
       const sec = (input, name) => { const mark = '===' + name + '===\n', at = input.lastIndexOf(mark); if (at < 0) return null; const rest = input.slice(at + mark.length), end = rest.search(/\n===[^=\n]+===\n/); return (end < 0 ? rest : rest.slice(0, end)).trim(); };
+      const snap = (at) => { const e = document.querySelector('#qb .qb-prog'), m = document.querySelector('#qb .qb-log > :last-child .qb-msgtext'); window.__prog.push([at, e ? e.textContent : null, m ? m.textContent : null]); };
+      const D = (name, sentences, more) => Object.assign({ name: name, sentences: sentences }, more || {});
+      const W = (defs) => ['write_definitions', { definitions: defs }];
+      const steps = (said) => {
+        if (said.includes('도구를 모두')) return [
+          { text: '<think>도구를 부르자</think>주소를 읽어 보겠습니다.' },
+          { call: W([D('아래 정의', ['손님이 도구 낱말을 확인'], { parent: '클로드 정의' }), D('더 아래 정의', ['가장 아래'], { parent: '아래 정의' }), { sentences: ['이름 없음'] }]) },
+          { call: ['suggest_terms', { terms: [{ term: '도구 낱말', definition: '아래 정의' }, { term: '없는 말', definition: '아래 정의' }] }] },
+          { call: ['read_url', { url: 'http://localhost:8820/doc.txt' }] },
+          { call: ['read_url', {}] },
+          { call: ['check_definition_tree', {}] },
+          { call: ['write_build_output', { filename: '`도구.txt`', content: '```\n도구로 온 내용\n```\n' }] },
+          { call: W([D('더 아래 정의', undefined, { parent: '클로드 정의' }), { name: '아래 정의', delete: true }]) },
+          { text: '<think>도구를 부르자</think>주소를 읽어 보겠습니다.\n\n읽었습니다.' }];
+        if (said.includes('큰 글')) return [{ call: ['read_url', { url: 'http://localhost:8820/big.txt' }] }, { text: '큰 글을 읽었습니다.' }];
+        if (said.includes('되풀이')) return [1, 2, 3].map((i) => ({ call: ['check_definition_tree', {}] })).concat([4, 5, 6, 7, 8, 9].map((i) => ({ call: W([D('되풀이 ' + i, ['되풀이한 정의 문장 ' + i], { parent: '클로드 정의' })]) })), [{ call: ['read_url', { url: 'http://localhost:8820/doc.html' }] }, { call: ['check_definition_tree', {}] }]);
+        if (said.includes('진행을 보여')) return [
+          { think: true }, { text: '답의 첫 글' },
+          { call: W([D('진행 하나', ['진행 정의 문장 하나'], { parent: '클로드 정의' }), { sentences: ['이름 없음'] }, D('진행 둘', ['진행 정의 문장 둘'], { parent: '클로드 정의' })]) },
+          { think: true },
+          { call: W([{ sentences: ['이름 없음'] }]) },
+          { call: W([D('진행 셋', ['진행 정의 문장 셋'], { parent: '클로드 정의' })]) },
+          { call: ['check_definition_tree', {}] },
+          { text: '답의 첫 글\n===정의===\n# 글로만 온 정의\n- 글에 적힌 정의 문장\n===빌드 산출물===\n글.txt\n내용' }];
+        if (said.includes('멈출 말')) return [{ text: '받던 말입니다.' }, { think: true }, { hang: true }];
+        if (said.includes('잘린 답')) return [{ text: '끝이 잘린 답' }, { truncated: true }];
+        if (said.includes('말 없이')) return [];
+        return [{ think: true }, { text: 'Claude가 ' }, { call: W([D('클로드 정의', ['Claude 안 화면에서 온 정의 문장'])]) }, { text: 'Claude가 답합니다.' }];
+      };
       window.claude = {
         use: async (name) => {
           if (name === 'sample') return window.__noSample ? null : async (input, opt) => {
-            window.__calls.push({ input: input, cache: opt && opt.cache, hasSignal: !!(opt && opt.signal) });
-            if (window.__mode !== 'ok') { const e = new Error('x'); e.code = window.__mode; throw e; }
-            const said = sec(input, '사용자의 말'), results = sec(input, '행동의 결과');
-            let text = '===말===\nClaude가 답합니다.\n===정의===\n# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n';
-            if (said.includes('구역으로 모두')) text = results === '(없음)'
-              ? '<think>구역으로 답하자</think>=== 말 ===\n주소를 읽어 보겠습니다.\n===정의===\n# 클로드 정의\n## 아래 정의\n* 손님이 구역 낱말을 확인\n### 더 아래 정의\n- 가장 아래\n===고유어 후보===\n- 구역 낱말 | 아래 정의\n없는 말 | 아래 정의\n===행동===\nURL 읽기 | http://localhost:8820/doc.txt\n없는 행동 | 값\n===점검===\n===빌드 산출물===\n`구역.txt`\n```\n구역으로 온 내용\n```\n===빌드 산출물===\n둘.txt\n둘째\n'
-              : '===말===\n읽었습니다.\n===정의===\n## 더 아래 정의\n### 아래 정의\n(삭제)\n';
-            if (said.includes('행동을 되풀이')) text = '===행동===\n정의 트리 점검\n';
-            if (said.includes('구역 없이')) text = '구역 줄 없이 답합니다.';
-            if (opt && opt.onText) { opt.onText({ text: text.slice(0, 20) }); await new Promise((r) => setTimeout(r, 30)); opt.onText({ text: text }); }
-            return { text: text };
+            opt = opt || {};
+            const tools = opt.tools || [];
+            window.__calls.push({ input: input, keys: Object.keys(opt).sort(), tools: tools.map((t) => ({ keys: Object.keys(t).sort(), name: t.name, description: t.description, inputSchema: t.inputSchema, execute: typeof t.execute })), onText: typeof opt.onText, signal: !!(opt.signal && typeof opt.signal.aborted === 'boolean') });
+            if (window.__mode !== 'ok') { if (opt.onText && window.__modeText) opt.onText({ text: window.__modeText, delta: window.__modeText }); throw window.__modeText ? { code: window.__mode, message: 'x', text: window.__modeText } : { code: window.__mode, message: 'x' }; }
+            const aborted = () => { const e = new Error('aborted'); e.name = 'AbortError'; return e; };
+            let text = '', truncated = false;
+            const list = steps(sec(input, '사용자의 말'));
+            for (let i = 0; i < list.length; i++) {
+              const s = list[i];
+              if (opt.signal && opt.signal.aborted) throw aborted();
+              if (s.think) { opt.onText({ text: 'Thinking...', delta: '' }); snap('생각'); }
+              else if (s.text != null) { const d = s.text.slice(text.length); text = s.text; opt.onText({ text: text, delta: d }); snap('글'); }
+              else if (s.truncated) truncated = true;
+              else if (s.hang) {
+                await new Promise((r) => opt.signal.addEventListener('abort', r));
+                // 멈춘 뒤에도 도구를 불러 본다
+                try { window.__afterStop = await tools[0].execute({ definitions: [{ name: '멈춘 뒤의 정의', sentences: ['반영되면 안 되는 정의 문장'] }] }); } catch (e) { window.__afterStop = 'throw ' + e.name; }
+                throw aborted();
+              } else {
+                const t = tools.find((x) => x.name === s.call[0]);
+                const pr = t.execute(s.call[1]);
+                snap('수행 중 ' + s.call[0]);
+                let r; try { r = await pr; } catch (e) { r = 'throw ' + e.name; }
+                window.__results.push(r);
+                snap('수행 뒤 ' + s.call[0]);
+              }
+              await new Promise((r) => setTimeout(r, 5));
+            }
+            return { text: text, truncated: truncated };
           };
           if (name === 'downloads') return window.__noDown ? null : { save: async (o) => { window.__saves.push(o); if (window.__down) { const e = new Error('x'); e.code = window.__down; throw e; } return {}; } };
           return null;
         }
       };
     };
+    const reset = (p) => p.evaluate(() => { window.__calls.length = 0; window.__results.length = 0; window.__prog.length = 0; });
     let p = await T.open(browser, { init, noLlm: true });
     T.eq('LLM과 MCP 설정을 숨김', [await T.count(p, '#qb .qb-setwin'), await T.count(p, '#qb .qb-rail button[title="LLM과 MCP 설정"]')], [0, 0]);
     T.eq('정의 트리 저장을 숨김', await T.texts(p, '#qb .qb-files button'), ['가져오기', '내보내기', '복사', '새로 시작']);
     T.ok('상태 줄에 저장과 LLM의 글이 없음', !/저장|LLM/.test(await T.text(p, '#qb .qb-status')), await T.text(p, '#qb .qb-status'));
     await T.say(p, '정리해 줘');
     const calls = await p.evaluate(() => window.__calls);
-    T.eq('묻는 자리에 LLM 입력 전체를 글 하나로, cache는 false', [calls.length, typeof calls[0].input, calls[0].cache, T.section(calls[0].input, '사용자의 말')], [1, 'string', false, '정리해 줘']);
+    T.eq('Claude에게 묻기: 보내기 한 번에 묻는 자리를 한 번, 첫째 값은 LLM 입력 전체인 글 하나', [calls.length, typeof calls[0].input, T.section(calls[0].input, '사용자의 말')], [1, 'string', '정리해 줘']);
+    T.eq('둘째 값에 tools, onText, signal만 적고 cache는 생략', [calls[0].keys, calls[0].onText, calls[0].signal], [['onText', 'signal', 'tools'], 'function', true]);
+    T.eq('tools는 도구마다 {name, description, inputSchema, execute}', [calls[0].tools.map((t) => t.keys.join()), calls[0].tools.map((t) => t.execute)], [Array(5).fill('description,execute,inputSchema,name'), Array(5).fill('function')]);
+    T.eq('화면의 도구의 차례, MCP 도구는 없음', calls[0].tools.map((t) => t.name), ['write_definitions', 'suggest_terms', 'write_build_output', 'read_url', 'check_definition_tree']);
+    T.eq('인자가 없는 도구의 인자의 JSON Schema', calls[0].tools[4].inputSchema, { type: 'object', properties: {} });
     T.eq('LLM 서버에는 묻지 않음', T.srv.state.llm.length, 0);
     let w = await T.work(p);
-    T.eq('Claude의 답을 반영', [w.turns[1].text, w.defs], ['Claude가 답합니다.', [[1, '클로드 정의', ['- Claude 안 화면에서 온 정의 문장']]]]);
-    // 구역으로 내는 답의 프롬프트와 LLM 입력
-    const PIN = prompt('도구로 내는 답');
-    T.ok('Claude 안 화면의 프롬프트: 구역으로 내는 답과 그 아래 정의는 있고 도구로 내는 답은 없음', calls[0].input.startsWith(PIN.replace(/\s+$/, '') + '\n\n===사용자의 자료===\n') && PIN.includes('#### 구역으로 내는 답\n') && PIN.includes('##### 할 수 있는 행동 구역\n') && PIN.includes('===말===') && !PIN.includes('도구로 내는 답\n') && !PIN.includes('write_definitions'), calls[0].input.slice(0, 60));
-    T.eq('Claude 안 화면의 LLM 입력: 할 수 있는 행동 구역과 행동의 결과 구역을 더한 아홉 구역', tail(calls[0].input, PIN), '\n\n===사용자의 자료===\n(없음)\n\n===문답===\n사용자: 정리해 줘\n\n===정의 트리===\n(없음)\n\n===고유어 후보===\n(없음)\n\n===지금의 빌드 산출물===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n\n===할 수 있는 행동===\n- URL 읽기 | 주소 : 이 화면이 읽을 수 있는 주소를 읽는다. 막힌 주소가 많다\n- 정의 트리 점검 : 정의 트리 점검 도구의 제안을 받는다\n- 사용자는 문답에 글을 붙여 넣거나 파일을 붙여 사용자의 자료를 건넬 수 있다\n\n===행동의 결과===\n(없음)\n\n===사용자의 말===\n정리해 줘\n');
-    T.eq('구역의 차례', tail(calls[0].input, PIN).match(/^===[^=\n]+===$/gm), SECTIONS_IN.map((x) => '===' + x + '==='));
+    T.eq('Claude의 도구 실행으로 정의를 반영하고 돌려준 값의 text를 답의 글로', [w.turns[1].text, w.defs, w.turns.length], ['Claude가 답합니다.', [[1, '클로드 정의', ['- Claude 안 화면에서 온 정의 문장']]], 2]);
+    T.eq('execute가 돌려준 결과 글', await p.evaluate(() => window.__results), ['정의 1개를 반영했습니다.\n- 클로드 정의 | 추가']);
+    // 프롬프트와 LLM 입력은 Claude 밖 화면과 같다
+    const P = prompt();
+    T.ok('Claude 안 화면의 프롬프트는 Claude 밖 화면과 같은 글', calls[0].input.startsWith(P.replace(/\s+$/, '') + '\n\n===사용자의 자료===\n'), calls[0].input.slice(0, 60));
+    T.eq('Claude 안 화면의 LLM 입력: 같은 일곱 구역', tail(calls[0].input, P), '\n\n===사용자의 자료===\n(없음)\n\n===문답===\n사용자: 정리해 줘\n\n===정의 트리===\n(없음)\n\n===고유어 후보===\n(없음)\n\n===지금의 빌드 산출물===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n\n===사용자의 말===\n정리해 줘\n');
     await T.shot(p, 'claude_01');
-    // 구역 답 읽기: 말, 정의, 고유어 후보, 행동, 점검, 빌드 산출물
-    await p.evaluate(() => { window.__calls.length = 0; });
-    await T.say(p, '구역으로 모두 답해 줘');
+    // Claude의 도구 실행: 도구마다
+    await reset(p);
+    await T.say(p, '도구를 모두 써 줘');
     let cs = await p.evaluate(() => window.__calls);
+    let rs = await p.evaluate(() => window.__results);
     w = await T.work(p);
-    T.eq('행동 구역이 있으면 화면 행동을 수행하고 다시 질문', cs.length, 2);
-    T.eq('행동의 결과 구역', T.section(cs[1].input, '행동의 결과'), '행동: URL 읽기 | http://localhost:8820/doc.txt\n결과: 읽어서 사용자의 자료 「http://localhost:8820/doc.txt」에 넣었습니다 (15자).\n\n행동: 없는 행동 | 값\n결과: 그런 행동이 없습니다.\n\n행동: 정의 트리 점검\n결과: 정의 3, 정의 문장 3, 제안 2\n- 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름\n- 더 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름');
-    T.eq('행동의 알림 글', (await T.notes(p)).slice(-3), ['행동: URL 읽기 http://localhost:8820/doc.txt', '행동: 없는 행동 값', '행동: 정의 트리 점검']);
-    T.eq('읽은 글은 사용자의 자료 구역에', T.section(cs[1].input, '사용자의 자료'), '자료 이름: http://localhost:8820/doc.txt\n빵집은 아침 7시에 연다.');
-    T.eq('말 구역들을 빈 줄로 이어 말 하나로, 생각은 제외', w.turns.pop().text, '주소를 읽어 보겠습니다.\n\n읽었습니다.');
-    T.eq('정의 구역 읽기와 정의 반영: 추가, 이동, (삭제)', w.defs, [[1, '클로드 정의', ['- Claude 안 화면에서 온 정의 문장']], [2, '더 아래 정의', ['- 가장 아래']]]);
-    T.eq('첫 답 뒤의 정의 트리 구역: #의 수는 바로 위 정의를 찾는 데에만, * 는 - 로', T.section(cs[1].input, '정의 트리'), '# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n\n## 아래 정의\n- 손님이 구역 낱말을 확인\n\n### 더 아래 정의\n- 가장 아래');
-    T.eq('고유어 후보 답 구역', [T.section(cs[1].input, '고유어 후보'), w.cands], ['구역 낱말 | 아래 정의', [['구역 낱말', '아래 정의']]]);
-    T.eq('빌드 산출물 구역', w.outs, [['구역.txt', '구역으로 온 내용\n'], ['둘.txt', '둘째\n']]);
-    await p.evaluate(() => { window.__calls.length = 0; });
-    const nn = (await T.notes(p)).length;
-    await T.say(p, '행동을 되풀이해 줘');
-    cs = await p.evaluate(() => window.__calls);
-    T.eq('여덟 번까지 질문, 여덟 번째 답의 행동 구역까지 수행한 뒤 알림 글', [cs.length, (await T.notes(p)).slice(nn), (T.section(cs[7].input, '행동의 결과').match(/^행동: /gm) || []).length], [8, Array(8).fill('행동: 정의 트리 점검').concat(['행동을 여덟 번 되풀이해 멈췄습니다.']), 7]);
-    T.eq('받은 말 구역이 없으면', (await T.work(p)).turns.pop().text, '정의 트리를 고쳤습니다.');
-    await T.say(p, '구역 없이 답해 줘');
-    T.eq('===가 없으면 답 전체가 말', (await T.work(p)).turns.pop().text, '구역 줄 없이 답합니다.');
+    T.eq('도구를 여러 번 불러도 묻는 자리는 한 번', cs.length, 1);
+    T.eq('정의 쓰기 도구의 결과는 Claude 밖 화면과 같은 글', [rs[0], rs[6]], ['정의 2개를 반영했습니다.\n- 아래 정의 | 추가\n- 더 아래 정의 | 추가\n- (정의 이름 없음) | 건너뜀\n\n정의 트리 점검 도구의 제안\n- 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름\n- 더 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름', '정의 2개를 반영했습니다.\n- 더 아래 정의 | 이동\n- 아래 정의 | 삭제\n\n정의 트리 점검 도구의 제안\n- 더 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름']);
+    T.eq('고유어 후보 도구와 빌드 산출물 도구의 결과', [rs[1], rs[5], w.cands, w.outs], ['고유어 후보 1개를 받았습니다. 받지 않은 말은 없는 말입니다. 정의 문장에 글자 그대로 쓰인 서른 글자 이하의 새 말만 받습니다.', '빌드 산출물 「도구.txt」을 받았습니다 (9자).', [['도구 낱말', '아래 정의']], [['도구.txt', '도구로 온 내용\n']]]);
+    T.eq('읽은 글을 사용자의 자료에 넣는 화면 행동의 결과: 첫 줄의 아래 줄부터 읽은 글', [rs[2], w.mats], ['읽어서 사용자의 자료 「http://localhost:8820/doc.txt」에 넣었습니다 (15자).\n빵집은 아침 7시에 연다.\n', [['http://localhost:8820/doc.txt', '빵집은 아침 7시에 연다.\n']]]);
+    T.eq('인자가 틀린 호출에도 오류를 던지지 않고 결과 글', rs[3], 'url 값이 없습니다.');
+    T.eq('정의 트리 점검 행동의 결과', rs[4], '정의 3, 정의 문장 3, 제안 2\n- 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름\n- 더 아래 정의: 어느 정의 문장에도 쓰이지 않은 정의 이름');
+    T.eq('행동의 알림 글', (await T.notes(p)).slice(-2), ['행동: URL 읽기 http://localhost:8820/doc.txt', '행동: 정의 트리 점검']);
+    T.eq('답의 글은 생각을 걸러 낸 text', w.turns.pop().text, '주소를 읽어 보겠습니다.\n\n읽었습니다.');
+    T.eq('정의 반영: 추가, 이동, 삭제', w.defs, [[1, '클로드 정의', ['- Claude 안 화면에서 온 정의 문장']], [2, '더 아래 정의', ['- 가장 아래']]]);
+    // 읽은 글이 6만 자를 넘으면
+    await reset(p);
+    await T.say(p, '큰 글을 읽어 줘');
+    rs = await p.evaluate(() => window.__results);
+    const head = '읽어서 사용자의 자료 「http://localhost:8820/big.txt」에 넣었습니다 (200010자, 결과에는 앞의 60000자만).\n';
+    T.eq('읽은 글이 6만 자를 넘으면 첫 줄을 빼고 앞 6만 자까지', [rs[0].slice(0, head.length), rs[0].length - head.length, rs[0].slice(head.length) === '가'.repeat(60000), (await T.work(p)).mats[1][1].length], [head, 60000, true, 200000]);
+    // 상한: execute가 불린 횟수를 도구의 종류를 가리지 않고 센다
+    await reset(p);
+    let nn = (await T.notes(p)).length;
+    await T.say(p, '되풀이해 줘');
+    rs = await p.evaluate(() => window.__results);
+    w = await T.work(p);
+    const LIMIT = '도구를 여덟 번 불러 더 수행하지 않습니다. 사용자에게 할 말을 적어 주세요.';
+    T.eq('여덟 번째 호출까지 수행하고 아홉째부터는 수행하지 않고 결과만', [rs.length, rs.slice(0, 3).every((r) => r.startsWith('정의 2, ')), rs.slice(3, 8).map((r) => r.split('\n')[0]), rs.slice(8)], [11, true, Array(5).fill('정의 1개를 반영했습니다.'), [LIMIT, LIMIT, LIMIT]]);
+    T.eq('아홉째부터의 도구는 수행하지 않음', [w.defs.map((d) => d[1]).filter((n) => /^되풀이/.test(n)), w.mats.length], [['되풀이 4', '되풀이 5', '되풀이 6', '되풀이 7', '되풀이 8'], 2]);
+    T.eq('아홉째 호출을 받을 때 알림 글을 한 번, 화면 행동의 한 번에 여덟 개 상한은 쓰지 않음', [(await T.notes(p)).slice(nn), rs.includes('한 번에 여덟 개까지만 수행합니다.')], [Array(3).fill('행동: 정의 트리 점검').concat(['행동을 여덟 번 되풀이해 멈췄습니다.']), false]);
+    T.eq('받은 LLM의 말이 없으면', w.turns.pop().text, '정의 트리를 고쳤습니다.');
+    // Claude 답 받기: 진행 표시
+    await reset(p);
+    await T.say(p, '진행을 보여 줘');
+    const pg = await p.evaluate(() => window.__prog);
+    const line = (i) => pg[i][1] + (pg[i][2] ? ' | ' + pg[i][2] : '');
+    T.eq('text가 Thinking...인 동안은 답의 글로 받지 않고 생각하고 있습니다', [pg[0][0], line(0)], ['생각', '생각하고 있습니다']);
+    T.eq('그 밖의 text가 오면 문답 칸에 표시하고 답을 받고 있습니다', line(1), '답을 받고 있습니다 | 답의 첫 글');
+    T.eq('정의 쓰기 도구의 execute를 마친 때부터: name이 있는 마지막 항목과 그때까지의 수', [pg[3][0], line(2), line(3)], ['수행 뒤 write_definitions', '답을 받고 있습니다 | 답의 첫 글', '정의를 작성하고 있습니다 · 진행 둘 (2개째) | 답의 첫 글']);
+    T.eq('글이 온 뒤의 Thinking...은 받은 글을 그대로 둠', line(4), '생각하고 있습니다 | 답의 첫 글');
+    T.eq('name이 있는 항목이 없는 호출에는 앞선 진행 표시를 유지', [line(5), line(6)], ['생각하고 있습니다 | 답의 첫 글', '생각하고 있습니다 | 답의 첫 글']);
+    T.eq('다음 정의 쓰기 도구: 이 보내기에서 받은 수를 이어 셈', line(8), '정의를 작성하고 있습니다 · 진행 셋 (3개째) | 답의 첫 글');
+    T.eq('그 밖의 도구의 execute를 수행하는 동안과 그 뒤', [pg[9][0], line(9), line(10)], ['수행 중 check_definition_tree', '답을 받고 있습니다 | 답의 첫 글', '답을 받고 있습니다 | 답의 첫 글']);
+    w = await T.work(p);
+    T.eq('답의 글에 ===정의=== 줄이 와도 말로만 표시', [w.turns.pop().text, w.defs.some((d) => d[1] === '글로만 온 정의'), w.outs.length, (await T.texts(p, '#qb .qb-builder .qb-msgtext')).pop()], ['답의 첫 글\n===정의===\n# 글로만 온 정의\n- 글에 적힌 정의 문장\n===빌드 산출물===\n글.txt\n내용', false, 1, '답의 첫 글\n===정의===\n# 글로만 온 정의\n- 글에 적힌 정의 문장\n===빌드 산출물===\n글.txt\n내용']);
+    T.eq('답을 다 받으면 진행 표시를 제거', await T.count(p, '#qb .qb-prog'), 0);
+    // truncated
+    nn = (await T.notes(p)).length;
+    await T.say(p, '잘린 답을 줘');
+    T.eq('truncated가 참이면 알림 글', [(await T.notes(p)).slice(nn), (await T.work(p)).turns.pop().text], [['답이 길어 끝이 잘렸습니다.'], '끝이 잘린 답']);
+    // 멈추기
+    nn = (await T.notes(p)).length;
+    await p.fill('#qb .qb-say', '멈출 말을 해 줘'); await p.press('#qb .qb-say', 'Enter');
+    await p.waitForFunction(() => { const e = document.querySelector('#qb .qb-prog'); const m = document.querySelector('#qb .qb-log > :last-child .qb-msgtext'); return e && m && e.textContent === '생각하고 있습니다' && m.textContent === '받던 말입니다.'; });
+    T.eq('기다리는 동안 멈추기 단추', await T.text(p, '#qb .qb-send'), '멈추기');
+    await p.click('#qb .qb-send');
+    await T.idle(p);
+    w = await T.work(p);
+    T.eq('멈추기: signal로 알리고 마지막 onText의 text를 그때까지 받은 LLM의 말로', [(await T.notes(p)).slice(nn), w.turns.pop().text], [['멈췄습니다.'], '받던 말입니다.']);
+    T.eq('멈춘 뒤에 불린 execute는 도구를 수행하지 않고 오류를 던짐', [await p.evaluate(() => window.__afterStop), w.defs.some((d) => d[1] === '멈춘 뒤의 정의')], ['throw AbortError', false]);
+    T.eq('멈춘 뒤에는 오류 알림이 없음', (await T.errs(p)).length, 0);
     T.eq('LLM 서버에는 끝까지 묻지 않음', T.srv.state.llm.length, 0);
     await p.click('#qb [data-k=tab-tree]');
-    await T.say(p, '정리해 줘');
     await p.click(T.btn('내보내기'));
     await p.waitForFunction(() => window.__saves.length === 1);
-    T.eq('내려받는 자리의 save에 filename과 data', await p.evaluate(() => window.__saves[0]), { filename: '정의_트리.md', data: '# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n\n## 더 아래 정의\n- 가장 아래\n' });
+    T.has('내려받는 자리의 save에 filename과 data', await p.evaluate(() => window.__saves[0].filename + '|' + window.__saves[0].data), '정의_트리.md|# 클로드 정의\n- Claude 안 화면에서 온 정의 문장\n\n## 더 아래 정의\n- 가장 아래\n');
     const errs = async () => (await T.errs(p)).pop();
     await p.evaluate(() => { window.__down = 'declined'; });
     await p.click(T.btn('내보내기')); await p.waitForFunction(() => window.__saves.length === 2);
@@ -685,23 +776,27 @@ module.exports = {
     await p.evaluate(() => { window.__down = 'other'; });
     await p.click(T.btn('내보내기')); await p.waitForFunction(() => window.__saves.length === 4); await p.waitForTimeout(50);
     T.eq('그 밖의 실패', await errs(), '파일을 내려받지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
-    await p.evaluate(() => { window.__mode = 'rate_limited'; });
+    // 묻는 자리의 거절: {code, message, text}
+    const turns = async () => (await T.work(p)).turns;
+    let n0 = (await turns()).length;
+    await p.evaluate(() => { window.__mode = 'rate_limited'; window.__modeText = '<think>생각</think>거절 앞에 받던 말'; });
     await T.say(p, '또');
-    T.eq('rate_limited', await errs(), '잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.');
-    await p.evaluate(() => { window.__mode = 'not_granted'; });
+    T.eq('rate_limited, 거절의 text는 그때까지 받은 LLM의 말로 문답에 기록', [await errs(), (await turns()).slice(n0).map((t) => t.who + ': ' + t.text)], ['잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.', ['user: 또', 'builder: 거절 앞에 받던 말']]);
+    n0 = (await turns()).length;
+    await p.evaluate(() => { window.__mode = 'not_granted'; window.__modeText = ''; });
     await T.say(p, '또');
-    T.eq('not_granted', await errs(), 'Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.');
+    T.eq('not_granted, text가 없으면 LLM의 말을 적지 않음', [await errs(), (await turns()).length - n0], ['Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.', 1]);
     await p.evaluate(() => { window.__mode = 'boom'; });
     await T.say(p, '또');
-    T.eq('까닭을 알 수 없으면', await errs(), '답을 받지 못했습니다. 다시 보내 주세요.');
+    T.eq('그 밖의 code', await errs(), '답을 받지 못했습니다. 다시 보내 주세요.');
     await T.done(p, 'Claude 안 화면');
-    p = await T.open(browser, { init: () => { window.claude = { use: async (n) => n === 'sample' ? async () => ({ text: '===정의===\n# 가\n- 나\n' }) : null }; }, noLlm: true });
+    p = await T.open(browser, { init: () => { window.claude = { use: async (n) => n === 'sample' ? async (input, opt) => { await opt.tools[0].execute({ definitions: [{ name: '가', sentences: ['나'] }] }); return { text: '', truncated: false }; } : null }; }, noLlm: true });
     await T.say(p, '정리');
     await p.click(T.btn('내보내기')); await p.waitForTimeout(150);
     T.eq('내려받는 자리가 없으면', await T.errs(p), ['이 화면에서는 파일을 내려받을 수 없습니다. 내용을 복사해 쓰세요.']);
     await p.context().close();
     // 앞선 문답 빌더 작업 (window.claude.hot의 모양은 정의 트리에 없어 짐작한 모양으로 확인한다)
-    p = await T.open(browser, { noLlm: true, init: () => { window.claude = { use: async (n) => n === 'sample' ? async () => ({ text: '===말===\n네\n' }) : null, hot: { ready: Promise.resolve({ kind: 'qna-builder', turns: [{ who: 'user', text: '앞선 말' }], defs: [[1, '앞선 정의', ['- 앞선 정의 문장']]], mats: [], cands: [], outs: [] }) } }; } });
+    p = await T.open(browser, { noLlm: true, init: () => { window.claude = { use: async (n) => n === 'sample' ? async () => ({ text: '네', truncated: false }) : null, hot: { ready: Promise.resolve({ kind: 'qna-builder', turns: [{ who: 'user', text: '앞선 말' }], defs: [[1, '앞선 정의', ['- 앞선 정의 문장']]], mats: [], cands: [], outs: [] }) } }; } });
     await p.waitForFunction(() => document.querySelector('#qb .qb-rootname').textContent === '앞선 정의');
     T.eq('hot.ready: 앞선 문답 빌더 작업으로 시작', await T.texts(p, '#qb .qb-nameb'), ['앞선 정의']);
     T.eq('hot.snapshot: 지금의 문답 빌더 작업을 돌려주는 자리', await p.evaluate(() => { const s = window.claude.hot.snapshot(); return [s.kind, s.defs.length, s.turns.length]; }), ['qna-builder', 1, 1]);
@@ -713,7 +808,8 @@ module.exports = {
     await p.fill('#qb .qb-setwin input >> nth=0', T.LLM);
     await p.click(T.btn('닫기'));
     await T.say(p, '빵집 예약을 정리하고 싶어');
-    T.eq('Claude 밖 화면으로 동작할 때는 도구로 내는 답', [T.toolNames(T.srv.state.llm[0]).slice(0, 3), T.lastInput().includes('#### 도구로 내는 답\n'), T.section(T.lastInput(), '할 수 있는 행동'), (await T.work(p)).defs.length], [['write_definitions', 'suggest_terms', 'write_build_output'], true, null, 3]);
+    T.eq('Claude 밖 화면으로 동작할 때는 LLM 요청의 tools', [T.toolNames(T.srv.state.llm[0]).slice(0, 3), (await T.work(p)).defs.length], [['write_definitions', 'suggest_terms', 'write_build_output'], 3]);
+    T.eq('Claude 밖 화면과 Claude 안 화면이 같은 도구 이름, 도구의 설명, 인자의 JSON Schema와 같은 프롬프트', [T.srv.state.llm[0].body.tools.map((t) => ({ name: t.function.name, description: t.function.description, inputSchema: t.function.parameters })), T.lastInput().startsWith(P.replace(/\s+$/, '') + '\n\n===사용자의 자료===\n')], [calls[0].tools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })), true]);
     await T.done(p, 'Claude 밖 화면으로');
   }
 };

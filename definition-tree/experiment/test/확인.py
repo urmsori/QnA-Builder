@@ -673,6 +673,11 @@ def test_screen_tools():
     fake.close()
 
 
+def wrote(definitions, text=""):
+    """가짜 claude가 화면의 도구 write_definitions를 부르고 text를 말로 내는 답. 화면은 도구 호출로만 정의를 받는다."""
+    return {"turns": [{"text": text, "calls": [{"name": "write_definitions", "arguments": {"definitions": definitions}}]}, {"text": ""}]}
+
+
 def test_screen():
     """화면 정리 프로그램. 실제 브라우저로 웹 페이지 파일을 열고 LLM만 가짜로 바꿔 끼운다."""
     try:
@@ -697,11 +702,13 @@ def test_screen():
         print("화면 실험 설치물(playwright)이 없어 브라우저를 쓰는 확인은 건너뜁니다.")
         return
 
+    PAY = [{"name": "결제", "parent": "빵집 예약", "sentences": ["가게에서 지불"]}]
     fake = Fake({
         "문답 빌더": [
-            "===정의===\n# 빵집 예약\n- [예약 주문]을 받는 페이지\n## 예약 주문\n- 손님이 하는 주문\n===말===\n정리했습니다.",
-            "===정의===\n# 빵집 예약\n## 결제\n- 가게에서 지불",
-            "===말===\n더 없습니다.",
+            wrote([{"name": "빵집 예약", "sentences": ["[예약 주문]을 받는 페이지"]},
+                   {"name": "예약 주문", "parent": "빵집 예약", "sentences": ["손님이 하는 주문"]}], "정리했습니다."),
+            wrote(PAY),
+            "더 없습니다.",
         ],
         "채점": [GRADED],
     })
@@ -723,19 +730,22 @@ def test_screen():
     check("화면: 작업.json은 마지막에 읽은 값", (work["kind"], len(work["turns"]), work["turns"][0]["who"], work["defs"][2], work["mats"]),
           ("qna-builder", 6, "user", [2, "결제", ["- 가게에서 지불"]], [["사용자의_자료.md", material]]))
     lines = [json.loads(line) for line in fake.file("화면_LLM.jsonl").split("\n") if line]
-    check("화면: 화면_LLM.jsonl", ([list(line) for line in lines], [line["입력"] for line in lines], lines[1]["답"]),
-          ([["입력", "답"]] * 3, [c["stdin"] for c in calls], "===정의===\n# 빵집 예약\n## 결제\n- 가게에서 지불"))
+    # 도구를 부른 차례는 화면이 도구의 결과를 들고 한 번 더 묻는다
+    check("화면: 화면_LLM.jsonl", ([list(line) for line in lines], [lines[n]["입력"] for n in (0, 2, 4)],
+                               [(c["이름"], c["인자"]) for c in lines[2]["도구 호출"]], lines[3]["도구 결과"][0]["결과"], lines[4]["답"]),
+          ([["입력", "답", "도구 호출"], ["입력", "도구 결과", "답"]] * 2 + [["입력", "답"]], [c["stdin"] for c in calls],
+           [("write_definitions", {"definitions": PAY})], "정의 1개를 반영했습니다.\n- 결제 | 추가\n\n정의 트리 점검 도구의 제안\n- 결제: 어느 정의 문장에도 쓰이지 않은 정의 이름", "더 없습니다."))
     check("화면: 화면 그림", [os.path.isfile(os.path.join(fake.out, "화면_%d.png" % n)) for n in (1, 2, 3, 4)], [True, True, True, False])
     check("화면: 화면 그림은 PNG", open(os.path.join(fake.out, "화면_1.png"), "rb").read(8), b"\x89PNG\r\n\x1a\n")
     grow = json.loads(fake.file("자람.json"))
     check("화면: 자람.json", [[(k, v) for k, v in g.items() if k != "초"] for g in grow],
-          [[("차례", 1), ("정의", 2), ("정의 문장", 2), ("호출", 1)], [("차례", 2), ("정의", 3), ("정의 문장", 3), ("호출", 2)],
-           [("차례", 3), ("정의", 3), ("정의 문장", 3), ("호출", 3)]])
+          [[("차례", 1), ("정의", 2), ("정의 문장", 2), ("호출", 2)], [("차례", 2), ("정의", 3), ("정의 문장", 3), ("호출", 4)],
+           [("차례", 3), ("정의", 3), ("정의 문장", 3), ("호출", 5)]])
     check("화면: 자람.json의 객체 구성", list(grow[0]), ["차례", "초", "정의", "정의 문장", "호출"])
     result = json.loads(fake.file("결과.json"))
     check("화면: 결과.json", list(result.items()),
           [("웹 페이지", os.path.join(ROOT, "dist", "qna-builder-web-page.html")), ("모델", "sonnet"), ("바른", "7"), ("지어낸", "0"),
-           ("분", result["분"]), ("차례", 3), ("호출", 3), ("정의", 3), ("정의 문장", 3), ("이어서 작성", 2), ("화면 오류", 0)])
+           ("분", result["분"]), ("차례", 3), ("호출", 5), ("정의", 3), ("정의 문장", 3), ("이어서 작성", 2), ("화면 오류", 0)])
     check("화면: 한글 그대로, 화면에도 출력", ("\\u" in fake.file("결과.json"), done.stdout), (False, fake.file("결과.json")))
     grader = fake.log("채점")[0]
     check("화면: 채점 구실", (grader["argv"][-1], grader["system"], grader["stdin"]),
@@ -745,7 +755,7 @@ def test_screen():
     fake.close()
 
     # 차례 상한, 모델 생략, PAGE
-    fake = Fake({"문답 빌더": ["===정의===\n# 가\n- a", "===정의===\n## 나\n- b", "===정의===\n## 다\n- c"], "채점": [GRADED]})
+    fake = Fake({"문답 빌더": [wrote([{"name": "가", "sentences": ["a"]}]), wrote([{"name": "나", "parent": "가", "sentences": ["b"]}]), wrote([{"name": "다", "parent": "가", "sentences": ["c"]}])], "채점": [GRADED]})
     page_path = os.path.join(fake.dir, "옛_페이지.html")
     shutil.copy(os.path.join(ROOT, "dist", "qna-builder-web-page.html"), page_path)
     done = fake.run("화면_정리.py", scenario_path, fake.out, env={"PAGE": page_path})
@@ -753,7 +763,7 @@ def test_screen():
     check("화면: 모델을 생략하면 opus, PAGE는 웹 페이지 파일의 경로",
           (done.returncode, result["모델"], fake.log("문답 빌더")[0]["argv"][-1], result["웹 페이지"]), (0, "opus", "opus", page_path))
     fake.close()
-    fake = Fake({"문답 빌더": ["===정의===\n# 가\n- a", "===정의===\n## 나\n- b", "===정의===\n## 다\n- c"], "채점": [GRADED]})
+    fake = Fake({"문답 빌더": [wrote([{"name": "가", "sentences": ["a"]}]), wrote([{"name": "나", "parent": "가", "sentences": ["b"]}]), wrote([{"name": "다", "parent": "가", "sentences": ["c"]}])], "채점": [GRADED]})
     fake.run("화면_정리.py", scenario_path, fake.out, "sonnet", "2")
     result = json.loads(fake.file("결과.json"))
     check("화면: 차례 상한까지 반복", (len(fake.log("문답 빌더")), result["차례"], result["이어서 작성"], result["정의"]), (2, 2, 1, 2))
@@ -761,7 +771,7 @@ def test_screen():
 
     # 화면 실험 오류: 화면 LLM 서버가 500으로 응답하면 문답의 마지막 말이 사용자의 말
     import 화면_정리 as 화면
-    fake = Fake({"문답 빌더": ["===정의===\n# 가\n- a\n===말===\n첫 답", {"out": "x", "exit": 2}], "채점": [GRADED]})
+    fake = Fake({"문답 빌더": [wrote([{"name": "가", "sentences": ["a"]}], "첫 답"), {"out": "x", "exit": 2}], "채점": [GRADED]})
     old_env, old_sleep = dict(os.environ), 공통.sleep
     os.environ.clear()
     os.environ.update(fake.env)

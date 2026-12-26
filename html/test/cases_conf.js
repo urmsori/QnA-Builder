@@ -28,9 +28,8 @@ module.exports = {
     T.ok('html, body, :root에 거는 꾸밈 규칙이 없음', !sels.some((s) => /(^|[\s,>])(html|body|:root)\b/.test(s)));
     T.ok('웹 페이지 파일과 본체에 문답 빌더 프롬프트', [page, body].every((t) => t.includes('var QB_PROMPT = "# 문답 빌더')));
     const pr = (t, name) => JSON.parse((t.split('\n').find((l) => l.startsWith('var ' + name + ' = ')) || '').slice(('var ' + name + ' = ').length, -1).replace(/<\\\//g, '</') || '""');
-    T.ok('Claude 밖 화면의 프롬프트는 구역으로 내는 답과 그 아래 정의를 뺀 글', [page, body].every((t) => pr(t, 'QB_PROMPT').includes('#### 도구로 내는 답\n') && !pr(t, 'QB_PROMPT').includes('구역으로 내는 답\n') && !pr(t, 'QB_PROMPT').includes('# 말 구역\n')));
-    T.ok('Claude 안 화면의 프롬프트는 도구로 내는 답을 뺀 글이고 웹 페이지 파일에만', pr(page, 'QB_PROMPT_IN').includes('#### 구역으로 내는 답\n') && pr(page, 'QB_PROMPT_IN').includes('##### 행동의 결과 구역\n') && !pr(page, 'QB_PROMPT_IN').includes('도구로 내는 답\n') && pr(body, 'QB_PROMPT_IN') === '');
-    console.log('    프롬프트 글자 수: Claude 밖 화면 ' + pr(page, 'QB_PROMPT').length + '자, Claude 안 화면 ' + pr(page, 'QB_PROMPT_IN').length + '자');
+    T.ok('웹 페이지 파일과 본체가 같은 프롬프트 하나: LLM 답은 도구 호출만', pr(page, 'QB_PROMPT') === pr(body, 'QB_PROMPT') && [page, body].every((t) => pr(t, 'QB_PROMPT').includes('### LLM 답\n') && pr(t, 'QB_PROMPT').includes('write_definitions') && !/# (구역으로 내는 답|도구로 내는 답|말 구역|행동의 결과 구역)\n/.test(pr(t, 'QB_PROMPT')) && !t.includes('QB_PROMPT_IN')));
+    console.log('    프롬프트 글자 수: ' + pr(page, 'QB_PROMPT').length + '자');
     T.has('프롬프트 뒤에 LLM과 주고받는 글', body, 'LLM과 주고받는 글');
     T.ok('프롬프트 안의 링크는 같은 글 안의 링크', !/QB_PROMPT = "[^\n]*정의_트리\.md#/.test(body.split('\n').find((l) => l.startsWith('var QB_PROMPT')) || ''));
     T.ok('build.py와 html/src에 프롬프트를 글자로 적지 않음', ['build.py', 'src/10_core.js', 'src/20_tree.js', 'src/30_llm.js', 'src/40_save.js', 'src/50_view.js', 'src/60_main.js'].every((f) => !fs.readFileSync(path.join(ROOT, 'html', f), 'utf8').includes('사용자의 생각을 문답으로')));
@@ -272,7 +271,7 @@ module.exports = {
       { name: 'list_confluence_children', description: '하위 페이지의 id와 제목을 받는다', parameters: { type: 'object', properties: { page_id: { type: 'string', description: '페이지 id. 비우면 이 페이지' } } } },
       { name: 'search_confluence', description: '이 Confluence에서 그 말이 든 페이지의 id와 제목을 받는다', parameters: { type: 'object', properties: { query: { type: 'string', description: '찾을 말' } }, required: ['query'] } },
       { name: 'check_definition_tree', description: '정의 트리 점검 도구의 제안을 받는다', parameters: { type: 'object', properties: {} } }]);
-    T.ok('본체의 프롬프트는 도구로 내는 답', T.lastInput().includes('#### 도구로 내는 답\n') && !T.lastInput().includes('구역으로 내는 답\n'));
+    T.ok('본체의 프롬프트는 LLM 답이 도구 호출 하나의 방식', T.lastInput().includes('### LLM 답\n') && !/# (구역으로 내는 답|도구로 내는 답)\n/.test(T.lastInput()));
     const res = T.results();
     const w = await T.work(p, 'qna-builder-v1:100');
     T.eq('Confluence 페이지 읽기: 자료 이름', w.mats.map((m) => m[0]), ['Confluence 페이지 회의록', 'Confluence 페이지 다른 공간의 글']);

@@ -1,7 +1,8 @@
 // ---------- LLM 연결: 설정, LLM 요청, 조금씩 받기, MCP 연결, 화면의 도구, 화면 행동, 보내기 ----------
 var CFG = { url: '', model: '', key: '', remember: false, stream: true, effort: '', temperature: '', top_p: '', max_tokens: '', extra: '', mcp: [] };
 var MCP = { sig: null, servers: [], status: '' };
-var RUN = { ctl: null, says: [], partial: '' };
+// inside: Claude 안 화면의 보내기인지, calls: 이 보내기에서 execute가 불린 횟수, defs: 이 보내기에서 정의 쓰기 도구로 받은 name이 있는 항목의 수
+var RUN = { ctl: null, says: [], partial: '', inside: false, calls: 0, defs: 0, names: [], read: null, capped: false };
 
 function fail(msg) { var e = new Error(msg); e.qb = msg; return e; }
 function isAbort(e) { return !!e && (e.name === 'AbortError' || (RUN.ctl && RUN.ctl.signal.aborted)); }
@@ -223,15 +224,43 @@ function actionTool(a) {
   if (a.arg) props[a.arg] = { type: 'string', description: a.value };
   return toolOf(a.tool, a.desc, props, a.arg && a.need ? [a.arg] : null);
 }
-// LLM 요청의 tools: 정의 쓰기, 고유어 후보, 빌드 산출물, 지금 수행할 수 있는 화면 행동, MCP로 받은 도구의 차례
+// 화면의 도구: 정의 쓰기, 고유어 후보, 빌드 산출물, 지금 수행할 수 있는 화면 행동, MCP로 받은 도구의 차례
 function screenTools() {
   return [TOOL_DEFS, TOOL_TERMS, TOOL_OUT].concat(actionList().map(actionTool)).concat(mcpTools());
+}
+// Claude에게 묻기의 tools: 같은 도구 이름, 도구의 설명, 인자의 JSON Schema를 {name, description, inputSchema, execute}의 모양으로
+function claudeTools(signal) {
+  return screenTools().map(function (t) {
+    var name = t.function.name;
+    return { name: name, description: t.function.description, inputSchema: t.function.parameters, execute: function (input) { return claudeExecute(name, input, signal); } };
+  });
+}
+// Claude의 도구 실행: Claude가 부른 execute 안에서 도구 호출 수행을 하고 결과 글을 돌려준다
+async function claudeExecute(name, input, signal) {
+  if (signal.aborted) { var ab = new Error('멈췄습니다.'); ab.name = 'AbortError'; throw ab; }
+  RUN.calls++;
+  if (RUN.calls > 8) {
+    if (!RUN.capped) { RUN.capped = true; showNote('행동을 여덟 번 되풀이해 멈췄습니다.'); }
+    return '도구를 여덟 번 불러 더 수행하지 않습니다. 사용자에게 할 말을 적어 주세요.';
+  }
+  var isDefs = name === 'write_definitions';
+  if (!isDefs) progShow({ state: 'text', say: RUN.partial });
+  RUN.names = []; RUN.read = null;
+  var result = String(await runCall(name, input, signal, null));
+  if (isDefs && RUN.names.length) {
+    RUN.defs += RUN.names.length;
+    progShow({ state: 'def', name: RUN.names[RUN.names.length - 1], count: RUN.defs, say: RUN.partial });
+  }
+  // 읽은 글을 사용자의 자료에 넣은 결과에는 읽은 글을 잇는다
+  if (RUN.read && RUN.read.head === result) return RUN.read.full;
+  return result.slice(0, 60000);
 }
 function asList(v) { return Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []; }
 function bareName(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).replace(/^[#\s]+/, '').replace(/\s+/g, ' ').trim() : ''; }
 // 정의 쓰기 도구
 function runWriteDefs(args) {
   var list = args.definitions, before = treeText(W.defs), lines = [], done = [], n = 0;
+  RUN.names = [];
   // 목록이 JSON 글로 온 것도 받는다
   if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }
   asList(list).forEach(function (d) {
@@ -243,7 +272,7 @@ function runWriteDefs(args) {
       .filter(function (x) { return x; }).map(function (x) { return '- ' + x; });
     var del = d.delete === true || d.delete === 'true';
     var r = applyDef(W.defs, { name: name, parent: bareName(d.parent), sents: sents, del: del }, U.recent);
-    n++;
+    n++; RUN.names.push(name);
     if (!del) done.push(name);
     lines.push('- ' + name + ' | ' + (r.did.length ? r.did.join(', ') : '그대로') + (r.lost !== null && r.under ? ' | 바로 위 정의 「' + r.lost + '」이 없어 「' + r.under + '」 아래에 둠' : ''));
   });
@@ -285,16 +314,16 @@ function afterDefs(before) {
   U.dirty = true; saveWork();
   renderAll();
 }
-// 도구 호출 수행: 호출 하나를 수행하고 결과 글을 돌려준다. count.acts는 이 답에서 수행한 화면 행동의 수
-async function runCall(tc, signal, count) {
-  var fn = tc.function || {}, name = fn.name, need, act, found, i;
+// 도구 호출 수행: 도구 이름과 인자로 호출 하나를 수행하고 결과 글을 돌려준다.
+// count.acts는 이 답에서 수행한 화면 행동의 수 (Claude 안 화면은 count 없이 불러 이 상한을 쓰지 않는다)
+async function runCall(name, args, signal, count) {
+  var need, act, found, i;
   var builtin = name === 'write_definitions' ? TOOL_DEFS : name === 'suggest_terms' ? TOOL_TERMS : name === 'write_build_output' ? TOOL_OUT : null;
   if (!builtin) {
     act = actionList().filter(function (a) { return a.tool === name; })[0];
     if (!act) found = mcpFind(name);
     if (!act && !found) return '그런 이름의 도구가 없습니다.';
   }
-  var args = fn.arguments;
   if (args == null || (typeof args === 'string' && !args.trim())) args = {};
   else if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { return '도구에 넘긴 값이 JSON이 아닙니다.'; } }
   // 정의의 목록만 온 것도 받는다
@@ -306,8 +335,10 @@ async function runCall(tc, signal, count) {
   if (builtin === TOOL_TERMS) return runTerms(args);
   if (builtin === TOOL_OUT) return runOut(args);
   if (act) {
-    if (count.acts >= 8) return '한 번에 여덟 개까지만 수행합니다.';
-    count.acts++;
+    if (count) {
+      if (count.acts >= 8) return '한 번에 여덟 개까지만 수행합니다.';
+      count.acts++;
+    }
     return runAction(act, act.arg && args[act.arg] != null ? String(args[act.arg]).trim() : '', signal);
   }
   return callMcp(found, args, signal);
@@ -413,17 +444,26 @@ async function llmOnce(messages, signal, onDelta) {
   }
   return out;
 }
-// Claude 안 화면: 묻는 자리에 LLM 입력 전체를 글 하나로 넘겨 Claude의 답을 받는다
-async function askClaude(sample, input, signal, onDelta) {
+// Claude에게 묻기: 묻는 자리에 LLM 입력 전체를 글 하나로 넘기고 tools, onText, signal을 함께 준다. 돌려주는 것은 {text, truncated}
+async function askClaude(sample, input, signal) {
   try {
-    var r = await sample(input, { cache: false, signal: signal, onText: function (o) { if (onDelta && o && typeof o.text === 'string') onDelta(o.text, ''); } });
-    return r && typeof r.text === 'string' ? r.text : typeof r === 'string' ? r : '';
+    var r = await sample(input, { tools: claudeTools(signal), onText: claudeText, signal: signal });
+    return { text: r && typeof r.text === 'string' ? r.text : typeof r === 'string' ? r : '', truncated: !!(r && r.truncated) };
   } catch (e) {
     if (isAbort(e)) throw e;
-    if (e && e.code === 'rate_limited') throw fail('잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.');
-    if (e && e.code === 'not_granted') throw fail('Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.');
-    throw fail(NO_ANSWER);
+    var er = fail(e && e.code === 'rate_limited' ? '잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.' :
+      e && e.code === 'not_granted' ? 'Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.' : NO_ANSWER);
+    // 거절에 든 글은 그때까지 받은 LLM의 말
+    if (e && typeof e.text === 'string') er.said = stripThink(e.text).trim();
+    throw er;
   }
+}
+// Claude 답 받기: onText의 text는 지금까지의 답의 글 전체. Thinking...인 동안은 답의 글로 받지 않는다
+function claudeText(o) {
+  if (!o || typeof o.text !== 'string' || !RUN.ctl || RUN.ctl.signal.aborted) return;
+  if (o.text === 'Thinking...') { progShow({ state: 'think', text: '', say: RUN.partial }); return; }
+  RUN.partial = stripThink(o.text).trim();
+  progShow({ state: 'text', say: RUN.partial });
 }
 
 // ---------- 화면 행동 ----------
@@ -440,23 +480,10 @@ function actionList() {
   a.push({ name: '정의 트리 점검', value: '', tool: 'check_definition_tree', arg: '', need: false, desc: '정의 트리 점검 도구의 제안을 받는다', run: actCheck });
   return a;
 }
-// 할 수 있는 행동 구역 (구역으로 내는 답을 쓰는 화면)
-function actionsText() {
-  var lines = actionList().map(function (a) { return '- ' + a.name + (a.value ? ' | ' + a.value : '') + ' : ' + a.desc; });
-  lines.push('- 사용자는 문답에 글을 붙여 넣거나 파일을 붙여 사용자의 자료를 건넬 수 있다');
-  return lines.join('\n');
-}
 async function runAction(act, value, signal) {
   showNote('행동: ' + act.name + (value ? ' ' + value : ''));
   try { return await act.run(value, signal); }
   catch (e) { if (isAbort(e)) throw e; return '행동을 수행하지 못했습니다.'; }
-}
-// 행동 구역의 한 줄
-async function doAction(line, signal) {
-  var bar = line.indexOf('|'), name = (bar < 0 ? line : line.slice(0, bar)).trim(), value = bar < 0 ? '' : line.slice(bar + 1).trim();
-  var act = actionList().filter(function (a) { return a.name === name; })[0];
-  if (!act) { showNote('행동: ' + name + (value ? ' ' + value : '')); return '그런 행동이 없습니다.'; }
-  return runAction(act, value, signal);
 }
 // 읽은 글을 사용자의 자료에 넣고 결과 글을 돌려준다
 function putMat(name, text) {
@@ -464,7 +491,10 @@ function putMat(name, text) {
   W.mats.forEach(function (m, i) { if (m[0] === name) at = i; });
   if (at >= 0) W.mats[at][1] = kept; else W.mats.push([name, kept]);
   changed(false); renderMats(); renderStatus();
-  return '읽어서 사용자의 자료 「' + name + '」에 넣었습니다 (' + n + '자' + (n > MAXMAT ? ', 앞의 ' + MAXMAT + '자만' : '') + ').';
+  var head = '읽어서 사용자의 자료 「' + name + '」에 넣었습니다 (' + n + '자' + (n > MAXMAT ? ', 앞의 ' + MAXMAT + '자만' : '') + ').';
+  // Claude 안 화면은 새로 만든 LLM 입력을 주지 못하므로 결과의 아래 줄부터 읽은 글을 앞 6만 자까지 잇는다
+  if (RUN.inside) RUN.read = { head: head, full: '읽어서 사용자의 자료 「' + name + '」에 넣었습니다 (' + n + '자' + (n > 60000 ? ', 결과에는 앞의 60000자만' : '') + ').\n' + kept.slice(0, 60000) };
+  return head;
 }
 // html로 온 글에서 스크립트와 꾸밈 규칙을 빼고 글만 남긴다
 var BLOCKS = { P: 1, DIV: 1, LI: 1, TR: 1, H1: 1, H2: 1, H3: 1, H4: 1, H5: 1, H6: 1, UL: 1, OL: 1, TABLE: 1, SECTION: 1, ARTICLE: 1, HEADER: 1, FOOTER: 1, PRE: 1, BLOCKQUOTE: 1, DT: 1, DD: 1, TITLE: 1 };
@@ -537,7 +567,8 @@ async function send(text, opt) {
   U.dirty = true; saveWork();
   U.busy = true; U.recent = {}; U.menu = false;
   RUN.ctl = new AbortController(); RUN.says = []; RUN.partial = '';
-  var signal = RUN.ctl.signal, results = [], sugg = opt && opt.sugg ? suggText() : '';
+  RUN.inside = false; RUN.calls = 0; RUN.defs = 0; RUN.names = []; RUN.read = null; RUN.capped = false;
+  var signal = RUN.ctl.signal, sugg = opt && opt.sugg ? suggText() : '';
   renderAll(); scrollLog(true);
   progStart();
   function endTurn() { if (RUN.says.length) { W.turns.push({ who: 'builder', text: RUN.says.join('\n\n') }); U.log.push({ k: 'turn', t: W.turns[W.turns.length - 1] }); } }
@@ -548,43 +579,29 @@ async function send(text, opt) {
       await mcpConnect(signal);
     }
     if (sample) {
-      // Claude 안 화면: 구역으로 내는 답
-      for (round = 1; round <= 8; round++) {
-        var input = buildInput({ inside: true, sugg: sugg, actions: actionsText(), results: results, said: text });
-        progStart();
-        var raw = await askClaude(sample, input, signal, function (c, r) { var p = progressOf(c, r, null, -1, true); RUN.partial = p.say; progShow(p); });
-        RUN.partial = '';
-        var a = readAnswer(raw);
-        applyAnswer(a);
-        a.says.forEach(function (s) { RUN.says.push(s); });
-        var acts = a.acts.slice(0, 8);
-        if (a.check && acts.length < 8 && !acts.some(function (l) { return l.split('|')[0].trim() === '정의 트리 점검'; })) acts.push('정의 트리 점검');
-        if (!acts.length) break;
-        progStart();
-        for (i = 0; i < acts.length; i++) results.push([acts[i], await doAction(acts[i], signal)]);
-        if (round === 8) { showNote('행동을 여덟 번 되풀이해 멈췄습니다.'); break; }
-      }
+      // Claude 안 화면: 한 번만 묻고 도구의 되풀이는 Claude에게 맡긴다
+      RUN.inside = true;
+      var got = await askClaude(sample, buildInput({ sugg: sugg, said: text }), signal);
+      RUN.partial = '';
+      var said = stripThink(got.text).replace(/\r\n?/g, '\n').trim();
+      if (said) RUN.says.push(said);
+      if (got.truncated) showNote('답이 길어 끝이 잘렸습니다.');
     } else {
-      // Claude 밖 화면: 도구로 내는 답
+      // Claude 밖 화면: 답의 tool_calls를 수행하고 다시 묻는다
       var messages = [{ role: 'user', content: '' }];
       for (round = 1; round <= 8; round++) {
         messages[0].content = buildInput({ sugg: sugg, said: text });
         progStart();
-        var ans = await llmOnce(messages, signal, function (c, r, calls, last) { var p = progressOf(c, r, calls, last, false); RUN.partial = p.say; progShow(p); });
+        var ans = await llmOnce(messages, signal, function (c, r, calls, last) { var p = progressOf(c, r, calls, last); RUN.partial = p.say; progShow(p); });
         RUN.partial = '';
         var vis = stripThink(ans.content).replace(/\r\n?/g, '\n');
-        if (hasSecLine(vis)) {
-          // 답의 글에 구역 줄이 있으면 구역 답 읽기로 받는다. 행동 구역은 수행하지 않는다.
-          var sec = readAnswer(vis);
-          applyAnswer(sec);
-          sec.says.forEach(function (s) { RUN.says.push(s); });
-        } else if (vis.trim()) RUN.says.push(vis.trim());
+        if (vis.trim()) RUN.says.push(vis.trim());
         if (!ans.calls.length) break;
         progStart();
         messages.push({ role: 'assistant', content: ans.content || '', tool_calls: ans.calls });
         var count = { acts: 0 };
         for (i = 0; i < ans.calls.length; i++) {
-          var result = await runCall(ans.calls[i], signal, count);
+          var result = await runCall(ans.calls[i].function.name, ans.calls[i].function.arguments, signal, count);
           messages.push({ role: 'tool', tool_call_id: ans.calls[i].id, content: String(result).slice(0, 60000) });
         }
         if (round === 8) { showNote('행동을 여덟 번 되풀이해 멈췄습니다.'); break; }
@@ -598,26 +615,16 @@ async function send(text, opt) {
       endTurn();
       showNote('멈췄습니다.');
     } else {
+      if (e && e.said) RUN.says.push(e.said);
       endTurn();
       showErr(e && e.qb ? e.qb : NO_ANSWER);
       if (e && e.settings) openSettings();
     }
   }
-  U.busy = false; RUN.ctl = null; RUN.partial = '';
+  U.busy = false; RUN.ctl = null; RUN.partial = ''; RUN.inside = false;
   progEnd();
   U.dirty = true; saveWork();
   renderAll();
   return true;
 }
 function stopSend() { if (RUN.ctl) RUN.ctl.abort(); }
-
-// LLM 답 읽기의 결과를 문답 빌더 작업에 반영한다
-function applyAnswer(a) {
-  var before = treeText(W.defs), nCand = 0;
-  a.defs.forEach(function (sec) { applyItems(W.defs, parseDefSection(sec), U.recent); });
-  dropCandsThatAreDefs();
-  a.cands.forEach(function (sec) { nCand += takeCands(sec); });
-  if (nCand) U.btab = 'cands';
-  if (a.outLines && takeOuts(a.outLines)) U.tab = 'outs';
-  afterDefs(before);
-}

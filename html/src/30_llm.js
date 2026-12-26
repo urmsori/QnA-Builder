@@ -202,7 +202,7 @@ var TOOL_DEFS = toolOf('write_definitions', '이번에 작성하거나 수정한
   definitions: { type: 'array', description: '반영할 정의의 목록. 위 정의를 아래 정의보다 먼저 적는다', items: { type: 'object', properties: {
     name: { type: 'string', description: '정의 이름. 앞에 #을 붙이지 않는다' },
     parent: { type: 'string', description: '바로 위 정의의 정의 이름. 새 정의에는 꼭 적는다. 이미 있는 정의를 다른 정의 아래로 옮길 때도 적는다. 최상위 정의에는 적지 않는다' },
-    sentences: { type: 'array', items: { type: 'string' }, description: '이 정의의 정의 문장 전체. 한 항목에 정의 문장 하나. 앞에 - 를 붙이지 않는다. 적으면 이 정의의 정의 문장이 모두 이 목록으로 바뀐다. 생략하면 정의 문장이 그대로 남는다' },
+    sentences: { type: 'array', items: { type: 'string' }, description: '이 정의의 정의 문장 전체. 한 항목에 정의 문장 하나. 정의 문장은 명사로 끝낸다. "~다"로 끝내지 않는다. 보기 「손님이 찾아갈 날짜를 선택」. 앞에 - 를 붙이지 않는다. 적으면 이 정의의 정의 문장이 모두 이 목록으로 바뀐다. 생략하면 정의 문장이 그대로 남는다' },
     delete: { type: 'boolean', description: 'true이면 이 정의 하나를 삭제한다' }
   }, required: ['name'] } }
 }, ['definitions']);

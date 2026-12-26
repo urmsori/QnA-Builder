@@ -37,7 +37,7 @@ module.exports = {
     T.eq('정의 쓰기 도구', T.tool('write_definitions', first[0]), { name: 'write_definitions', description: '이번에 작성하거나 수정한 정의를 정의 트리에 반영한다. 정의를 추가, 수정, 이동, 삭제할 때마다 부른다. 답의 글에만 적은 정의는 반영되지 않는다. 고치지 않은 정의는 넣지 않는다.', parameters: { type: 'object', properties: { definitions: { type: 'array', description: '반영할 정의의 목록. 위 정의를 아래 정의보다 먼저 적는다', items: { type: 'object', properties: {
       name: { type: 'string', description: '정의 이름. 앞에 #을 붙이지 않는다' },
       parent: { type: 'string', description: '바로 위 정의의 정의 이름. 새 정의에는 꼭 적는다. 이미 있는 정의를 다른 정의 아래로 옮길 때도 적는다. 최상위 정의에는 적지 않는다' },
-      sentences: { type: 'array', items: { type: 'string' }, description: '이 정의의 정의 문장 전체. 한 항목에 정의 문장 하나. 정의 문장은 명사로 끝낸다. "~다"로 끝내지 않는다. 보기 「손님이 찾아갈 날짜를 선택」. 앞에 - 를 붙이지 않는다. 적으면 이 정의의 정의 문장이 모두 이 목록으로 바뀐다. 생략하면 정의 문장이 그대로 남는다' },
+      sentences: { type: 'array', items: { type: 'string' }, description: '이 정의의 정의 문장 전체. 한 항목에 정의 문장 하나. 정의 문장은 명사로 끝낸다. "~다"로 끝내지 않는다. 보기 「손님이 찾아갈 날짜를 선택」. 다른 정의의 정의 이름은 [정의 이름](#정의-이름) 모양의 링크로 적는다. 앞에 - 를 붙이지 않는다. 적으면 이 정의의 정의 문장이 모두 이 목록으로 바뀐다. 생략하면 정의 문장이 그대로 남는다' },
       delete: { type: 'boolean', description: 'true이면 이 정의 하나를 삭제한다' } }, required: ['name'] } } }, required: ['definitions'] } });
     T.eq('고유어 후보 도구', T.tool('suggest_terms', first[0]), { name: 'suggest_terms', description: '정의 문장에서 뽑은 고유어를 고유어 후보로 넘긴다. 사용자가 고유어를 뽑으라고 할 때 부른다. 정의 문장에 쓰인 글자 그대로 적는다.', parameters: { type: 'object', properties: { terms: { type: 'array', description: '고유어 후보의 목록', items: { type: 'object', properties: {
       term: { type: 'string', description: '정의 문장에 쓰인 글자 그대로의 고유어' }, definition: { type: 'string', description: '그 고유어가 쓰인 정의 문장이 속한 정의의 정의 이름' } }, required: ['term'] } } }, required: ['terms'] } });

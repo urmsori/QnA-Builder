@@ -381,6 +381,7 @@ function llmUrl() {
   return /\/chat\/completions$/.test(u) ? u : u + '/chat/completions';
 }
 var LLM_UNREACH = 'LLM 주소에 닿지 못했습니다. 주소가 맞는지, 이 페이지에서 그 주소로 보내는 것이 막혀 있지 않은지 확인해 주세요.';
+var LLM_BAD_URL = 'LLM 주소는 http:// 또는 https:// 가운데 하나로 시작해야 합니다. LLM 설정에서 주소를 고쳐 주세요.';
 var NO_ANSWER = '답을 받지 못했습니다. 다시 보내 주세요.';
 var EMPTY_ANSWER = '빈 답을 받았습니다. 다시 보내 주세요.';
 var LLM_CUT = '답을 받다가 연결이 끊겼습니다. 다시 보내 주세요.';
@@ -619,6 +620,7 @@ async function send(text, opt) {
   if (!CL.inside) {
     saveCfg();
     if (!CFG.url.trim()) { showErr('LLM 설정에 주소를 적어 주세요.'); openSettings(); return false; }
+    if (!/^(https?:\/\/|\/)/i.test(CFG.url.trim())) { showErr(LLM_BAD_URL); openSettings(); return false; }
     try { extraValues(); } catch (e0) { showErr(e0.qb); return false; }
   }
   cancelEdit();
@@ -634,7 +636,7 @@ async function send(text, opt) {
   RUN.ctl = new AbortController(); RUN.says = []; RUN.partial = '';
   RUN.inside = false; RUN.calls = 0; RUN.done = 0; RUN.defs = 0; RUN.names = []; RUN.read = null; RUN.capped = false;
   var signal = RUN.ctl.signal, sugg = opt && opt.sugg ? suggText() : '';
-  renderAll(); scrollLog(true);
+  renderAll(); scrollLog(true); focusSay();
   progStart();
   function endTurn() { if (RUN.says.length) { W.turns.push({ who: 'builder', text: RUN.says.join('\n\n') }); U.log.push({ k: 'turn', t: W.turns[W.turns.length - 1] }); } }
   try {
@@ -707,7 +709,7 @@ async function send(text, opt) {
   U.busy = false; RUN.ctl = null; RUN.partial = ''; RUN.inside = false;
   progEnd();
   U.dirty = true; saveWork();
-  renderAll();
+  renderAll(); focusSay();
   return true;
 }
 function stopSend() { if (RUN.ctl) RUN.ctl.abort(); }

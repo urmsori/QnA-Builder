@@ -103,7 +103,9 @@ async function openUnit(item) {
   U.io = false; renderAll();
 }
 async function saveUnit() {
-  if (U.busy || U.io || !W.defs.length || !listOpen()) return;
+  if (U.busy || U.io || !W.defs.length || !saveFeature()) return;
+  // 폴더 저장에서 폴더를 열지 않았으면 폴더를 고르는 창을 먼저 띄우고, 고르면 이어서 저장한다
+  if (!listOpen()) { if (CONF) return; await dirPick(!!FS.stored); if (!listOpen() || U.busy || U.io || !W.defs.length) return; }
   cancelEdit();
   U.io = true; U.saving = true; renderLeft();
   try {

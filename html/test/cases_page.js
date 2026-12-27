@@ -24,13 +24,12 @@ module.exports = {
     await p.keyboard.press('Escape');
     T.eq('Esc로 닫음', await T.count(p, '#qb .qb-veil'), 0);
     T.has('상태 줄: LLM 설정 안 함', await T.text(p, '#qb .qb-status'), 'LLM 설정 안 함');
-    T.has('상태 줄: 저장한 적 없음', await T.text(p, '#qb .qb-status'), '저장한 적 없음');
+    T.has('상태 줄: 폴더를 열지 않았으면 브라우저에만 남아 있음', await T.text(p, '#qb .qb-status'), '브라우저에만 남아 있음');
     T.has('상태 줄: 정의 수', await T.text(p, '#qb .qb-status'), '정의 0 · 정의 문장 0');
     T.has('상태 줄: 점검 제안과 고유어 후보', await T.text(p, '#qb .qb-status'), '점검 제안 0 · 고유어 후보 0');
     T.eq('문답 빌더의 첫 말', await T.text(p, '#qb .qb-builder .qb-msgtext'), '무엇을 정리하고 싶으신가요? 아래의 빠른 말을 눌러도 되고, 고치기를 켜고 정의 이름을 누르면 그 정의에 할 수 있는 일이 나오고, Ctrl+Shift+P로 명령을 찾아도 됩니다.');
     T.eq('정의가 없을 때의 글', await T.text(p, '#qb .qb-body .qb-none'), '아직 정의가 없습니다. 오른쪽에서 정리하고 싶은 대상을 말하면 최상위 정의부터 여기에 작성됩니다. 이미 적어 둔 글이나 파일이 있으면 문답에 붙여 넣거나 자료 붙이기로 건네세요. 주소를 적으면 문답 빌더가 읽어 봅니다. 화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 나옵니다.');
-    T.eq('풀이 자리의 안내 글', await T.text(p, '#qb .qb-gloss'), '화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 여기에 나옵니다.');
-    T.eq('풀이 자리의 높이', await p.$eval('#qb .qb-gloss', (e) => e.offsetHeight), 200);
+    T.eq('풀이 자리는 용어 풀이가 없으면 숨김', [await T.text(p, '#qb .qb-gloss'), await p.$eval('#qb .qb-gloss', (e) => e.hidden)], ['', true]);
     T.eq('정의가 없을 때의 점검 글', await T.text(p, '#qb .qb-blist .qb-empty'), '정의가 생기면 여기에 점검 제안이 나옵니다.');
     T.eq('말 적는 칸의 안내', await p.getAttribute('#qb .qb-say', 'placeholder'), '질문에 답하거나 할 일을 말하세요');
     T.eq('말 적는 칸의 이름', await p.getAttribute('#qb .qb-say', 'aria-label'), '문답 빌더에게 할 말');
@@ -39,7 +38,7 @@ module.exports = {
     T.eq('정의가 없으면 누를 수 없는 단추', await p.$$eval('#qb .qb-files button', (a) => a.map((b) => b.disabled)), [true, false, true, true, false]);
     T.eq('가운데 칸의 탭', await T.texts(p, '#qb .qb-center > .qb-tabs .qb-tab'), ['정의 트리', '빌드 산출물 0']);
     T.eq('아래 칸의 탭', await T.texts(p, '#qb .qb-bottom .qb-tab'), ['정의 트리 점검 0', '고유어 후보 0']);
-    T.eq('보기만에서는 되돌리기 단추가 없음', await T.texts(p, '#qb .qb-center > .qb-tabs .qb-tools button'), ['고치기']);
+    T.eq('보기만에서도 되돌리기 단추', await T.texts(p, '#qb .qb-center > .qb-tabs .qb-tools button'), ['되돌리기', '고치기']);
     T.eq('맨 위 줄', [await T.text(p, '#qb .qb-brand'), await T.texts(p, '#qb .qb-find span')], ['문답 빌더', ['명령 찾기. 예: 고유어 뽑기', 'Ctrl+Shift+P']]);
     T.eq('칸 단추 띠의 이름', await p.$$eval('#qb .qb-rail button', (a) => a.map((b) => [b.title, b.getAttribute('aria-label')])), [['정의 트리 목록', '정의 트리 목록'], ['문답 빌더의 문답', '문답 빌더의 문답'], ['정의 트리 점검', '정의 트리 점검'], ['사용자의 자료 붙이기', '사용자의 자료 붙이기'], ['LLM과 MCP 설정', 'LLM과 MCP 설정']]);
     T.eq('칸의 처음 크기', await p.evaluate(() => [document.querySelector('#qb .qb-left').offsetWidth, document.querySelector('#qb .qb-chat').offsetWidth, document.querySelector('#qb .qb-bottom').offsetHeight]), [264, 360, 168]);
@@ -406,7 +405,7 @@ module.exports = {
     await p.click('#qb .qb-find');
     T.eq('명령 창의 안내', await p.getAttribute('#qb .qb-cmdin', 'placeholder'), '명령 이름을 적으세요');
     const names = await T.texts(p, '#qb .qb-cmd > span:first-child');
-    T.eq('명령 목록의 차례 (폴더를 열지 않은 화면)', names, ['고유어 뽑기: 고른 정의의 정의 트리 레벨', '고유어 뽑기: 고른 정의', '고유어 뽑기: 고른 정의 문장', '정의 트리 점검', '정의 트리 점검: 제안을 문답 빌더에게 넘기기', '링크 걸기: 빠진 링크를 모두 채우기', '되돌리기: 정의 트리를 바로 앞으로', '다시 받기: 마지막 답을 버리고 같은 말로 다시', '문답 새로 시작: 정의 트리는 그대로 두고 문답만 비우기', '빠진 내용 질문: 고른 정의', '제안 받기: 고른 정의', '제안 요청', '정의 이름 변경: 고른 정의', '정의 문장 재작성: 고른 정의 문장', '정의 문장을 한 가지씩 둘로 나누기: 고른 정의 문장', '정의 문장을 다른 정의 아래로 이동: 고른 정의 문장', '정의 문장 삭제: 고른 정의 문장', '다음 정의 트리 레벨로 이동', '겹치는 정의 문장 찾기', '정의 문장을 한 가지씩 나누기: 정의 트리 전체', '최상위 정의의 첫 정의 문장부터 재작성', '빌드 산출물 제작', '폴더 열기', '내보내기: 정의 트리 (정의_트리.md)', '내보내기: 작업 전체 (문답, 정의 트리, 사용자의 자료, 빌드 산출물)', '가져오기: 정의 트리 파일 또는 작업 파일', '가져오기: 빌드 산출물 파일', 'LLM과 MCP 설정']);
+    T.eq('명령 목록의 차례 (폴더를 열지 않은 화면)', names, ['고유어 뽑기: 고른 정의의 정의 트리 레벨', '고유어 뽑기: 고른 정의', '고유어 뽑기: 고른 정의 문장', '정의 트리 점검', '정의 트리 점검: 제안을 문답 빌더에게 넘기기', '링크 걸기: 빠진 링크를 모두 채우기', '되돌리기: 정의 트리를 바로 앞으로', '다시 받기: 마지막 답을 버리고 같은 말로 다시', '문답 새로 시작: 정의 트리는 그대로 두고 문답만 비우기', '빠진 내용 질문: 고른 정의', '제안 받기: 고른 정의', '제안 요청', '정의 이름 변경: 고른 정의', '정의 문장 재작성: 고른 정의 문장', '정의 문장을 한 가지씩 둘로 나누기: 고른 정의 문장', '정의 문장을 다른 정의 아래로 이동: 고른 정의 문장', '정의 문장 삭제: 고른 정의 문장', '다음 정의 트리 레벨로 이동', '겹치는 정의 문장 찾기', '정의 문장을 한 가지씩 나누기: 정의 트리 전체', '최상위 정의의 첫 정의 문장부터 재작성', '빌드 산출물 제작', '저장 (Ctrl+S)', '폴더 열기', '내보내기: 정의 트리 (정의_트리.md)', '내보내기: 작업 전체 (문답, 정의 트리, 사용자의 자료, 빌드 산출물)', '가져오기: 정의 트리 파일 또는 작업 파일', '가져오기: 빌드 산출물 파일', 'LLM과 MCP 설정']);
     T.eq('고른 정의가 없으면, 마지막 차례의 기록이 없으면', await T.texts(p, '#qb .qb-cmd.qb-off .qb-why'), ['정의를 먼저 고르세요', '정의를 먼저 고르세요', '정의 문장을 먼저 고르세요', '다시 받을 답이 없습니다', '정의를 먼저 고르세요', '정의를 먼저 고르세요', '정의를 먼저 고르세요', '정의 문장을 먼저 고르세요', '정의 문장을 먼저 고르세요', '정의 문장을 먼저 고르세요', '정의 문장을 먼저 고르세요']);
     await T.shot(p, 'page_05_cmd');
     await p.fill('#qb .qb-cmdin', 'llm');
@@ -465,10 +464,10 @@ module.exports = {
 
   async '용어 풀이'(browser, T) {
     const p = await T.open(browser, { work: T.TREE, edit: true });
-    const HINT = '화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 여기에 나옵니다.';
+    const HINT = '';
     await p.hover('#qb .qb-listhead .qb-hd');
     await p.waitForTimeout(150);
-    T.eq('0.3초가 되기 전에는 안내 글', await T.text(p, '#qb .qb-gloss'), HINT);
+    T.eq('0.3초가 되기 전에는 풀이 자리가 빔', await T.text(p, '#qb .qb-gloss'), HINT);
     await p.waitForTimeout(300);
     T.eq('풀이의 이름', await T.texts(p, '#qb .qb-gloss .qb-gname'), ['정의 트리']);
     const fs = require('fs'), path = require('path');
@@ -477,7 +476,7 @@ module.exports = {
     T.eq('풀이는 문답 빌더 프롬프트의 정의 문장, 링크는 말만', await T.texts(p, '#qb .qb-gloss .qb-gsent'), want);
     await T.shot(p, 'page_06_gloss');
     await p.mouse.move(700, 300);
-    T.eq('마우스를 떼면 안내 글', await T.text(p, '#qb .qb-gloss'), HINT);
+    T.eq('마우스를 떼면 풀이 자리를 비움', await T.text(p, '#qb .qb-gloss'), HINT);
     const spots = [['#qb .qb-center > .qb-tabs .qb-tab >> nth=0', ['정의 트리']], ['#qb .qb-center > .qb-tabs .qb-tab >> nth=1', ['빌드 산출물']], ['#qb .qb-chathead .qb-hd', ['문답 빌더의 문답']],
       ['#qb .qb-bottom .qb-tab >> nth=0', ['정의 트리 점검']], ['#qb .qb-bottom .qb-tab >> nth=1', ['고유어 후보']], ['#qb .qb-status span >> nth=0', ['정의', '정의 문장']], ['#qb .qb-status span >> nth=1', ['정의 트리 레벨']], ['#qb .qb-matn', ['사용자의 자료']]];
     for (const [sel, names] of spots) { await p.hover(sel); await p.waitForTimeout(380); T.eq('용어 풀이를 연결: ' + names.join(', '), await T.texts(p, '#qb .qb-gloss .qb-gname'), names); await p.mouse.move(700, 300); }
@@ -489,7 +488,7 @@ module.exports = {
     await p.hover('#qb [data-k=a-ren]'); await p.waitForTimeout(380);
     T.eq('정의 이름 변경: 정의 이름', await T.texts(p, '#qb .qb-gloss .qb-gname'), ['정의 이름']);
     await p.mouse.down(); await p.mouse.up();
-    T.eq('누르면 안내 글', await T.text(p, '#qb .qb-gloss'), HINT);
+    T.eq('누르면 풀이 자리를 비움', await T.text(p, '#qb .qb-gloss'), HINT);
     await p.fill('#qb .qb-say', '');
     await p.click('#qb [data-k=sent-1-0]');
     await p.hover('#qb .qb-status span >> nth=2'); await p.waitForTimeout(380);
@@ -500,7 +499,7 @@ module.exports = {
     await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab'); await p.keyboard.press('Shift+Tab');
     T.eq('초점을 두면 풀이', [await p.evaluate(() => document.activeElement.textContent), await T.texts(p, '#qb .qb-gloss .qb-gname')], ['사용자의 자료 0', ['사용자의 자료']]);
     await p.keyboard.press('Tab');
-    T.eq('초점을 옮기면 안내 글', await T.text(p, '#qb .qb-gloss'), HINT);
+    T.eq('초점을 옮기면 풀이 자리를 비움', await T.text(p, '#qb .qb-gloss'), HINT);
     T.ok('용어 풀이는 왼쪽 칸의 풀이 자리에만', (await T.count(p, '#qb .qb-gname')) === (await T.count(p, '#qb .qb-gloss .qb-gname')));
     await T.done(p, '용어 풀이');
   },
@@ -587,7 +586,7 @@ module.exports = {
     T.eq('목록에서 정의를 누르면 가운데 칸', await shown(), ['.qb-center']);
     T.eq('가운데 칸을 보면 점이 사라짐', await T.count(p, '#qb .qb-nav .qb-dot'), 0);
     T.eq('본문도 10px', await p.$$eval('#qb .qb-body .qb-def', (a) => a.map((d) => d.style.paddingLeft)), ['0px', '10px', '10px']);
-    T.eq('점검 제안의 줄은 정의 이름만', await p.$$eval('#qb .qb-brow >> nth=0 >> span', (a) => a.map((s) => getComputedStyle(s).display)), ['block', 'block', 'none', 'none']);
+    T.eq('점검 제안의 줄은 정의 이름 한 줄과 제안의 이름과 덧붙인 글 한 줄', await p.$eval('#qb .qb-brow', (r) => { const y = (c) => Math.round(r.querySelector(c).getBoundingClientRect().top); return [getComputedStyle(r.querySelector('.qb-bkind')).display, y('.qb-bkind') > y('.qb-bname'), y('.qb-bkind') === y('.qb-bextra')]; }), ['block', true, true]);
     await T.shot(p, 'narrow_04_tree');
     // 말 적는 칸을 채우는 명령
     await p.tap('#qb .qb-find');

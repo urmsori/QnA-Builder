@@ -83,7 +83,7 @@
 #qb .qb-savefoot{padding:4px 8px 8px}
 #qb .qb-files{display:flex; flex-wrap:wrap; gap:5px; padding:8px 10px; border-bottom:1px solid var(--line)}
 #qb .qb-files button{padding:2px 8px; font-size:12.5px}
-#qb .qb-listhead{display:flex; align-items:center; gap:6px; padding:8px 10px 4px}
+#qb .qb-listhead{display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:8px 10px 4px}
 #qb .qb-hd{font-size:12px; font-weight:600; color:var(--dim); letter-spacing:.02em}
 #qb .qb-listhead .qb-count{font-size:12px; color:var(--dim); margin-left:auto}
 #qb .qb-listhead button{font-size:11.5px; padding:0 6px}
@@ -99,7 +99,7 @@
 #qb .qb-rowcnt{flex:0 0 auto; color:var(--dim); font-size:11.5px}
 #qb .qb-dot{flex:0 0 auto; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--warn)}
 #qb .qb-dot.qb-dim{background:var(--dim)}
-#qb .qb-gloss{flex:0 0 200px; height:200px; overflow:auto; border-top:1px solid var(--line); padding:9px 12px; font-size:12.5px; color:var(--dim); background:#1d1e22}
+#qb .qb-gloss{flex:0 0 auto; max-height:200px; overflow:auto; border-top:1px solid var(--line); padding:9px 12px; font-size:12.5px; color:var(--dim); background:#1d1e22}
 #qb .qb-gloss .qb-gname{color:var(--text); font-weight:600; margin:0 0 3px}
 #qb .qb-gloss .qb-gname + .qb-gsent ~ .qb-gname{margin-top:8px}
 #qb .qb-gsent{padding-left:11px; position:relative; color:#b9bbc3}
@@ -156,11 +156,15 @@
 
 /* 아래 칸 */
 #qb .qb-bottom{flex:0 0 168px; min-height:60px; display:flex; flex-direction:column; background:var(--panel)}
-#qb .qb-bottom .qb-tabs{flex:0 0 32px; height:32px; border-bottom:1px solid var(--line)}
-#qb .qb-bottom .qb-tab{height:32px}
+#qb .qb-bottom .qb-tabs{flex:0 0 auto; height:auto; min-height:32px; flex-wrap:wrap; border-bottom:1px solid var(--line)}
+#qb .qb-bottom .qb-tabs .qb-tools{min-height:31px; flex-wrap:wrap; padding:2px 0}
+#qb .qb-bottom .qb-tab{height:31px}
 #qb .qb-blist{flex:1 1 0; min-height:0; overflow:auto; padding:4px 6px}
 #qb .qb-brow{display:flex; align-items:center; gap:8px; padding:2px 8px; border-radius:4px; font-size:13px; min-height:26px}
-#qb .qb-brow.qb-click{cursor:pointer}
+#qb .qb-brow.qb-click{cursor:pointer; flex-wrap:wrap; row-gap:0; padding-left:22px}
+#qb .qb-brow.qb-click .qb-dot{margin-left:-14px}
+#qb .qb-brow.qb-click .qb-bname{max-width:100%}
+#qb .qb-brow.qb-click .qb-bextra{flex:1 1 90px}
 #qb .qb-brow.qb-click:hover{background:var(--panel2)}
 #qb .qb-brow .qb-bname{font-weight:600; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 #qb .qb-brow .qb-bkind{color:#b9bbc3; flex:0 0 auto; white-space:nowrap}
@@ -263,8 +267,13 @@
 #qb.qb-narrow .qb-quick::-webkit-scrollbar{display:none}
 #qb.qb-narrow .qb-quick button{flex:0 0 auto; border-radius:18px}
 #qb.qb-narrow .qb-chip button{min-height:0; padding:4px 7px}
-#qb.qb-narrow .qb-brow .qb-bkind,#qb.qb-narrow .qb-brow .qb-bextra{display:none}
-#qb.qb-narrow .qb-brow .qb-bname{flex:1 1 0}
+#qb.qb-narrow .qb-brow:not(.qb-click) .qb-bextra{display:none}
+#qb.qb-narrow .qb-brow:not(.qb-click) .qb-bname{flex:1 1 0}
+#qb.qb-narrow .qb-brow.qb-click{padding-top:5px; padding-bottom:5px}
+#qb.qb-narrow .qb-brow.qb-click .qb-bname{flex:1 1 100%}
+#qb.qb-narrow .qb-bottom .qb-tabs{overflow:visible}
+#qb.qb-narrow .qb-bottom .qb-tabs .qb-sp{display:none}
+#qb.qb-narrow .qb-bottom .qb-tabs .qb-tools{flex:1 0 100%; padding:2px 0 5px}
 #qb.qb-narrow .qb-brow{min-height:40px}
 #qb.qb-narrow .qb-veil{padding:8px}
 #qb.qb-narrow .qb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}

@@ -4,7 +4,6 @@ var PROG = { t0: 0, timer: null, p: null, again: false };
 var SUF = ' 뽑은 고유어는 정의로 세우지 말고 고유어 후보로만 알려 줘.';
 var BUSY_NOTE = '문답 빌더가 작성하는 중입니다. 답이 온 뒤에 다시 눌러 주세요.';
 var EMPTY_TREE = '아직 정의가 없습니다. 오른쪽에서 정리하고 싶은 대상을 말하면 최상위 정의부터 여기에 작성됩니다. 이미 적어 둔 글이나 파일이 있으면 문답에 붙여 넣거나 자료 붙이기로 건네세요. 주소를 적으면 문답 빌더가 읽어 봅니다. 화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 나옵니다.';
-var GLOSS_HINT = '화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 여기에 나옵니다.';
 var FIRST_SAY = '무엇을 정리하고 싶으신가요? 아래의 빠른 말을 눌러도 되고, 고치기를 켜고 정의 이름을 누르면 그 정의에 할 수 있는 일이 나오고, Ctrl+Shift+P로 명령을 찾아도 됩니다.';
 var REDO_TIP = '이 답을 버리고 같은 말로 다시 받습니다. 이 답으로 바뀐 정의 트리, 고유어 후보, 빌드 산출물, 사용자의 자료도 답을 받기 전으로 돌아갑니다.';
 var QUICK = ['제안해 줘', '고유어를 뽑아봐', '점검해봐', '다음 정의 트리 레벨로', '빠진 내용을 물어봐'];
@@ -33,12 +32,26 @@ function showNote(text) { U.log.push({ k: 'note', text: text }); renderLog(); }
 function showErr(text) { U.log.push({ k: 'err', text: text }); renderLog(); if (U.narrow && U.npane !== 'chat' && !E.veil) { /* 오류 알림은 문답 칸에 남는다 */ } }
 
 // 두 번 눌러야 하는 단추
+var ARM_NOW = false;
 function arm(key, fn) {
   if (U.armed[key]) { clearTimeout(U.armed[key]); delete U.armed[key]; fn(); return; }
+  disarmAll();
   U.armed[key] = setTimeout(function () { delete U.armed[key]; renderAll(); }, 3000);
+  ARM_NOW = true;
   renderAll();
 }
 function disarm(key) { if (U.armed[key]) { clearTimeout(U.armed[key]); delete U.armed[key]; } }
+// 한 번 더 누르라는 글로 바뀐 단추를 처음 글로 돌린다. 돌린 것이 있었는지를 돌려준다
+function disarmAll() {
+  var ks = Object.keys(U.armed);
+  ks.forEach(disarm);
+  return ks.length > 0;
+}
+// 초점이 놓인 자리가 없는지
+function lostFocus() { var a = doc.activeElement; return !a || a === doc.body || a === doc.documentElement || !a.isConnected; }
+// 초점이 놓인 자리가 없으면 말 적는 칸에 둔다. 터치 화면에서는 자판이 올라오지 않도록 그대로 둔다
+function focusSay() { if (!TOUCH && !E.veil && lostFocus() && E.say.offsetParent) E.say.focus({ preventScroll: true }); }
+function focusKey(key) { var e = key ? BOX.querySelector('[data-k="' + key + '"]') : null; if (e && !e.disabled) { e.focus({ preventScroll: true }); return true; } return false; }
 
 // 정의 트리가 바뀐 뒤: 화면의 정의 트리 점검을 다시 하고 고른 자리를 살핀다
 function afterTree() {
@@ -60,7 +73,7 @@ function mount() {
   E.files = el('div', { cls: 'qb-files' });
   E.listhead = el('div', { cls: 'qb-listhead' });
   E.list = el('div', { cls: 'qb-list', role: 'tree', 'aria-label': '정의 트리 목록' });
-  E.gloss = el('div', { cls: 'qb-gloss', 'aria-live': 'polite' }, GLOSS_HINT);
+  E.gloss = el('div', { cls: 'qb-gloss', 'aria-live': 'polite', hidden: true });
   E.left = el('div', { cls: 'qb-left' }, E.saves, E.files, E.listhead, E.list, E.gloss);
   E.s1 = splitter('left'); E.s2 = splitter('chat'); E.s3 = splitter('bottom');
   E.ctabs = el('div', { cls: 'qb-tabs' });
@@ -110,6 +123,11 @@ function mount() {
   doc.addEventListener('mousedown', function (e) {
     if (U.menu && !(e.target.closest && (e.target.closest('.qb-menu') || e.target.closest('.qb-bulb')))) { U.menu = false; renderBody(); }
   }, true);
+  // 한 번 더 누르기: 다른 자리를 누르면 처음 글로 돌린다. 누른 자리가 할 일을 마친 뒤에 돌린다
+  doc.addEventListener('click', function () {
+    if (ARM_NOW) { ARM_NOW = false; return; }
+    if (disarmAll()) renderAll();
+  });
   if (window.ResizeObserver) new ResizeObserver(onResize).observe(BOX);
   window.addEventListener('resize', onResize);
   onResize();
@@ -255,7 +273,7 @@ function renderLeft() {
     }
   }
   // 파일 단추를 모은 줄
-  if (!CL.inside) E.files.appendChild(B(U.saving ? '저장 중' : U.dirty && defs.length ? '저장 ●' : '저장', saveUnit, { k: 'save', disabled: !defs.length || !open || U.busy || U.io }));
+  if (!CL.inside) E.files.appendChild(B(U.saving ? '저장 중' : U.dirty && defs.length ? '저장 ●' : '저장', saveUnit, { k: 'save', disabled: !defs.length || !saveFeature() || U.busy || U.io }));
   E.files.appendChild(B(U.armed.imp ? '한 번 더 누르면 지금 것을 바꿉니다' : '가져오기', importBtn, { k: 'imp', cls: U.armed.imp ? 'qb-armed' : null, disabled: U.busy }));
   if (U.tab !== 'outs') {
     E.files.appendChild(B('내보내기', exportTree, { k: 'exp', disabled: !defs.length }));
@@ -277,7 +295,7 @@ function renderLeft() {
     hideBelow = 0;
     var kids = hasKids(defs, i), shut = kids && U.closed[d.name];
     if (shut) hideBelow = d.level;
-    var row = el('div', { cls: 'qb-row' + (U.sel === d.name ? ' qb-cur' : ''), role: 'treeitem', tabindex: '0', 'data-k': 'row-' + i, 'aria-level': String(d.level), 'aria-expanded': kids ? String(!shut) : null, 'aria-selected': String(U.sel === d.name), title: d.name,
+    var row = el('div', { cls: 'qb-row' + (U.sel === d.name ? ' qb-cur' : ''), role: 'treeitem', tabindex: U.sel === d.name ? '0' : '-1', 'data-k': 'row-' + i, 'aria-level': String(d.level), 'aria-expanded': kids ? String(!shut) : null, 'aria-selected': String(U.sel === d.name), title: d.name,
       style: 'padding-left:' + (4 + (d.level - 1) * (U.narrow ? 10 : 14)) + 'px' });
     if (kids) row.appendChild(el('button', { type: 'button', cls: 'qb-tri', tabindex: '-1', 'aria-label': shut ? '아래 정의 열기' : '아래 정의 닫기', text: shut ? '▶' : '▼', onclick: function (e) { e.stopPropagation(); toggleClosed(d.name); } }));
     else row.appendChild(el('span', { cls: 'qb-notri' }));
@@ -292,17 +310,19 @@ function renderLeft() {
       else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); gotoDef(d.name, true); }
       else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         var rows = E.list.querySelectorAll('.qb-row'), at = Array.prototype.indexOf.call(rows, row), nx = rows[at + (e.key === 'ArrowDown' ? 1 : -1)];
-        if (nx) { e.preventDefault(); nx.focus(); }
+        if (nx) { e.preventDefault(); row.setAttribute('tabindex', '-1'); nx.setAttribute('tabindex', '0'); nx.focus(); }
       }
     });
     E.list.appendChild(row);
   });
+  // Tab 글쇠가 멈추는 줄은 하나: 고른 정의의 줄, 그 줄이 보이지 않으면 첫 줄
+  if (E.list.firstChild && !E.list.querySelector('.qb-row[tabindex="0"]')) E.list.firstChild.setAttribute('tabindex', '0');
 }
 function toggleClosed(name) {
   if (U.closed[name]) delete U.closed[name]; else U.closed[name] = 1;
   var a = doc.activeElement, key = a && a.getAttribute && a.getAttribute('data-k');
   renderLeft();
-  if (key) { var r = E.list.querySelector('[data-k="' + key + '"]'); if (r) r.focus(); }
+  if (key) { var r = E.list.querySelector('[data-k="' + key + '"]'); if (r) { var z = E.list.querySelector('.qb-row[tabindex="0"]'); if (z) z.setAttribute('tabindex', '-1'); r.setAttribute('tabindex', '0'); r.focus(); } }
 }
 function openAncestors(name) {
   var i = indexOfDef(W.defs, name);
@@ -322,6 +342,7 @@ function gotoDef(name, pick) {
   renderAll();
   var d = E.body.querySelector('[data-def="' + i + '"]');
   if (d) E.body.scrollTop = Math.max(0, d.offsetTop - 10);
+  if (lostFocus()) focusKey('name-' + i);
 }
 function newTreeBtn() {
   if (U.busy || U.io) return;
@@ -371,7 +392,7 @@ function renderCenter() {
   E.ctabs.appendChild(tab('빌드 산출물 ' + W.outs.length, U.tab === 'outs', function () { cancelEdit(); U.tab = 'outs'; renderAll(); }, ['빌드 산출물'], 'tab-outs'));
   E.ctabs.appendChild(el('span', { cls: 'qb-sp' }));
   var tools = el('span', { cls: 'qb-tools' });
-  if (U.edit) tools.appendChild(B('되돌리기', undo, { k: 'undo', title: '정의 트리를 바꾸기 바로 앞으로 되돌립니다. 스무 번까지 됩니다.' }));
+  tools.appendChild(B('되돌리기', undo, { k: 'undo', title: '정의 트리를 바꾸기 바로 앞으로 되돌립니다. 스무 번까지 됩니다.' }));
   var eb = B('고치기', toggleEdit, { k: 'edit', pressed: U.edit, cls: U.edit ? 'qb-on' : null, title: '켜면 정의 문장을 직접 고치고 정의에 할 수 있는 일을 고를 수 있습니다. 끄면 글과 링크만 보입니다.' });
   eb.addEventListener('mousedown', function () { if (U.edit) cancelEdit(); });
   tools.appendChild(eb);
@@ -563,19 +584,29 @@ function cancelEdit() { if (U.editing) { U.editing = null; E.ed = null; renderBo
 function sizeEd(ta) { ta.style.height = 'auto'; ta.style.height = (ta.scrollHeight + 2) + 'px'; }
 function editor(node, apply) {
   var done = false;
-  function finish(ok) {
+  function finish(ok, byKey) {
     if (done) return; done = true;
-    var v = node.value;
+    var v = node.value, ed = U.editing, d0 = ed && ed.def != null ? W.defs[ed.def] : null, n0 = d0 ? d0.sents.length : 0;
     U.editing = null; E.ed = null;
     if (ok) apply(v); else renderAll();
+    if (byKey && ed) focusAfterEdit(ed, d0, n0);
   }
   node.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') { if (composing(e)) return; e.preventDefault(); e.stopPropagation(); finish(true); }
-    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false); }
+    if (e.key === 'Enter') { if (composing(e)) return; e.preventDefault(); e.stopPropagation(); finish(true, true); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); finish(false, true); }
   });
   node.addEventListener('blur', function () { if (U.editing && E.ed === node) finish(true); });
   E.ed = node;
   return node;
+}
+// 글쇠로 고치는 칸을 닫은 뒤: 고치던 정의 문장의 줄이나 정의 이름에 초점을 둔다
+function focusAfterEdit(ed, d0, n0) {
+  var i = d0 ? W.defs.indexOf(d0) : -1, n = i >= 0 ? d0.sents.length : 0, sel = U.sel == null ? -1 : indexOfDef(W.defs, U.sel);
+  if (ed.kind === 'sent' && i >= 0 && n === n0 && focusKey('sent-' + i + '-' + ed.sent)) return;
+  if (ed.kind === 'newsent' && i >= 0 && ((n > n0 && focusKey('sent-' + i + '-' + (n - 1))) || focusKey('addsent'))) return;
+  if ((ed.kind === 'newdef' || ed.kind === 'root') && sel >= 0 && W.defs[sel] !== d0 && focusKey('name-' + sel)) return;
+  if (ed.kind === 'root' && focusKey('addroot')) return;
+  if (i >= 0) focusKey('name-' + i);
 }
 function sentEditor(value, apply) {
   var ta = el('textarea', { cls: 'qb-ed', rows: '1', 'aria-label': '정의 문장' });
@@ -595,7 +626,7 @@ function applySent(i, k, v) {
   if (k < 0) {
     if (v) { pushUndo('정의 문장 추가'); d.sents.push('- ' + v); changed(); }
   } else if (!v) {
-    pushUndo('정의 문장 삭제'); d.sents.splice(k, 1); U.selSent = -1; changed();
+    pushUndo('정의 문장 삭제'); d.sents.splice(k, 1); U.selSent = -1; changed(); showNote('정의 문장을 지웠습니다.');
   } else if ('- ' + v !== d.sents[k]) {
     pushUndo('정의 문장 고치기'); d.sents[k] = '- ' + v; changed();
   }
@@ -844,7 +875,7 @@ function renderStatus() {
   if (U.sel != null) term(sp(U.selSent >= 0 ? '고른 줄은 정의 문장' : '고른 줄은 정의 이름'), [U.selSent >= 0 ? '정의 문장' : '정의 이름']);
   sp('점검 제안 ' + U.sugg.length + ' · 고유어 후보 ' + W.cands.length);
   E.status.appendChild(el('span', { cls: 'qb-sp' }));
-  if (saveFeature()) sp(U.unit ? U.unit.name + ' · ' + (U.dirty ? '저장 안 한 변경 있음' : '저장함') : '저장한 적 없음');
+  if (saveFeature()) sp(U.unit ? U.unit.name + ' · ' + (U.dirty ? '저장 안 한 변경 있음' : '저장함') : listOpen() ? '저장한 적 없음' : '브라우저에만 남아 있음');
   sp(CL.inside ? 'Claude' : !CFG.url.trim() ? 'LLM 설정 안 함' : CFG.model.trim() ? 'LLM ' + CFG.model.trim() : 'LLM 설정함');
   if (!CL.inside && MCP.servers.length) sp('MCP ' + MCP.servers.length);
 }
@@ -852,13 +883,14 @@ function renderStatus() {
 // ---------- 용어 풀이 ----------
 function glossInit() {
   var timer = null, cur = null;
-  function reset() { if (timer) { clearTimeout(timer); timer = null; } cur = null; clear(E.gloss); E.gloss.appendChild(doc.createTextNode(GLOSS_HINT)); }
+  function reset() { if (timer) { clearTimeout(timer); timer = null; } cur = null; clear(E.gloss); E.gloss.hidden = true; }
   function show(t) {
     clear(E.gloss);
     t.getAttribute('data-qb-term').split('|').forEach(function (name) {
       E.gloss.appendChild(el('div', { cls: 'qb-gname', text: name }));
       (GLOSS[name] || []).forEach(function (s) { E.gloss.appendChild(el('div', { cls: 'qb-gsent', text: s })); });
     });
+    E.gloss.hidden = false;
     E.gloss.scrollTop = 0;
   }
   function termOf(e) { return e.target && e.target.closest ? e.target.closest('[data-qb-term]') : null; }

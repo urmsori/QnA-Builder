@@ -141,8 +141,8 @@ module.exports = {
     await ctx.addInitScript((w) => { if (!localStorage.getItem('qna-builder-v1')) localStorage.setItem('qna-builder-v1', JSON.stringify(w)); }, work);
     let p = await ctx.newPage(); p.problems = []; p.on('pageerror', (e) => p.problems.push(e.message));
     await p.goto(T.PAGE); await p.waitForSelector('#qb .qb-say');
-    T.eq('폴더를 열지 않았을 때', [await T.text(p, '#qb .qb-savetitle'), await T.text(p, '#qb [data-k=folder]'), await p.$eval('#qb [data-k=save]', (b) => b.disabled), await T.count(p, '#qb [data-k=newtree]')], ['폴더를 열지 않음', '폴더 열기', true, 0]);
-    T.has('상태 줄: 저장한 적 없음', await T.text(p, '#qb .qb-status'), '저장한 적 없음');
+    T.eq('폴더를 열지 않았을 때', [await T.text(p, '#qb .qb-savetitle'), await T.text(p, '#qb [data-k=folder]'), await p.$eval('#qb [data-k=save]', (b) => b.disabled), await T.count(p, '#qb [data-k=newtree]')], ['폴더를 열지 않음', '폴더 열기', false, 0]);
+    T.has('상태 줄: 폴더를 열지 않았으면 브라우저에만 남아 있음', await T.text(p, '#qb .qb-status'), '브라우저에만 남아 있음');
     T.ok('폴더를 열지 않은 동안 폴더 행동을 알리지 않음', true);
     // 폴더를 열지 못함
     await p.evaluate(() => { window.__pickFail = 'SecurityError'; });

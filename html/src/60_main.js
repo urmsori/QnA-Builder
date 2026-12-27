@@ -67,7 +67,7 @@ var COMMANDS = [
   { n: '정의 문장을 한 가지씩 나누기: 정의 트리 전체', run: function () { say('한 가지보다 많이 적은 정의 문장을 찾아 한 가지씩 나눠 줘.'); } },
   { n: '최상위 정의의 첫 정의 문장부터 재작성', run: function () { say('최상위 정의의 첫 정의 문장부터 다시 작성해 줘.'); } },
   { n: '빌드 산출물 제작', run: function () { say('빌드 산출물을 제작해 줘.'); } },
-  { n: '저장 (Ctrl+S)', show: function () { return saveFeature() && listOpen(); }, run: function () { saveUnit(); } },
+  { n: '저장 (Ctrl+S)', show: function () { return saveFeature(); }, run: function () { saveUnit(); } },
   { n: '새 정의 트리', show: function () { return saveFeature() && listOpen(); }, run: function () { newTree(); } },
   { n: '폴더 열기', show: function () { return FS.can && !CL.inside; }, run: function () { dirPick(!FS.dir && !!FS.stored); } },
   { n: '내보내기: 정의 트리 (정의_트리.md)', run: function () { exportTree(); } },
@@ -118,7 +118,8 @@ function openCmd() {
       row.addEventListener('mousemove', function () { if (at !== i) { at = i; draw(); } });
       list.appendChild(row);
     });
-    var cur = list.children[at];
+    if (!shown.length) list.appendChild(el('div', { cls: 'qb-empty', text: '맞는 명령이 없습니다' }));
+    var cur = shown.length ? list.children[at] : null;
     if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
   }
   inp.addEventListener('input', function () { at = 0; draw(); });
@@ -227,6 +228,9 @@ function onKey(e) {
   if (e.key === 'Escape') {
     if (E.veil) { e.preventDefault(); e.stopPropagation(); closeWin(); }
     else if (U.menu) { e.preventDefault(); U.menu = false; renderBody(); var b = E.body.querySelector('.qb-bulb'); if (b) b.focus(); }
+    else if (U.editing || composing(e)) return;
+    else if (disarmAll()) renderAll();
+    else if (U.busy) { e.preventDefault(); stopSend(); }
   }
 }
 
@@ -271,5 +275,7 @@ function init() {
     if (CONF && CF.pageId) cfList();
     if (!CFG.url.trim()) openSettings();
   }
+  // 웹 페이지 파일의 화면은 처음 열릴 때 초점을 말 적는 칸에 둔다
+  if (!CONF) focusSay();
 }
 init();

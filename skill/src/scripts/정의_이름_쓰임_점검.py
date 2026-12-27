@@ -5,6 +5,8 @@
 제안을 받아들일지는 읽는 쪽이 판단한다.
 
     python3 정의_이름_쓰임_점검.py <정의 트리 파일> [--graph <그림 파일>] [--html] [--link]
+
+<정의 트리 파일> 자리에 정의 모양 디렉토리를 주면 합친 글을 읽는다.
 """
 import html
 import os
@@ -380,6 +382,13 @@ def page(r, picture):
     ]) + "\n"
 
 
+def file_list(files):
+    """정의 파일 목록. 입력이 정의 모양 디렉토리일 때만 낸다."""
+    if files is None:
+        return ""
+    return "\n".join(["", "정의가 든 파일 %d" % len(files)] + ["  %s → %s" % f for f in files]) + "\n"
+
+
 # ---------------------------------------------------------------- 실행
 
 def arguments(argv):
@@ -405,9 +414,22 @@ def arguments(argv):
 
 def main(argv):
     path, graph, flags = arguments(argv)
+    files = None   # 입력이 정의 모양 디렉토리일 때 정의마다 든 파일
     try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
+        if os.path.isdir(path):
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import 여러_파일_정의_트리 as many
+            try:
+                # 합친 파일이 디렉토리 옆에 놓인다고 보고 다른 파일로 가는 링크를 맞춘다.
+                text, joined, notes = many.join(path, os.path.dirname(os.path.abspath(path)))
+            except many.Stop as stop:
+                sys.exit(str(stop))
+            for note in notes:
+                print(note, file=sys.stderr)
+            files = [(d.name, d.path) for d in joined]
+        else:
+            with open(path, encoding="utf-8") as f:
+                text = f.read()
     except OSError as error:
         sys.exit("정의 트리 파일을 읽지 못했습니다: %s" % error)
     if hasattr(sys.stdout, "reconfigure"):
@@ -422,7 +444,7 @@ def main(argv):
     if graph is not None:
         with open(graph, "w", encoding="utf-8") as f:
             f.write(picture)
-    sys.stdout.write(page(r, picture) if "--html" in flags else report(r))
+    sys.stdout.write(page(r, picture) if "--html" in flags else report(r) + file_list(files))
 
 
 if __name__ == "__main__":

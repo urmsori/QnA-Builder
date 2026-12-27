@@ -6,7 +6,7 @@
 읽는 것
 - definition-tree/qna-builder/정의_트리.md        문답 빌더 프롬프트
 - definition-tree/qna-builder-skill/정의_트리.md  Skill 머리글의 값, 파일 이름, Skill 덧붙임 글
-- skill/src/scripts/                              점검 프로그램 파일, 낱말 목록 파일
+- skill/src/scripts/                              점검 프로그램 파일, 낱말 목록 파일, 여러 파일 프로그램 파일
 
 내는 것
 - dist/skill/<폴더 이름>/     Skill 폴더
@@ -51,6 +51,7 @@ def build():
         "SKILL": tree.value(tree.sentences(skill, "Skill 본문 파일"), "파일 이름은 "),
         "program": tree.value(tree.sentences(skill, "점검 프로그램 파일"), "파일 이름은 "),
         "words": tree.value(tree.sentences(skill, "낱말 목록 파일"), "파일 이름은 "),
+        "many": tree.value(tree.sentences(skill, "여러 파일 프로그램 파일"), "파일 이름은 "),
     }
 
     ZIP = os.path.join(DIST, tree.value(tree.sentences(skill, "Skill 압축 파일"), "파일 이름은 "))
@@ -61,11 +62,11 @@ def build():
     os.makedirs(scripts)
     with open(os.path.join(folder, names["SKILL"]), "w", encoding="utf-8", newline="\n") as f:
         f.write(skill_md(prompt, skill))
-    for key in ("program", "words"):
+    for key in ("program", "words", "many"):
         shutil.copyfile(os.path.join(SRC, names[key]), os.path.join(scripts, names[key]))
 
     # Skill 압축 파일: 풀면 Skill 폴더 하나가 생긴다. 같은 입력이면 같은 zip이 나오게 시각을 고정한다.
-    files = [names["SKILL"], "scripts/" + names["program"], "scripts/" + names["words"]]
+    files = [names["SKILL"]] + ["scripts/" + names[key] for key in ("program", "words", "many")]
     with zipfile.ZipFile(ZIP, "w", zipfile.ZIP_DEFLATED) as z:
         for rel in files:
             info = zipfile.ZipInfo(folder_name + "/" + rel, date_time=(1980, 1, 1, 0, 0, 0))

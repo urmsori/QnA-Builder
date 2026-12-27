@@ -144,8 +144,8 @@ done = subprocess.run([sys.executable, os.path.join(SKILL, "build.py")], stdout=
 check("build.py 실행", done.returncode == 0, done.stderr.decode("utf-8"))
 folder = os.path.join(ROOT, "dist", "skill", "qna-builder")
 found = sorted(os.path.relpath(os.path.join(d, f), folder) for d, _, fs in os.walk(folder) for f in fs)
-check("Skill 폴더에 든 것은 네 가지",
-      found == ["SKILL.md", "scripts/정의_이름_쓰임_점검.py", "scripts/한국어_학습용_어휘_목록.txt"]
+check("Skill 폴더에 든 것은 다섯 가지",
+      found == ["SKILL.md", "scripts/여러_파일_정의_트리.py", "scripts/정의_이름_쓰임_점검.py", "scripts/한국어_학습용_어휘_목록.txt"]
       and sorted(os.listdir(folder)) == ["SKILL.md", "scripts"], found)
 md = text(os.path.join(folder, "SKILL.md"))
 head = md.split("\n")[:5]
@@ -166,9 +166,10 @@ _names = {l.lstrip("#").strip().replace(" ", "-") for l in (prompt + "\n" + want
 want = _re.sub(r"\[([^\]]+)\]\(#([^)]+)\)", lambda m: m.group(0) if m.group(2) in _names else m.group(1), want)
 check("SKILL.md 안에 가리키는 정의가 없는 링크가 없음", all(m in _names for m in _re.findall(r"\]\(#([^)]+)\)", md)))
 check("Skill 덧붙임 글은 그 정의와 그 아래 정의", extra == want + "\n", extra[:200])
-check("Skill 덧붙임 글의 아래 정의 세 개", [l for l in extra.split("\n") if l.startswith("#")]
-      == ["#### Skill 덧붙임 글", "##### 정의 트리 작성 파일", "##### 점검 도구 실행 명령", "##### Skill에 없는 점검 도구"])
-for name in ("정의_이름_쓰임_점검.py", "한국어_학습용_어휘_목록.txt"):
+check("Skill 덧붙임 글의 아래 정의 네 개", [l for l in extra.split("\n") if l.startswith("#")]
+      == ["#### Skill 덧붙임 글", "##### 정의 트리 작성 파일", "##### 여러 파일 작성 디렉토리", "##### 점검 도구 실행 명령",
+          "##### Skill에 없는 점검 도구"])
+for name in ("정의_이름_쓰임_점검.py", "한국어_학습용_어휘_목록.txt", "여러_파일_정의_트리.py"):
     with open(os.path.join(folder, "scripts", name), "rb") as f, open(os.path.join(SKILL, "src", "scripts", name), "rb") as g:
         check("고치지 않고 복사: " + name, f.read() == g.read())
 with zipfile.ZipFile(os.path.join(ROOT, "dist", "qna-builder-skill.zip")) as z:
@@ -178,6 +179,79 @@ with zipfile.ZipFile(os.path.join(ROOT, "dist", "qna-builder-skill.zip")) as z:
 code = subprocess.run([sys.executable, os.path.join(folder, "scripts", "정의_이름_쓰임_점검.py"), tree("이어짐")],
                       stdout=subprocess.PIPE, cwd=folder)
 check("Skill 폴더 안의 점검 프로그램 실행", code.stdout.decode("utf-8") == text(os.path.join(EXPECTED, "이어짐.txt")))
+
+# ---- 여러 파일 프로그램 파일
+MANY = os.path.join(SKILL, "src", "scripts", "여러_파일_정의_트리.py")
+
+
+def many(*args):
+    done = subprocess.run([sys.executable, MANY] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    return done.returncode, done.stdout.decode("utf-8"), done.stderr.decode("utf-8")
+
+
+def write(path, content):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+for name in ("qna-builder", "qna-builder-skill", "qna-builder-html", "qna-builder-experiment"):
+    base = os.path.join(tmp, "definition-tree", name)
+    os.makedirs(base)
+    one = os.path.join(base, "정의_트리.md")
+    shutil.copyfile(os.path.join(ROOT, "definition-tree", name, "정의_트리.md"), one)
+    folder_many = os.path.join(base, "정의_트리")
+    code, out, err = many("나누기", one, folder_many)
+    check("나누기: " + name, code == 0 and out.endswith("정의 트리에 없는 md 파일 0\n"), out + err)
+    code, out, err = many("합치기", folder_many, os.path.join(base, "합친.md"))
+    check("나눈 뒤 합친 글은 글자까지 동일: " + name, code == 0 and err == "" and text(os.path.join(base, "합친.md")) == text(one), err)
+    check("나눈 디렉토리에 가리키는 파일이 없는 링크와 README.md가 없는 디렉토리가 없음: " + name,
+          many("점검", folder_many)[1] == "1. 가리키는 파일이 없는 링크 0\n2. README.md가 없는 디렉토리 0\n")
+    if name in ("qna-builder", "qna-builder-skill"):   # 큰 정의 트리 둘은 시간이 걸려 뺀다
+        whole, parts = run(one)[1], run(folder_many)[1]
+        check("디렉토리를 점검한 제안 여덟 가지는 md 파일 하나일 때와 동일: " + name,
+              parts.startswith(whole + "\n정의가 든 파일 "), parts[:300])
+        check("링크 붙임 옵션의 출력도 동일: " + name, run(folder_many, "--link")[1] == run(one, "--link")[1])
+
+base = os.path.join(tmp, "작은")
+write(os.path.join(base, "정의_트리.md"),
+      "# 가게\n- [손님](#가게-손님)이 [물건](#가게-물건)을 사는 곳\n- `[말](#가게-손님)` 모양은 그대로\n- [없는](#없는-정의) 링크와 [밖](../밖.md#자리) 링크\n\n"
+      "## 가게 손님\n- [가게](#가게)에 온 사람\n\n## 가게 물건\n- [손님](#가게-손님)이 사는 것\n\n### 가게 물건 값\n- [물건](#가게-물건)의 값\n")
+folder_many = os.path.join(base, "나눔")
+many("나누기", os.path.join(base, "정의_트리.md"), folder_many)
+found_many = sorted(os.path.relpath(os.path.join(d, f), folder_many).replace(os.sep, "/") for d, _, fs in os.walk(folder_many) for f in fs)
+check("아래 정의가 있는 정의는 디렉토리와 README.md, 없는 정의는 md 파일 하나",
+      found_many == ["README.md", "가게_물건/README.md", "가게_물건/가게_물건_값.md", "가게_손님.md"], found_many)
+check("README.md: 정의 이름 줄, 정의 문장, 빈 줄, 아래 정의 목록", text(os.path.join(folder_many, "README.md")) ==
+      "# 가게\n- [손님](가게_손님.md)이 [물건](가게_물건/README.md)을 사는 곳\n- `[말](#가게-손님)` 모양은 그대로\n"
+      "- [없는](#없는-정의) 링크와 [밖](../../밖.md#자리) 링크\n\n1. [가게 손님](가게_손님.md)\n2. [가게 물건](가게_물건/README.md)\n",
+      text(os.path.join(folder_many, "README.md")))
+check("아래 파일에서 위로 가는 상대 경로", text(os.path.join(folder_many, "가게_물건", "가게_물건_값.md")) == "# 가게 물건 값\n- [물건](README.md)의 값\n")
+write(os.path.join(folder_many, "가게_점원.md"), "# 가게 점원\n- [가게](README.md)에서 일하는 사람\n- [없는 파일](없음.md)을 가리킴\n")
+write(os.path.join(folder_many, "빈_곳", "글.md"), "# 글\n- 글\n")
+code, out, err = many("합치기", folder_many, os.path.join(base, "합친.md"))
+check("아래 정의 목록에 없는 md 파일은 뒤에 붙이고 표준 오류로 알림",
+      text(os.path.join(base, "합친.md")).endswith("\n\n## 가게 점원\n- [가게](#가게)에서 일하는 사람\n- [없는 파일](나눔/없음.md)을 가리킴\n")
+      and "가게_점원.md: 아래 정의 목록에 없어 뒤에 붙임" in err and "빈_곳: README.md가 없어 건너뜀" in err, err)
+check("파일 점검 명령: 가리키는 파일이 없는 링크와 README.md가 없는 디렉토리", many("점검", folder_many)[1] ==
+      "1. 가리키는 파일이 없는 링크 2\n  README.md: [밖](../../밖.md#자리)\n  가게_점원.md: [없는 파일](없음.md)\n"
+      "2. README.md가 없는 디렉토리 1\n  빈_곳\n", many("점검", folder_many)[1])
+code, out, err = many("나누기", os.path.join(base, "정의_트리.md"), folder_many)
+check("나누기: 정의 트리에 없는 md 파일은 그대로 두고 경로를 출력",
+      out == "쓴 파일 4\n정의 트리에 없는 md 파일 2\n  가게_점원.md\n  빈_곳/글.md\n" and os.path.exists(os.path.join(folder_many, "가게_점원.md")), out)
+for title, bad in (("정의 트리 레벨이 한 번에 둘 이상 깊어짐", "# 가\n- 가\n\n### 나\n- 나\n"), ("최상위 정의가 둘", "# 가\n- 가\n\n# 나\n- 나\n"),
+                   ("정의 이름에 /", "# 가\n- 가\n\n## 나/다\n- 나\n"), ("같은 디렉토리에 같은 정의 이름", "# 가\n- 가\n\n## 나\n- 나\n\n## 나\n- 나\n")):
+    write(os.path.join(base, "틀림.md"), bad)
+    code, out, err = many("나누기", os.path.join(base, "틀림.md"), os.path.join(base, "틀림"))
+    check("나누기를 멈추고 까닭을 출력: " + title, code != 0 and err.strip() != "" and not os.path.exists(os.path.join(base, "틀림")), err)
+with open(MANY, encoding="utf-8") as f:
+    check("여러 파일 프로그램 파일의 실행에 필요한 프로그램은 Python 3 하나",
+          re.findall(r"(?m)^(?:import|from) (\w+)", f.read()) == ["os", "re", "sys"])
+code = subprocess.run([sys.executable, os.path.join(folder, "scripts", "정의_이름_쓰임_점검.py"), folder_many],
+                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder)
+check("Skill 폴더 안의 점검 프로그램이 디렉토리를 읽고 정의 파일 목록을 출력",
+      "\n정의가 든 파일 5\n  가게 → README.md\n  가게 손님 → 가게_손님.md\n  가게 물건 → 가게_물건/README.md\n"
+      "  가게 물건 값 → 가게_물건/가게_물건_값.md\n  가게 점원 → 가게_점원.md\n" in code.stdout.decode("utf-8"), code.stdout.decode("utf-8")[-400:])
 
 shutil.rmtree(tmp)
 print()

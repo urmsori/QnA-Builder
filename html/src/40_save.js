@@ -84,7 +84,7 @@ function replaceWork(w, unit) {
   W.turns = w.turns; W.defs = w.defs; W.mats = w.mats; W.cands = w.cands; W.outs = w.outs;
   U.log = W.turns.map(function (t) { return { k: 'turn', t: t }; });
   U.undo = []; U.sel = null; U.selSent = -1; U.recent = {}; U.closed = {};
-  U.unit = unit; U.dirty = false;
+  U.unit = unit; U.dirty = false; U.last = null;
   afterTree(); saveWork();
 }
 function newTree() {

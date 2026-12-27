@@ -9,7 +9,10 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const DIST = path.join(ROOT, 'dist');
 const P = { web: 8820, llm: 8821, mcp: 8822, conf: 8823, closed: 8824 };
 
-const state = { llm: [], mcp: [], conf: [], confPages: {}, confAtt: {}, nextId: 200, mcpMode: 'json', llmFail: 0 };
+// script: LLM 요청마다 앞에서부터 하나씩 꺼내 쓰는 흉내의 목록. null이면 사용자의 말에 따라 정해진 답을 낸다.
+//   {status, text} 상태 번호로 답함  {drop} 화면에 닿지 않는 답 (닿지 못함)  {raw} JSON이 아닌 200 답
+//   {cut, calls} 조금씩 보내다 [DONE] 없이 연결을 끊음  {answer: {content, reasoning, tool_calls, finish}, wait} 정해 준 답 (finish는 finish_reason)
+const state = { llm: [], mcp: [], conf: [], confPages: {}, confAtt: {}, nextId: 200, mcpMode: 'json', llmFail: 0, script: [] };
 
 function body(req) { return new Promise((res) => { const a = []; req.on('data', (c) => a.push(c)); req.on('end', () => res(Buffer.concat(a))); }); }
 function cors(req, res, extra) {
@@ -108,6 +111,8 @@ function answerFor(input, messages) {
 }
 async function llm(req, res) {
   cors(req, res);
+  // 요청마다 새 연결을 쓰게 한다 (다시 쓰는 연결에서 408을 받으면 Chromium이 스스로 한 번 더 보낸다)
+  res.setHeader('Connection', 'close');
   if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
   const u = new URL(req.url, 'http://x');
   if (u.pathname === '/_log') return json(res, 200, state.llm);
@@ -115,13 +120,26 @@ async function llm(req, res) {
   if (u.pathname === '/_fail') { state.llmFail = +u.searchParams.get('status') || 500; return json(res, 200, {}); }
   const raw = (await body(req)).toString('utf8');
   let j; try { j = JSON.parse(raw); } catch (e) { return send(res, 400, 'text/plain', 'bad json'); }
-  state.llm.push({ url: req.url, auth: req.headers.authorization || '', body: j });
+  state.llm.push({ url: req.url, auth: req.headers.authorization || '', body: j, at: Date.now() });
   if (!/\/chat\/completions$/.test(u.pathname)) return send(res, 404, 'text/plain', 'no such path');
   if (state.llmFail) return send(res, state.llmFail, 'text/plain', '모델을 찾지 못했습니다');
   if (state.llmNoTools && j.tools) return json(res, 400, { error: { message: 'This model does not support Tools. ' + '가'.repeat(400) } });
   const messages = j.messages || [];
   messages.toolNames = (j.tools || []).map((t) => t.function.name);
-  const a = answerFor(String(messages[0] && messages[0].content || ''), messages);
+  const sc = state.script.length ? state.script.shift() : null;
+  if (sc && sc.wait) await sleep(sc.wait);
+  if (sc && sc.status) return send(res, sc.status, 'text/plain', sc.text || '');
+  // 브라우저가 답을 화면에 넘기지 않게 CORS 머리글을 뺀다 (연결을 끊으면 Chromium이 스스로 한 번 더 보내 요청 수가 달라진다)
+  if (sc && sc.drop) { res.removeHeader('Access-Control-Allow-Origin'); return send(res, 200, 'text/plain', '화면에 닿지 않는 답'); }
+  if (sc && sc.raw != null) return send(res, 200, 'application/json; charset=utf-8', sc.raw);
+  if (sc && sc.cut != null) {
+    res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' });
+    res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta: { role: 'assistant', content: sc.cut } }] }) + '\n\n');
+    (sc.calls || []).forEach((tc, i) => res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta: { tool_calls: [{ index: i, id: tc.id, type: 'function', function: tc.function }] } }] }) + '\n\n'));
+    await sleep(sc.hold || 150);
+    return req.socket.destroy();
+  }
+  const a = sc && sc.answer ? sc.answer : answerFor(String(messages[0] && messages[0].content || ''), messages);
   const forceWhole = String(u.searchParams.get('whole') || '').startsWith('1');
   if (j.stream && !forceWhole) {
     res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-cache' });
@@ -137,14 +155,16 @@ async function llm(req, res) {
       for (const piece of tc.function.arguments.match(new RegExp('[\\s\\S]{1,' + Math.max(5, Math.ceil(tc.function.arguments.length / 60)) + '}', 'g')) || []) { put({ tool_calls: [{ index: i, function: { arguments: piece } }] }); await sleep(a.slow ? 10 : 3); }
       i++;
     }
-    res.write('data: [DONE]\n\n');
+    // finish가 있으면 finish_reason이 든 조각을 보낸다. noDone이면 [DONE] 줄 없이 끝낸다
+    if (a.finish) res.write('data: ' + JSON.stringify({ choices: [{ index: 0, delta: {}, finish_reason: a.finish }] }) + '\n\n');
+    if (!a.noDone) res.write('data: [DONE]\n\n');
     return res.end();
   }
   if (a.slow) await sleep(600);
   const message = { role: 'assistant', content: forceWhole ? [{ type: 'text', text: a.content || '' }, { type: 'reasoning', text: '조각으로 온 생각' }] : a.content || '' };
   if (a.reasoning) message.reasoning_content = a.reasoning;
   if (a.tool_calls) message.tool_calls = a.tool_calls;
-  json(res, 200, { choices: [{ index: 0, message }] });
+  json(res, 200, { choices: [Object.assign({ index: 0, message }, a.finish ? { finish_reason: a.finish } : {})] });
 }
 
 // ---------- 8822: MCP ----------
@@ -302,5 +322,5 @@ function start() {
   });
   return { state, close: () => servers.forEach((s) => { s.close(); s.closeAllConnections && s.closeAllConnections(); }) };
 }
-module.exports = { start, P, state, seedConf };
+module.exports = { start, P, state, seedConf, call };
 if (require.main === module) { start(); console.log('흉내 서버를 띄웠습니다: ' + JSON.stringify(P) + ' (pid ' + process.pid + ')'); }

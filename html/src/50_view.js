@@ -1,11 +1,12 @@
 // ---------- 화면: 칸, 정의 트리 표시, 고치기, 문답 ----------
 var E = {};
-var PROG = { t0: 0, timer: null, p: null };
+var PROG = { t0: 0, timer: null, p: null, again: false };
 var SUF = ' 뽑은 고유어는 정의로 세우지 말고 고유어 후보로만 알려 줘.';
 var BUSY_NOTE = '문답 빌더가 작성하는 중입니다. 답이 온 뒤에 다시 눌러 주세요.';
 var EMPTY_TREE = '아직 정의가 없습니다. 오른쪽에서 정리하고 싶은 대상을 말하면 최상위 정의부터 여기에 작성됩니다. 이미 적어 둔 글이나 파일이 있으면 문답에 붙여 넣거나 자료 붙이기로 건네세요. 주소를 적으면 문답 빌더가 읽어 봅니다. 화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 나옵니다.';
 var GLOSS_HINT = '화면에 적힌 정의 트리, 정의 문장 같은 말에 마우스를 올리면 그 말의 풀이가 여기에 나옵니다.';
 var FIRST_SAY = '무엇을 정리하고 싶으신가요? 아래의 빠른 말을 눌러도 되고, 고치기를 켜고 정의 이름을 누르면 그 정의에 할 수 있는 일이 나오고, Ctrl+Shift+P로 명령을 찾아도 됩니다.';
+var REDO_TIP = '이 답을 버리고 같은 말로 다시 받습니다. 이 답으로 바뀐 정의 트리, 고유어 후보, 빌드 산출물, 사용자의 자료도 답을 받기 전으로 돌아갑니다.';
 var QUICK = ['제안해 줘', '고유어를 뽑아봐', '점검해봐', '다음 정의 트리 레벨로', '빠진 내용을 물어봐'];
 var ICON = {
   list: ['M4 6h3M4 12h3M4 18h3M10 6h10M10 12h10M10 18h10'],
@@ -339,7 +340,7 @@ function resetAll() {
   cancelEdit(); pushUndo('새로 시작');
   W.turns = []; W.defs = []; W.mats = []; W.cands = []; W.outs = [];
   U.log = []; U.unit = null; U.sel = null; U.selSent = -1; U.recent = {}; U.closed = {}; U.tab = 'tree';
-  afterTree(); U.dirty = false; saveWork();
+  afterTree(); U.dirty = false; U.last = null; saveWork();
   renderAll();
 }
 function copyTree() {
@@ -731,7 +732,11 @@ function renderLog() {
     else E.log.appendChild(builderMsg(x.t.text));
   });
   if (U.busy) { E.prog = el('div', { cls: 'qb-msg qb-builder' }); E.log.appendChild(E.prog); progDraw(true); }
-  else E.prog = null;
+  else {
+    E.prog = null;
+    // 다시 받기: 차례가 끝나고 마지막 차례의 기록이 있을 때만 문답의 마지막 말 아래에
+    if (U.last) E.log.appendChild(B('다시 받기', redo, { cls: 'qb-redo', k: 'redo', title: REDO_TIP }));
+  }
   E.log.scrollTop = stick ? E.log.scrollHeight : top;
 }
 function renderMats() {
@@ -802,8 +807,9 @@ async function attach(files) {
 }
 
 // ---------- 진행 표시 ----------
-function progStart() {
-  PROG.t0 = now(); PROG.p = null;
+// again: 요청 다시 보내기를 하는 동안인지
+function progStart(again) {
+  PROG.t0 = now(); PROG.p = null; PROG.again = !!again;
   if (PROG.timer) clearInterval(PROG.timer);
   PROG.timer = setInterval(function () { progDraw(); }, 1000);
   progDraw();
@@ -816,7 +822,7 @@ function progDraw(noScroll) {
   if (p && p.say) said.push(p.say);
   clear(E.prog);
   E.prog.appendChild(el('div', { cls: 'qb-who', text: '문답 빌더' }));
-  if (!p || p.state === 'wait') E.prog.appendChild(el('div', { cls: 'qb-wait', text: '… ' + Math.floor((now() - PROG.t0) / 1000) + '초' }));
+  if (!p || p.state === 'wait') E.prog.appendChild(el('div', { cls: 'qb-wait', text: (PROG.again ? '다시 보내고 있습니다 … ' : '… ') + Math.floor((now() - PROG.t0) / 1000) + '초' }));
   else {
     if (p.state === 'think') line = p.text ? '생각하고 있습니다 · ' + p.text.replace(/\s+/g, ' ').trim().slice(-140) : '생각하고 있습니다';
     else if (p.state === 'def') line = '정의를 작성하고 있습니다' + (p.count ? ' · ' + p.name + ' (' + p.count + '개째)' : '');

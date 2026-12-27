@@ -36,6 +36,7 @@ node html/test/run.js 폴더 MCP
 
 - `dist`의 파일을 실제 브라우저(Chromium, Playwright)로 열어 마우스와 글쇠로 써 봅니다.
 - 이름의 한 부분을 적으면 그 묶음만 돌립니다.
-- LLM, MCP, Confluence는 `test/servers.js`의 흉내 서버가 대신합니다. Claude 안 화면은 `tools`의 `execute`를 실제로 부르는 흉내 `window.claude`(`test/cases_llm.js`)로 확인합니다. 포트 8820부터 8824까지 씁니다.
+- 묶음은 `test/cases_page.js`(화면), `cases_llm.js`(LLM과 도구), `cases_again.js`(틀린 호출의 결과 글, 요청 다시 보내기, 다시 받기), `cases_save.js`(저장), `cases_conf.js`(Confluence)에 있습니다.
+- LLM, MCP, Confluence는 `test/servers.js`의 흉내 서버가 대신합니다. 흉내 LLM은 `state.script`에 적어 둔 차례대로 상태 번호, 닿지 않는 답, JSON이 아닌 답, 받다가 끊기는 답, `finish_reason`이 든 답을 냅니다. Claude 안 화면은 `tools`의 `execute`를 실제로 부르는 흉내 `window.claude`(`test/cases_llm.js`)로 확인합니다. 포트 8820부터 8824까지 씁니다.
 - 화면 그림은 `QB_SHOTS`에 적은 폴더에 남깁니다. 적지 않으면 임시 폴더 아래 `qb-shots`에 남깁니다.
 - `test/정의_확인.md`에 정의마다 만들었는지와 확인했는지를 적었습니다.

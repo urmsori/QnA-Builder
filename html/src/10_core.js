@@ -53,6 +53,7 @@ var U = {
   log: [],             // 문답 칸에 차례로 보이는 것 {k:'turn'|'note'|'err'}
   armed: {}, menu: false, editing: null,
   sugg: [], missing: 0,
+  last: null,          // 다시 받기에 쓸 마지막 차례의 기록 (브라우저 보관에는 남기지 않는다)
   full: false
 };
 var SIZE0 = { left: 264, chat: 360, bottom: 168 };
@@ -126,8 +127,10 @@ function loadWork() {
   if (o.wrap && typeof o.wrap.pre === 'string' && typeof o.wrap.post === 'string') U.wrap = o.wrap;
 }
 // 문답 빌더 작업이 바뀔 때마다 부른다
+// 보내기와 다시 받기 밖의 일로 문답 빌더 작업이 바뀌는 것이므로 마지막 차례의 기록을 지운다
 function changed(treeChanged) {
   U.dirty = true;
+  if (U.last) { U.last = null; if (E.log) renderLog(); }
   if (treeChanged !== false) afterTree();
   saveWork();
 }

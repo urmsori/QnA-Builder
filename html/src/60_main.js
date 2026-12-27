@@ -52,6 +52,7 @@ var COMMANDS = [
   { n: '정의 트리 점검: 제안을 문답 빌더에게 넘기기', run: CMD.handOver },
   { n: '링크 걸기: 빠진 링크를 모두 채우기', run: function () { CMD.link(true); } },
   { n: '되돌리기: 정의 트리를 바로 앞으로', run: function () { undo(); } },
+  { n: '다시 받기: 마지막 답을 버리고 같은 말로 다시', off: function () { return U.last ? '' : '다시 받을 답이 없습니다'; }, run: function () { redo(); } },
   { n: '문답 새로 시작: 정의 트리는 그대로 두고 문답만 비우기', run: CMD.restartNow },
   { n: '빠진 내용 질문: 고른 정의', need: 'def', run: CMD.askMissing },
   { n: '제안 받기: 고른 정의', need: 'def', run: CMD.suggest },
@@ -100,6 +101,7 @@ function openCmd() {
   function why(c) {
     if (c.need === 'def' && !selDef()) return '정의를 먼저 고르세요';
     if (c.need === 'sent' && selSent() == null) return '정의 문장을 먼저 고르세요';
+    if (c.off) return c.off();
     return '';
   }
   function run(c) { if (why(c)) return; closeWin(true); c.run(); }
@@ -248,6 +250,7 @@ function initClaude() {
       var w = readWork(prev, emptyWork());
       W.turns = w.turns; W.defs = w.defs; W.mats = w.mats; W.cands = w.cands; W.outs = w.outs;
       U.log = W.turns.map(function (t) { return { k: 'turn', t: t }; });
+      U.last = null;
       afterTree(); saveWork(); renderAll();
     }).catch(function () {});
     var snap = function () { return workFile(); };

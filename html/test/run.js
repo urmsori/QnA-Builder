@@ -90,13 +90,13 @@ T.TREE = { kind: 'qna-builder', turns: [{ who: 'user', text: '빵집 예약을 �
   const filters = process.argv.slice(2);
   const servers = srv.start();
   const browser = await chromium.launch();
-  const cases = Object.assign({}, require('./cases_page.js'), require('./cases_llm.js'), require('./cases_save.js'), require('./cases_conf.js'));
+  const cases = Object.assign({}, require('./cases_page.js'), require('./cases_llm.js'), require('./cases_again.js'), require('./cases_save.js'), require('./cases_conf.js'));
   let code = 0;
   try {
     for (const name of Object.keys(cases)) {
       if (filters.length && !filters.some((f) => name.includes(f))) continue;
       const before = failed.length, t0 = Date.now();
-      srv.state.llm.length = 0; srv.state.mcp.length = 0; srv.state.llmFail = 0; srv.state.llmNoTools = false; srv.state.mcpMode = 'json'; srv.seedConf(); srv.state.bodyMissing = srv.state.bodyBroken = false;
+      srv.state.llm.length = 0; srv.state.script.length = 0; srv.state.mcp.length = 0; srv.state.llmFail = 0; srv.state.llmNoTools = false; srv.state.mcpMode = 'json'; srv.seedConf(); srv.state.bodyMissing = srv.state.bodyBroken = false;
       try { await cases[name](browser, T); }
       catch (e) { ok(name + ': 끝까지 돌기', false, String(e && e.stack || e).split('\n').slice(0, 6).join(' / ')); }
       console.log((failed.length === before ? '통과 ' : '실패 ') + name + ' (' + (Date.now() - t0) + 'ms)');

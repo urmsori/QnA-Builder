@@ -30,7 +30,8 @@ module.exports = {
     T.eq('빈 구역은 (없음), 구역 사이에 빈 줄 하나, 이번 말도 문답의 끝에', t, '\n\n===사용자의 자료===\n(없음)\n\n===문답===\n사용자: 빵집 예약을 정리하고 싶어\n\n===정의 트리===\n(없음)\n\n===고유어 후보===\n(없음)\n\n===지금의 빌드 산출물===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n\n===사용자의 말===\n빵집 예약을 정리하고 싶어\n');
     // 화면의 도구와 도구 호출 수행
     const first = T.reqs('빵집 예약을 정리하고 싶어');
-    T.eq('도구를 부른 답 뒤에 다시 질문', first.length, 2);
+    // 수행한 도구 호출이 있는 보내기의 빈 답은 차례의 끝이어서 다시 보내지 않는다
+    T.eq('도구를 부른 답 뒤에 다시 질문, 그 뒤의 빈 답에는 다시 보내지 않음', first.length, 2);
     T.eq('tools의 차례: 정의 쓰기, 고유어 후보, 빌드 산출물, 지금 수행할 수 있는 화면 행동', T.toolNames(first[0]), ['write_definitions', 'suggest_terms', 'write_build_output', 'read_url', 'check_definition_tree']);
     T.eq('tool_choice를 적지 않음', 'tool_choice' in first[0].body, false);
     T.eq('도구 하나의 모양', first[0].body.tools.map((x) => [x.type, Object.keys(x), Object.keys(x.function), x.function.parameters.type]), Array(5).fill(['function', ['type', 'function'], ['name', 'description', 'parameters'], 'object']));
@@ -99,7 +100,7 @@ module.exports = {
     const full = await p.evaluate(() => Array.from(window.__full));
     T.ok('정의 이름은 마지막으로 다 온 name, N은 다 온 name의 수', full.includes('정의를 작성하고 있습니다 · 예약 접수 (1개째)'), full);
     T.ok('도구 호출이 여럿이면 앞선 호출에서 센 수를 합산', full.includes('정의를 작성하고 있습니다 · 예약 주문 (2개째)') && full.includes('정의를 작성하고 있습니다 · 빵집 예약 (3개째)'), full);
-    T.eq('정의 문장 없이 온 정의는 그대로', T.results(), ['정의 1개를 반영했습니다.\n- 예약 접수 | 정의 문장 교체', '정의 2개를 반영했습니다.\n- 예약 주문 | 그대로\n- 빵집 예약 | 그대로\n\n정의 트리 점검 도구의 제안\n- 빵집 예약: 가리키는 정의가 없는 링크 (없는-정의)\n- 빵집 예약: 링크가 빠진 정의 이름 (예약 접수)\n- 예약 주문: 링크가 빠진 정의 이름 (빵집 예약)']);
+    T.eq('정의 문장 없이 온 정의는 그대로', T.results(), ['정의 1개를 반영했습니다.\n- 예약 접수 | 정의 문장 교체', '바뀐 내용이 없습니다. 넘긴 정의 2개가 모두 지금의 정의 트리와 같습니다. 고칠 정의는 sentences에 고친 정의 문장 전체를 적어 다시 불러 주세요.\n- 예약 주문 | 그대로\n- 빵집 예약 | 그대로\n\n정의 트리 점검 도구의 제안\n- 빵집 예약: 가리키는 정의가 없는 링크 (없는-정의)\n- 빵집 예약: 링크가 빠진 정의 이름 (예약 접수)\n- 예약 주문: 링크가 빠진 정의 이름 (빵집 예약)']);
     w = await T.work(p);
     T.eq('생각을 뺀 답', w.turns[w.turns.length - 1].text, '생각을 걸러 낸 답입니다.');
     T.eq('이미 있는 정의에 정의 문장이 함께 오면 정의 문장 전체를 교체', w.defs[2], [2, '예약 접수', ['- 점원이 [예약 주문](#예약-주문)을 확인하는 일', '- 점원이 받을 날을 장부에 기록']]);
@@ -139,7 +140,7 @@ module.exports = {
     await T.say(p, '도구로: ' + Array(9).fill('check_definition_tree {}').join(' ;; ') + ' ;; read_url {} ;; read_url {틀린 ;; write_build_output {"filename":"a.txt"} ;; check_definition_tree ;; read_folder_file {"path":"x"}');
     let r = T.results();
     T.eq('아홉째부터의 화면 행동 도구 호출', [r.slice(0, 8).every((x) => x.startsWith('정의 3, 정의 문장 7, 제안 3')), r[8], (await T.notes(p)).slice(notes0).length], [true, '한 번에 여덟 개까지만 수행합니다.', 8]);
-    T.eq('꼭 있어야 하는 인자가 빠짐, 인자가 JSON이 아님, 인자의 글이 비면 빈 객체, 지금 수행할 수 없는 화면 행동의 도구', r.slice(9), ['url 값이 없습니다.', '도구에 넘긴 값이 JSON이 아닙니다.', 'content 값이 없습니다.', '한 번에 여덟 개까지만 수행합니다.', '그런 이름의 도구가 없습니다.']);
+    T.eq('꼭 있어야 하는 인자가 빠짐, 인자가 JSON이 아님, 인자의 글이 비면 빈 객체, 지금 수행할 수 없는 화면 행동의 도구', r.slice(9), ['url 값이 없습니다.', '인자가 JSON으로 읽히지 않아 수행하지 않았습니다. 인자 전체를 JSON 객체 하나로 고쳐 같은 도구를 다시 불러 주세요.', 'content 값이 없습니다.', '한 번에 여덟 개까지만 수행합니다.', '그런 이름의 도구가 없습니다.']);
     T.eq('tool_calls와 함께 온 답의 글도 LLM의 말', (await T.work(p)).turns.pop().text, '도구를 부릅니다.\n\n도구를 마쳤습니다.');
 
     // 빌드 산출물 받기
@@ -206,7 +207,7 @@ module.exports = {
       r = await write([{ name: '확정 문자', sentences: ['점원이 예약 확정에 보내는 문자', '손님이 받는 문자'] }]);
       T.eq(tag + ' 정의 문장 교체', [(await defs())[4][2], r.split('\n')[1]], [['- 점원이 예약 확정에 보내는 문자', '- 손님이 받는 문자'], '- 확정 문자 | 정의 문장 교체']);
       r = await write([{ name: '확정 문자', sentences: ['점원이 예약 확정에 보내는 문자', '손님이 받는 문자'] }, { name: '예약 주문', sentences: [] }]);
-      T.eq(tag + ' 같은 정의 문장과 빈 sentences는 그대로', r.split('\n').slice(0, 3), ['정의 2개를 반영했습니다.', '- 확정 문자 | 그대로', '- 예약 주문 | 그대로']);
+      T.eq(tag + ' 같은 정의 문장과 빈 sentences는 그대로', r.split('\n').slice(0, 3), ['바뀐 내용이 없습니다. 넘긴 정의 2개가 모두 지금의 정의 트리와 같습니다. 고칠 정의는 sentences에 고친 정의 문장 전체를 적어 다시 불러 주세요.', '- 확정 문자 | 그대로', '- 예약 주문 | 그대로']);
       // 이동
       r = await write([{ name: '예약 확정', parent: '예약 주문', sentences: ['점원이 손님에게 예약을 알리는 일'] }]);
       T.eq(tag + ' 이동: 아래 정의와 함께 새 바로 위 정의의 아래 정의들 맨 뒤로, 한 일을 , 로 이음', [(await defs()).map((d) => [d[0], d[1]]), r.split('\n')[1]], [[[1, '빵집 예약'], [2, '예약 주문'], [3, '예약 확정'], [4, '확정 문자'], [2, '예약 접수']], '- 예약 확정 | 정의 문장 교체, 이동']);
@@ -229,7 +230,7 @@ module.exports = {
       const d = await defs();
       T.eq(tag + ' definitions가 object 하나, sentences가 글 하나, #와 앞뒤 빈칸, - 와 * , 빈 정의 문장', [d.filter((x) => x[1] === '실수 하나')[0], r[0].split('\n').slice(0, 2)], [[3, '실수 하나', ['- 첫 줄', '- 둘째 줄', '- 셋째 줄']], ['정의 1개를 반영했습니다.', '- 실수 하나 | 추가']]);
       T.eq(tag + ' name이 빈 항목은 건너뜀', [d.filter((x) => x[1] === '실수 둘')[0], r[1].split('\n').slice(0, 5)], [[4, '실수 둘', ['- 넷째 줄', '- 다섯째 줄']], ['정의 1개를 반영했습니다.', '- (정의 이름 없음) | 건너뜀', '- (정의 이름 없음) | 건너뜀', '- (정의 이름 없음) | 건너뜀', '- 실수 둘 | 추가']]);
-      T.eq(tag + ' JSON이 아닌 인자, 빠진 definitions, 반영한 항목이 없음', r.slice(2, 6), ['도구에 넘긴 값이 JSON이 아닙니다.', 'definitions 값이 없습니다.', '반영한 정의가 없습니다. definitions의 항목마다 name을 적어 주세요.', '반영한 정의가 없습니다. definitions의 항목마다 name을 적어 주세요.']);
+      T.eq(tag + ' JSON이 아닌 인자, 빠진 definitions, 반영한 항목이 없음', r.slice(2, 6), ['인자가 JSON으로 읽히지 않아 수행하지 않았습니다. 인자 전체를 JSON 객체 하나로 고쳐 같은 도구를 다시 불러 주세요.', 'definitions 값이 없습니다.', '바뀐 내용이 없습니다. name이 있는 항목이 없어 반영한 정의가 없습니다. definitions의 항목마다 name을 적어 다시 불러 주세요.', '바뀐 내용이 없습니다. name이 있는 항목이 없어 반영한 정의가 없습니다. definitions의 항목마다 name을 적어 다시 불러 주세요.']);
       T.eq(tag + ' (스스로 정함) JSON 글로 온 목록과 목록만 온 인자도 수신', [d.filter((x) => /실수 (셋|넷|다섯)/.test(x[1])).map((x) => [x[0], x[1]]), r[7].split('\n').slice(0, 3)], [[[5, '실수 셋'], [6, '실수 다섯']], ['정의 2개를 반영했습니다.', '- 실수 넷 | 그대로', '- 실수 다섯 | 추가']]);
       // 정의 트리 레벨 6을 넘는 정의, 6만 자
       await T.say(p, '긴 결과를 내 줘'); r = T.results()[0];
@@ -471,7 +472,7 @@ module.exports = {
     await T.say(p, '안녕');
     T.eq('설정이 같으면 다시 붙지 않음', m.length, before);
     await T.say(p, '도구에 틀린 값을 넘겨 줘');
-    T.eq('인자가 JSON이 아닌 경우와 MCP에 요청하다 실패한 경우', (await T.work(p)).turns.pop().text, '도구에 넘긴 값이 JSON이 아닙니다. / 도구를 부르지 못했습니다. MCP ' + T.MCP + '가 tools/call 요청에 500로 답했습니다. MCP가 보낸 글: boom 주소와 키를 확인해 주세요.');
+    T.eq('인자가 JSON이 아닌 경우와 MCP에 요청하다 실패한 경우', (await T.work(p)).turns.pop().text, '인자가 JSON으로 읽히지 않아 수행하지 않았습니다. 인자 전체를 JSON 객체 하나로 고쳐 같은 도구를 다시 불러 주세요. / 도구를 부르지 못했습니다. MCP ' + T.MCP + '가 tools/call 요청에 500로 답했습니다. MCP가 보낸 글: boom 주소와 키를 확인해 주세요.');
     // 여덟 번
     T.srv.state.llm.length = 0; T.srv.state.mcp.length = 0;
     await T.say(p, '도구를 끝없이 불러 줘');

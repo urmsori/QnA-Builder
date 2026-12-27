@@ -1,10 +1,13 @@
 // ---------- LLM 연결: 설정, LLM 요청, 조금씩 받기, MCP 연결, 화면의 도구, 화면 행동, 보내기 ----------
 var CFG = { url: '', model: '', key: '', remember: false, stream: true, effort: '', temperature: '', top_p: '', max_tokens: '', extra: '', mcp: [] };
 var MCP = { sig: null, servers: [], status: '' };
-// inside: Claude 안 화면의 보내기인지, calls: 이 보내기에서 execute가 불린 횟수, defs: 이 보내기에서 정의 쓰기 도구로 받은 name이 있는 항목의 수
-var RUN = { ctl: null, says: [], partial: '', inside: false, calls: 0, defs: 0, names: [], read: null, capped: false };
+// inside: Claude 안 화면의 보내기인지, calls: 이 보내기에서 execute가 불린 횟수, done: 이 보내기에서 수행한 도구 호출의 수,
+// defs: 이 보내기에서 정의 쓰기 도구로 받은 name이 있는 항목의 수
+var RUN = { ctl: null, says: [], partial: '', inside: false, calls: 0, done: 0, defs: 0, names: [], read: null, capped: false };
 
 function fail(msg) { var e = new Error(msg); e.qb = msg; return e; }
+// 요청 다시 보내기로 한 번 더 보낼 실패
+function failAgain(msg) { var e = fail(msg); e.again = true; return e; }
 function isAbort(e) { return !!e && (e.name === 'AbortError' || (RUN.ctl && RUN.ctl.signal.aborted)); }
 
 // ---------- 설정 기억 ----------
@@ -259,7 +262,7 @@ function asList(v) { return Array.isArray(v) ? v : v && typeof v === 'object' ? 
 function bareName(v) { return typeof v === 'string' || typeof v === 'number' ? String(v).replace(/^[#\s]+/, '').replace(/\s+/g, ' ').trim() : ''; }
 // 정의 쓰기 도구
 function runWriteDefs(args) {
-  var list = args.definitions, before = treeText(W.defs), lines = [], done = [], n = 0;
+  var list = args.definitions, before = treeText(W.defs), lines = [], done = [], n = 0, same = 0;
   RUN.names = [];
   // 목록이 JSON 글로 온 것도 받는다
   if (typeof list === 'string') { try { list = JSON.parse(list); } catch (e) { list = []; } }
@@ -273,13 +276,14 @@ function runWriteDefs(args) {
     var del = d.delete === true || d.delete === 'true';
     var r = applyDef(W.defs, { name: name, parent: bareName(d.parent), sents: sents, del: del }, U.recent);
     n++; RUN.names.push(name);
+    if (!r.did.length) same++;
     if (!del) done.push(name);
     lines.push('- ' + name + ' | ' + (r.did.length ? r.did.join(', ') : '그대로') + (r.lost !== null && r.under ? ' | 바로 위 정의 「' + r.lost + '」이 없어 「' + r.under + '」 아래에 둠' : ''));
   });
   dropCandsThatAreDefs();
   afterDefs(before);
-  if (!n) return '반영한 정의가 없습니다. definitions의 항목마다 name을 적어 주세요.';
-  var out = ['정의 ' + n + '개를 반영했습니다.'].concat(lines);
+  if (!n) return '바뀐 내용이 없습니다. name이 있는 항목이 없어 반영한 정의가 없습니다. definitions의 항목마다 name을 적어 다시 불러 주세요.';
+  var out = [same === n ? '바뀐 내용이 없습니다. 넘긴 정의 ' + n + '개가 모두 지금의 정의 트리와 같습니다. 고칠 정의는 sentences에 고친 정의 문장 전체를 적어 다시 불러 주세요.' : '정의 ' + n + '개를 반영했습니다.'].concat(lines);
   var sugg = U.sugg.filter(function (s) { return done.indexOf(s.name) >= 0; });
   if (sugg.length) out = out.concat(['', '정의 트리 점검 도구의 제안'], sugg.map(suggLine));
   return out.join('\n');
@@ -295,12 +299,15 @@ function runTerms(args) {
   });
   if (n) U.btab = 'cands';
   U.dirty = true; saveWork(); renderAll();
-  return '고유어 후보 ' + n + '개를 받았습니다.' + (no.length ? ' 받지 않은 말은 ' + no.join(', ') + '입니다. 정의 문장에 글자 그대로 쓰인 서른 글자 이하의 새 말만 받습니다.' : '');
+  return (n ? '고유어 후보 ' + n + '개를 받았습니다.' : '바뀐 내용이 없습니다. 받은 고유어 후보가 없습니다.') + (no.length ? ' 받지 않은 말은 ' + no.join(', ') + '입니다. 정의 문장에 글자 그대로 쓰인 서른 글자 이하의 새 말만 받습니다.' : '');
 }
 // 빌드 산출물 도구
 function runOut(args) {
+  var old = {};
+  W.outs.forEach(function (x) { old[x[0]] = x[1]; });
   var o = takeOut(args.filename, args.content);
   if (!o) return '파일 이름이나 내용이 비어 받지 못했습니다.';
+  if (Object.prototype.hasOwnProperty.call(old, o[0]) && old[o[0]] === o[1]) return '바뀐 내용이 없습니다. 빌드 산출물 「' + o[0] + '」이 지금 내용과 같습니다.';
   U.tab = 'outs';
   U.dirty = true; saveWork(); renderAll();
   return '빌드 산출물 「' + o[0] + '」을 받았습니다 (' + o[1].length + '자).';
@@ -316,6 +323,13 @@ function afterDefs(before) {
 }
 // 도구 호출 수행: 도구 이름과 인자로 호출 하나를 수행하고 결과 글을 돌려준다.
 // count.acts는 이 답에서 수행한 화면 행동의 수 (Claude 안 화면은 count 없이 불러 이 상한을 쓰지 않는다)
+var BAD_ARGS = '인자가 JSON으로 읽히지 않아 수행하지 않았습니다. 인자 전체를 JSON 객체 하나로 고쳐 같은 도구를 다시 불러 주세요.';
+var CUT_ARGS = '답이 길이 한도에서 끊겨 인자가 끝까지 오지 않았습니다. 수행하지 않았습니다. 한 번에 넘기는 내용을 줄여 다시 불러 주세요. write_definitions는 정의를 더 적게 나눠 여러 번 부르면 됩니다.';
+// 인자의 글이 JSON으로 읽히는지 (없거나 빈 글은 빈 객체로 받는다)
+function argsReadable(a) {
+  if (typeof a !== 'string' || !a.trim()) return true;
+  try { JSON.parse(a); return true; } catch (e) { return false; }
+}
 async function runCall(name, args, signal, count) {
   var need, act, found, i;
   var builtin = name === 'write_definitions' ? TOOL_DEFS : name === 'suggest_terms' ? TOOL_TERMS : name === 'write_build_output' ? TOOL_OUT : null;
@@ -325,20 +339,22 @@ async function runCall(name, args, signal, count) {
     if (!act && !found) return '그런 이름의 도구가 없습니다.';
   }
   if (args == null || (typeof args === 'string' && !args.trim())) args = {};
-  else if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { return '도구에 넘긴 값이 JSON이 아닙니다.'; } }
+  else if (typeof args === 'string') { try { args = JSON.parse(args); } catch (e) { return BAD_ARGS; } }
   // 정의의 목록만 온 것도 받는다
   if (builtin === TOOL_DEFS && Array.isArray(args)) args = { definitions: args };
   if (!args || typeof args !== 'object' || Array.isArray(args)) args = {};
   need = builtin ? builtin.function.parameters.required : act ? (act.arg && act.need ? [act.arg] : []) : found.tool.schema && Array.isArray(found.tool.schema.required) ? found.tool.schema.required : [];
   for (i = 0; i < need.length; i++) if (args[need[i]] == null) return need[i] + ' 값이 없습니다.';
+  if (act && count) {
+    if (count.acts >= 8) return '한 번에 여덟 개까지만 수행합니다.';
+    count.acts++;
+  }
+  // 여기부터가 수행한 도구 호출
+  RUN.done++;
   if (builtin === TOOL_DEFS) return runWriteDefs(args);
   if (builtin === TOOL_TERMS) return runTerms(args);
   if (builtin === TOOL_OUT) return runOut(args);
   if (act) {
-    if (count) {
-      if (count.acts >= 8) return '한 번에 여덟 개까지만 수행합니다.';
-      count.acts++;
-    }
     return runAction(act, act.arg && args[act.arg] != null ? String(args[act.arg]).trim() : '', signal);
   }
   return callMcp(found, args, signal);
@@ -366,6 +382,11 @@ function llmUrl() {
 }
 var LLM_UNREACH = 'LLM 주소에 닿지 못했습니다. 주소가 맞는지, 이 페이지에서 그 주소로 보내는 것이 막혀 있지 않은지 확인해 주세요.';
 var NO_ANSWER = '답을 받지 못했습니다. 다시 보내 주세요.';
+var EMPTY_ANSWER = '빈 답을 받았습니다. 다시 보내 주세요.';
+var LLM_CUT = '답을 받다가 연결이 끊겼습니다. 다시 보내 주세요.';
+var LLM_UNREAD = 'LLM의 답을 읽지 못했습니다. 주소가 OpenAI 호환 형식의 LLM인지 확인해 주세요.';
+// 다시 보낼 상태 번호
+var AGAIN_STATUS = { 408: 1, 500: 1, 502: 1, 503: 1, 504: 1 };
 function normCalls(list) {
   return (Array.isArray(list) ? list : []).filter(function (c) { return c && typeof c === 'object'; }).map(function (c, n) {
     var f = c.function && typeof c.function === 'object' ? c.function : {}, a = f.arguments;
@@ -383,16 +404,19 @@ async function llmOnce(messages, signal, onDelta) {
   if (CFG.key) h.Authorization = 'Bearer ' + CFG.key;
   var res;
   try { res = await fetch(llmUrl(), { method: 'POST', headers: h, body: JSON.stringify(body), signal: signal }); }
-  catch (e) { if (isAbort(e)) throw e; throw fail(LLM_UNREACH); }
+  catch (e) { if (isAbort(e)) throw e; throw failAgain(LLM_UNREACH); }
   if (!res.ok) {
     var t = ''; try { t = (await res.text()).trim(); } catch (e2) { if (isAbort(e2)) throw e2; }
-    if (/tool/i.test(t)) throw fail('LLM이 도구 호출(tools)을 받지 못했습니다 (' + res.status + '). 이 화면은 도구 호출로 정의를 받습니다. 도구 호출을 받는 모델이나 서버로 바꿔 주세요. LLM이 보낸 글: ' + t.slice(0, 300));
-    throw fail('LLM이 ' + res.status + '로 답했습니다.' + (t ? ' LLM이 보낸 글: ' + t.slice(0, 300) : '') + ' 주소, 모델, 키와 함께 보내는 값을 확인해 주세요.');
+    var er = fail(/tool/i.test(t) ? 'LLM이 도구 호출(tools)을 받지 못했습니다 (' + res.status + '). 이 화면은 도구 호출로 정의를 받습니다. 도구 호출을 받는 모델이나 서버로 바꿔 주세요. LLM이 보낸 글: ' + t.slice(0, 300) :
+      'LLM이 ' + res.status + '로 답했습니다.' + (t ? ' LLM이 보낸 글: ' + t.slice(0, 300) : '') + ' 주소, 모델, 키와 함께 보내는 값을 확인해 주세요.');
+    er.again = AGAIN_STATUS[res.status] === 1;
+    throw er;
   }
-  var out = { content: '', reasoning: '', calls: [] };
+  // finish: 답이 끝난 까닭 (choices[0].finish_reason)
+  var out = { content: '', reasoning: '', calls: [], finish: '' };
   if (/text\/event-stream/i.test(res.headers.get('Content-Type') || '')) {
     // 조금씩 오는 답
-    var reader = res.body.getReader(), dec = new TextDecoder('utf-8'), buf = '', done = false, any = false;
+    var reader = res.body.getReader(), dec = new TextDecoder('utf-8'), buf = '', done = false;
     var take = function (line) {
       if (!/^data:/.test(line)) return;
       var data = line.slice(5).trim();
@@ -401,9 +425,9 @@ async function llmOnce(messages, signal, onDelta) {
       var j; try { j = JSON.parse(data); } catch (e3) { return; }
       var ch = j && j.choices && j.choices[0];
       if (!ch) return;
+      if (ch.finish_reason) out.finish = String(ch.finish_reason);
       var d = ch.delta || ch.message;
       if (!d) return;
-      any = true;
       out.content += contentText(d.content);
       var r = d.reasoning_content != null ? d.reasoning_content : d.reasoning;
       if (typeof r === 'string') out.reasoning += r;
@@ -422,27 +446,62 @@ async function llmOnce(messages, signal, onDelta) {
       });
       if (onDelta) onDelta(out.content, out.reasoning, out.calls, last);
     };
-    while (!done) {
-      var chunk = await reader.read();
-      if (chunk.done) break;
-      buf += dec.decode(chunk.value, { stream: true });
-      var lines = buf.split(/\r?\n/);
-      buf = lines.pop();
-      lines.forEach(take);
-    }
+    try {
+      while (!done) {
+        var chunk = await reader.read();
+        if (chunk.done) break;
+        buf += dec.decode(chunk.value, { stream: true });
+        var lines = buf.split(/\r?\n/);
+        buf = lines.pop();
+        lines.forEach(take);
+      }
+    } catch (e6) { if (isAbort(e6)) throw e6; }
     if (!done && buf) take(buf);
-    try { reader.cancel(); } catch (e4) {}
-    if (!any) throw fail(NO_ANSWER);
+    try { reader.cancel().catch(function () {}); } catch (e4) {}
+    // 받다가 끊김: [DONE] 줄과 finish_reason이 든 조각을 모두 받지 못한 채 연결이 끝남
+    if (!done && !out.finish) {
+      var cut = failAgain(LLM_CUT);
+      cut.said = stripThink(out.content).replace(/\r\n?/g, '\n').trim();
+      throw cut;
+    }
     out.calls = normCalls(out.calls);
   } else {
-    var j2; try { j2 = await res.json(); } catch (e5) { if (isAbort(e5)) throw e5; throw fail(NO_ANSWER); }
-    var msg = j2 && j2.choices && j2.choices[0] && j2.choices[0].message;
-    if (!msg) throw fail(NO_ANSWER);
-    out.content = contentText(msg.content);
-    out.calls = normCalls(msg.tool_calls);
-    if (onDelta) onDelta(out.content, '', out.calls, -1);
+    var j2; try { j2 = await res.json(); } catch (e5) { if (isAbort(e5)) throw e5; throw failAgain(LLM_UNREAD); }
+    var ch0 = j2 && j2.choices && j2.choices[0], msg = ch0 && ch0.message;
+    // message가 없는 답은 빈 답
+    if (msg && typeof msg === 'object') {
+      if (ch0.finish_reason) out.finish = String(ch0.finish_reason);
+      out.content = contentText(msg.content);
+      out.calls = normCalls(msg.tool_calls);
+      if (onDelta) onDelta(out.content, '', out.calls, -1);
+    }
   }
   return out;
+}
+// 빈 답: 생각 걸러 내기를 거친 답의 글이 비어 있고 도구 호출도 없는 답
+function emptyAnswer(a) { return !a.calls.length && !stripThink(a.content).trim(); }
+// 요청 다시 보내기의 1초. 기다리는 동안 멈추기를 누르면 다시 보내는 일을 취소한다
+function waitAgain(signal) {
+  return new Promise(function (res, rej) {
+    var t = 0;
+    function ab() { clearTimeout(t); var e = new Error('멈췄습니다.'); e.name = 'AbortError'; rej(e); }
+    if (signal.aborted) { ab(); return; }
+    t = setTimeout(function () { signal.removeEventListener('abort', ab); res(); }, 1000);
+    signal.addEventListener('abort', ab);
+  });
+}
+// LLM 요청 하나와 요청 다시 보내기: 빈 답과 서버 오류에 같은 요청을 한 번 더 보낸다
+async function llmAsk(messages, signal, onDelta) {
+  try {
+    var a = await llmOnce(messages, signal, onDelta);
+    // 이 보내기에서 수행한 도구 호출이 있으면 글도 도구 호출도 없는 답은 차례의 끝이다
+    if (!emptyAnswer(a) || RUN.done) return a;
+  } catch (e) { if (isAbort(e) || !e.again) throw e; }
+  // 받다가 끊긴 답의 글과 도구 호출의 조각을 버린다
+  RUN.partial = '';
+  progStart(true);
+  await waitAgain(signal);
+  return llmOnce(messages, signal, onDelta);
 }
 // Claude에게 묻기: 묻는 자리에 LLM 입력 전체를 글 하나로 넘기고 tools, onText, signal을 함께 준다. 돌려주는 것은 {text, truncated}
 async function askClaude(sample, input, signal) {
@@ -453,6 +512,8 @@ async function askClaude(sample, input, signal) {
     if (isAbort(e)) throw e;
     var er = fail(e && e.code === 'rate_limited' ? '잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.' :
       e && e.code === 'not_granted' ? 'Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.' : NO_ANSWER);
+    // rate_limited와 not_granted가 아닌 거절은 요청 다시 보내기로 한 번 더 묻는다
+    er.again = er.qb === NO_ANSWER;
     // 거절에 든 글은 그때까지 받은 LLM의 말
     if (e && typeof e.text === 'string') er.said = stripThink(e.text).trim();
     throw er;
@@ -490,7 +551,8 @@ function putMat(name, text) {
   var n = text.length, kept = n > MAXMAT ? text.slice(0, MAXMAT) : text, at = -1;
   W.mats.forEach(function (m, i) { if (m[0] === name) at = i; });
   if (at >= 0) W.mats[at][1] = kept; else W.mats.push([name, kept]);
-  changed(false); renderMats(); renderStatus();
+  // 화면 행동이 읽어 넣은 자료는 그 차례의 일이므로 마지막 차례의 기록을 지우는 changed를 부르지 않는다
+  U.dirty = true; saveWork(); renderMats(); renderStatus();
   var head = '읽어서 사용자의 자료 「' + name + '」에 넣었습니다 (' + n + '자' + (n > MAXMAT ? ', 앞의 ' + MAXMAT + '자만' : '') + ').';
   // Claude 안 화면은 새로 만든 LLM 입력을 주지 못하므로 결과의 아래 줄부터 읽은 글을 앞 6만 자까지 잇는다
   if (RUN.inside) RUN.read = { head: head, full: '읽어서 사용자의 자료 「' + name + '」에 넣었습니다 (' + n + '자' + (n > 60000 ? ', 결과에는 앞의 60000자만' : '') + ').\n' + kept.slice(0, 60000) };
@@ -560,14 +622,17 @@ async function send(text, opt) {
     try { extraValues(); } catch (e0) { showErr(e0.qb); return false; }
   }
   cancelEdit();
+  if (opt && opt.redo) restoreLast(opt.redo);
   pushUndo(text.slice(0, 40));
+  // 다시 받기에 쓸 마지막 차례의 기록: 사용자의 말을 문답에 넣기 바로 앞의 문답 빌더 작업 전체와 보낸 말
+  U.last = { text: text, sugg: !!(opt && opt.sugg), nTurns: W.turns.length, nLog: U.log.length, defs: clone(W.defs), mats: clone(W.mats), cands: clone(W.cands), outs: clone(W.outs) };
   W.turns.push({ who: 'user', text: text });
   U.log.push({ k: 'turn', t: W.turns[W.turns.length - 1] });
   if (opt && opt.box) { E.say.value = ''; sizeSay(); }
   U.dirty = true; saveWork();
   U.busy = true; U.recent = {}; U.menu = false;
   RUN.ctl = new AbortController(); RUN.says = []; RUN.partial = '';
-  RUN.inside = false; RUN.calls = 0; RUN.defs = 0; RUN.names = []; RUN.read = null; RUN.capped = false;
+  RUN.inside = false; RUN.calls = 0; RUN.done = 0; RUN.defs = 0; RUN.names = []; RUN.read = null; RUN.capped = false;
   var signal = RUN.ctl.signal, sugg = opt && opt.sugg ? suggText() : '';
   renderAll(); scrollLog(true);
   progStart();
@@ -581,7 +646,17 @@ async function send(text, opt) {
     if (sample) {
       // Claude 안 화면: 한 번만 묻고 도구의 되풀이는 Claude에게 맡긴다
       RUN.inside = true;
-      var got = await askClaude(sample, buildInput({ sugg: sugg, said: text }), signal);
+      // 빈 답과 거절에는 execute가 한 번도 불리지 않은 때에만 같은 LLM 입력으로 한 번 더 묻는다
+      var input = buildInput({ sugg: sugg, said: text }), got = null, tries;
+      for (tries = 0; ; tries++) {
+        try {
+          got = await askClaude(sample, input, signal);
+          if (tries || RUN.calls || stripThink(got.text).trim()) break;
+        } catch (e1) { if (isAbort(e1) || tries || RUN.calls || !e1.again) throw e1; }
+        RUN.partial = '';
+        progStart(true);
+        await waitAgain(signal);
+      }
       RUN.partial = '';
       var said = stripThink(got.text).replace(/\r\n?/g, '\n').trim();
       if (said) RUN.says.push(said);
@@ -592,22 +667,30 @@ async function send(text, opt) {
       for (round = 1; round <= 8; round++) {
         messages[0].content = buildInput({ sugg: sugg, said: text });
         progStart();
-        var ans = await llmOnce(messages, signal, function (c, r, calls, last) { var p = progressOf(c, r, calls, last); RUN.partial = p.say; progShow(p); });
+        var ans = await llmAsk(messages, signal, function (c, r, calls, last) { var p = progressOf(c, r, calls, last); RUN.partial = p.say; progShow(p); });
         RUN.partial = '';
         var vis = stripThink(ans.content).replace(/\r\n?/g, '\n');
         if (vis.trim()) RUN.says.push(vis.trim());
-        if (!ans.calls.length) break;
+        // 길이 한도에서 끊긴 답
+        var cutAnswer = ans.finish === 'length';
+        if (!ans.calls.length) { if (cutAnswer && vis.trim()) showNote('답이 길어 끝이 잘렸습니다.'); break; }
         progStart();
         messages.push({ role: 'assistant', content: ans.content || '', tool_calls: ans.calls });
         var count = { acts: 0 };
         for (i = 0; i < ans.calls.length; i++) {
-          var result = await runCall(ans.calls[i].function.name, ans.calls[i].function.arguments, signal, count);
+          // 끊긴 답의 마지막 도구 호출은 인자가 끝까지 오지 않았을 수 있다. 읽히는 호출은 그대로 수행한다
+          var result = cutAnswer && i === ans.calls.length - 1 && !argsReadable(ans.calls[i].function.arguments) ? CUT_ARGS :
+            await runCall(ans.calls[i].function.name, ans.calls[i].function.arguments, signal, count);
           messages.push({ role: 'tool', tool_call_id: ans.calls[i].id, content: String(result).slice(0, 60000) });
         }
         if (round === 8) { showNote('행동을 여덟 번 되풀이해 멈췄습니다.'); break; }
       }
     }
-    if (!RUN.says.length) RUN.says.push('정의 트리를 고쳤습니다.');
+    if (!RUN.says.length) {
+      // 받은 LLM의 말도 수행한 도구 호출도 없으면 문답 빌더의 말을 적지 않고 알린다
+      if (!RUN.done) throw fail(EMPTY_ANSWER);
+      RUN.says.push('정의 트리를 고쳤습니다.');
+    }
     endTurn();
   } catch (e) {
     if (isAbort(e)) {
@@ -628,3 +711,22 @@ async function send(text, opt) {
   return true;
 }
 function stopSend() { if (RUN.ctl) RUN.ctl.abort(); }
+
+// ---------- 다시 받기 ----------
+// 문답 빌더 작업 전체를 마지막 차례의 기록에 든 모습으로 되돌린다. 그 차례의 사용자의 말과 문답 빌더의 말도 문답에서 뺀다
+function restoreLast(rec) {
+  pushUndo('다시 받기');
+  W.turns.length = Math.min(W.turns.length, rec.nTurns);
+  W.defs = rec.defs; W.mats = rec.mats; W.cands = rec.cands; W.outs = rec.outs;
+  U.log.length = Math.min(U.log.length, rec.nLog);
+  U.recent = {};
+  afterTree();
+  U.log.push({ k: 'note', text: '답을 버리고 다시 받습니다.' });
+}
+function redo() {
+  if (U.busy) { showNote(BUSY_NOTE); return; }
+  var rec = U.last;
+  if (!rec) return;
+  if (U.narrow && U.npane !== 'chat') U.npane = 'chat';
+  send(rec.text, { sugg: rec.sugg, redo: rec });
+}

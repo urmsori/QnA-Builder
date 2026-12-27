@@ -185,8 +185,9 @@ module.exports = {
     for (const [status, want] of fails) {
       await T.pick(p, 1); await p.click(T.btn('+ 정의 문장')); await p.keyboard.type('더 적은 글 ' + status); await p.keyboard.press('Enter');
       await fetch(BASE + '/_fail?status=' + status);
+      const errsBefore188 = (await T.errs(p)).length;
       await p.click('#qb [data-k=save]');
-      await p.waitForFunction((n) => document.querySelectorAll('#qb .qb-err').length > n, (await T.errs(p)).length);
+      await p.waitForFunction((n) => document.querySelectorAll('#qb .qb-err').length > n, errsBefore188);
       T.eq('Confluence가 ' + status + '로 답함', (await T.errs(p)).pop(), want);
       T.eq('저장하지 못하면 저장 ●', await T.text(p, '#qb [data-k=save]'), '저장 ●');
     }
@@ -194,8 +195,9 @@ module.exports = {
     // 다른 사람이 먼저 저장 (판 번호가 맞지 않음)
     await fetch(BASE + '/_pages').then((r) => r.json());
     T.srv.state.confPages['200'].version = 7;
+    const errsBefore197 = (await T.errs(p)).length;
     await p.click('#qb [data-k=save]');
-    await p.waitForFunction((n) => document.querySelectorAll('#qb .qb-err').length > n, (await T.errs(p)).length);
+    await p.waitForFunction((n) => document.querySelectorAll('#qb .qb-err').length > n, errsBefore197);
     T.eq('판 번호가 맞지 않으면 409', (await T.errs(p)).pop(), fails[0][1]);
     // 하위 페이지 열기: 저장 안 한 변경
     await p.click('#qb [data-k=unit-200]');
@@ -228,8 +230,9 @@ module.exports = {
     // 같은 제목
     await p.click('#qb [data-k=newtree]');
     await p.click(T.btn('+ 최상위 정의')); await p.keyboard.type('회의록'); await p.keyboard.press('Enter');
+    const errsBefore231 = (await T.errs(p)).length;
     await p.click('#qb [data-k=save]');
-    await p.waitForFunction((n) => document.querySelectorAll('#qb .qb-err').length > n, (await T.errs(p)).length);
+    await p.waitForFunction((n) => document.querySelectorAll('#qb .qb-err').length > n, errsBefore231);
     T.eq('같은 제목의 페이지가 이미 있으면', (await T.errs(p)).pop(), fails[3][1]);
     // 매크로 없이 제목과 목록으로 적힌 하위 페이지
     await p.click('#qb [data-k=unit-101]'); await p.click('#qb [data-k=unit-101]');

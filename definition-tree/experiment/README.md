@@ -18,11 +18,12 @@ python3 혼자_정리.py ../qna-builder/정의_트리.md scenarios/빵집_예약
 문답 빌더가 된 LLM이 사용자 구실을 하는 LLM과 문답하며 정의 트리를 작성합니다.
 
 ```
-python3 문답_정리.py <단일|멀티> <실험 시나리오> <실험 결과 폴더> [답변 상한]
+python3 문답_정리.py <단일|멀티> <실험 시나리오> <실험 결과 폴더> [답변 상한] [모델]
+USER_MODEL=opus python3 문답_정리.py 단일 scenarios/빵집_예약.md 결과/단일/1 20 haiku
 NOTE=고친_정의_트리.md python3 문답_정리.py 멀티 scenarios/빵집_예약.md 결과/멀티/1 30
 ```
 
-답변 상한을 생략하면 60입니다. 환경 변수 `NOTE`로 실험 대상 글을 정합니다. 없으면 `definition-tree/qna-builder/정의_트리.md`를 씁니다. 결과 폴더에 `정의_트리.md`, `문답.md`, `자람.json`, `채점.md`, `결과.json`을 씁니다.
+답변 상한을 생략하면 60, 모델을 생략하면 `opus`입니다. 모델은 문답 빌더 구실의 모델입니다. 사용자 구실의 모델은 환경 변수 `USER_MODEL`로 따로 정하며 없으면 `sonnet`입니다. 환경 변수 `NOTE`로 실험 대상 글을 정합니다. 없으면 `definition-tree/qna-builder/정의_트리.md`를 씁니다. 결과 폴더에 `정의_트리.md`, `문답.md`, `출력.md`, `자람.json`, `채점.md`, `결과.json`을 씁니다.
 
 ## 화면 정리
 

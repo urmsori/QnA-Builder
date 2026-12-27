@@ -34,7 +34,7 @@ REMOVED_ENV = (
     "CLAUDE_CODE_SESSION_OWNER",
 )
 BODY = '{"output_config":{"effort":"low"}}'
-USER_BODY = '{"thinking":{"type":"disabled"}}'
+OFF_BODY = '{"thinking":{"type":"disabled"}}'
 TRIES = 5
 
 GRADER_SYSTEM = "너는 채점자이다."
@@ -141,28 +141,29 @@ def _system_file(system):
 
 
 def think_off(system):
-    """환경 변수 THINK가 off이면 채점 구실을 뺀 호출의 추론을 끈다."""
-    return os.environ.get("THINK") == "off" and system != GRADER_SYSTEM
+    """환경 변수 THINK가 off이면 문답 빌더 구실의 호출의 추론을 끈다."""
+    return (os.environ.get("THINK") == "off" and system != GRADER_SYSTEM
+            and not system.endswith("---\n" + USER_ATTACH + "\n"))
 
 
-def call_env(user_role=False):
+def call_env(off=False):
     env = dict(os.environ)
     for name in REMOVED_ENV:
         env.pop(name, None)
-    env["CLAUDE_CODE_EXTRA_BODY"] = USER_BODY if user_role else BODY
-    if user_role:
+    env["CLAUDE_CODE_EXTRA_BODY"] = OFF_BODY if off else BODY
+    if off:
         env["CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS"] = "1"
     return env
 
 
-def call(system, text, model, timeout, user_role=False):
+def call(system, text, model, timeout):
     """실험 LLM 호출 한 번. 실험 LLM 답을 돌려준다."""
     path = _system_file(system)
     command = ["claude", "-p", "--tools", "", "--strict-mcp-config", "--system-prompt-file", path, "--model", model]
     for attempt in range(1, TRIES + 1):
         try:
             done = subprocess.run(command, input=text, capture_output=True, text=True, encoding="utf-8",
-                                  cwd=os.path.dirname(path), env=call_env(user_role or think_off(system)), timeout=timeout)
+                                  cwd=os.path.dirname(path), env=call_env(think_off(system)), timeout=timeout)
             code, out = done.returncode, (done.stdout or "") + (done.stderr or "")
             if code == 0 and (done.stdout or "").strip():
                 return done.stdout.strip()
@@ -243,7 +244,7 @@ class Tree:
 def read_definition_section(text, solo):
     """정의 구역의 줄을 읽는다. 항목은 [#의 수(이름만 낸 줄은 0), 정의 이름, 정의 문장들, 삭제 표시]."""
     lines = text.split("\n")
-    name_only = solo and not any(NAME_LINE.match(line) for line in lines)
+    name_only = not any(NAME_LINE.match(line) for line in lines)
     entries = []
     for line in lines:
         stripped = line.strip()
@@ -260,7 +261,8 @@ def read_definition_section(text, solo):
             name = stripped.strip("*").strip()
             if name:
                 entries.append([0, name, [], False])
-    return entries
+    # 정의 문장도 삭제 표시도 없는 이름만 낸 줄은 버린다.
+    return [e for e in entries if e[0] or e[2] or e[3]]
 
 
 def placed_parent(tree, name):

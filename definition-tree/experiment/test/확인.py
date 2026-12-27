@@ -133,8 +133,8 @@ def test_tree():
     check("문답 정리: 새 정의는 모두 프로그램이 놓은 정의, 이미 있는 정의는 이동 없이 유지",
           (shape(tree), placed, tree.defs[2][2]), ([(1, "가"), (2, "나"), (2, "다"), (2, "새")], 1, ["- d2"]))
     tree = tree_of("# 가\n- a")
-    공통.apply_definitions(tree, "이름만\n- x", solo=False)
-    check("문답 정리: 이름만 낸 줄은 받지 않음", shape(tree), [(1, "가")])
+    공통.apply_definitions(tree, "이름만\n- x\n설명하는 말", solo=False)
+    check("문답 정리: 이름만 낸 줄을 받음, 정의 문장과 삭제 표시가 없는 줄은 무시", shape(tree), [(1, "가"), (2, "이름만")])
 
     # 이름만 낸 줄 (혼자 정리)
     tree = tree_of("# 가\n- [결제]가 있는 곳")
@@ -298,8 +298,15 @@ def test_call():
               (first["system_path"].endswith(".md"), os.path.realpath(first["cwd"])), (True, os.path.realpath(os.path.dirname(first["system_path"]))))
         check("호출: 시스템 프롬프트와 표준 입력", (first["system"], first["stdin"]), ("시스템 글", "입력 글\n"))
         check("호출: 환경 변수", first["env"], {"CLAUDE_CODE_EXTRA_BODY": '{"output_config":{"effort":"low"}}'})
-        공통.call("시나리오\n\n---\n너는 이 글의 답변자이다. 상대가 방금 한 말에 답하는 답변자의 말만 낸다.\n", "입력", "haiku", 20, user_role=True)
-        check("호출: 사용자 구실의 환경 변수", fake.log("사용자")[0]["env"],
+        os.environ["THINK"] = "off"
+        try:
+            공통.call("시나리오\n\n---\n너는 이 글의 답변자이다. 상대가 방금 한 말에 답하는 답변자의 말만 낸다.\n", "입력", "sonnet", 20)
+            공통.call("대상 글\n\n---\n너는 문답 빌더이다. 맡은 정의는 문답 빌더.\n", "입력", "haiku", 20)
+        finally:
+            del os.environ["THINK"]
+        check("호출: THINK가 off여도 사용자 구실의 호출은 그대로", fake.log("사용자")[0]["env"],
+              {"CLAUDE_CODE_EXTRA_BODY": '{"output_config":{"effort":"low"}}'})
+        check("호출: THINK가 off이면 문답 빌더 구실의 추론을 끔", fake.log("문답 빌더")[-1]["env"],
               {"CLAUDE_CODE_EXTRA_BODY": '{"thinking":{"type":"disabled"}}', "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"})
         del waited[:]
         try:
@@ -401,7 +408,7 @@ def test_single():
     check("단일: 첫 입력 글", builder[0]["stdin"], "===문답===\n" + first + "\n\n===정의 트리===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n")
     check("단일: 점검 제안을 다음 차례에 전달", builder[1]["stdin"].startswith(
         "===문답===\n" + first + "\n\n문답 빌더: 결제는 어떻게 하나요?\n\n사용자: 가게에서 내요\n\n===정의 트리===\n# 빵집 예약\n- [결제] 방식 존재\n\n===정의 트리 점검 도구의 제안===\n정의 1, 정의 문장 1"))
-    check("단일: 사용자 구실의 시스템 프롬프트, 모델", (user[0]["system"], user[0]["argv"][-1]), (공통.user_system(scenario), "haiku"))
+    check("단일: 사용자 구실의 시스템 프롬프트, 모델", (user[0]["system"], user[0]["argv"][-1]), (공통.user_system(scenario), "sonnet"))
     check("단일: 사용자 구실의 입력 글", user[0]["stdin"],
           "===지금까지의 문답===\n답변자: 우리 빵집 예약 주문 받는 페이지를 만들고 싶어요.\n\n===상대가 공유한 정의 트리===\n# 빵집 예약\n- [결제] 방식 존재\n\n===상대가 방금 한 말===\n결제는 어떻게 하나요?\n")
     check("단일: 사용자 구실의 둘째 입력 글의 문답", user[1]["stdin"].split("\n\n===")[0],
@@ -415,10 +422,12 @@ def test_single():
           [[("답변", 1), ("정의", 1), ("문장", 1), ("점검", 1)], [("답변", 2), ("정의", 2), ("문장", 2), ("점검", 1)]])
     check("단일: 자람.json의 객체 구성", list(grow[0]), ["답변", "초", "정의", "문장", "점검"])
     result = json.loads(fake.file("결과.json"))
-    check("단일: 결과.json", list(result.items()), [("꼴", "단일"), ("바른", "7"), ("나온", "9"), ("지어낸", "0"), ("분", result["분"]),
+    check("단일: 결과.json", list(result.items()), [("꼴", "단일"), ("모델", "opus"), ("사용자 모델", "sonnet"), ("바른", "7"), ("나온", "9"), ("지어낸", "0"), ("분", result["분"]),
           ("점검", 1), ("정의", 2), ("문장", 2), ("도구", 공통.check_suggestion(os.path.join(fake.out, "정의_트리.md")).split("\n")[0])])
     check("단일: 도구는 점검 제안의 첫 줄", result["도구"].startswith("정의 2, 정의 문장 2"))
     check("단일: 화면에도 출력", done.stdout, fake.file("결과.json"))
+    check("단일: 출력.md", (fake.file("출력.md").startswith("\n######## 답변 1\n===정의===\n"), fake.file("출력.md").split("\n######## 답변 2\n")[1]),
+          (True, "===정의===\n### 결제\n- 가게에서 지불\n"))
     grader = fake.log("채점")[0]
     check("단일: 채점 구실", (grader["argv"][-1], grader["stdin"]), ("sonnet", 공통.grade_input(scenario, fake.file("문답.md")[:-1], fake.file("정의_트리.md")[:-1])))
     fake.close()
@@ -426,8 +435,10 @@ def test_single():
     fake = Fake({"문답 빌더": ["===말===\n질문\n===점검==="], "사용자": ["네"], "채점": [GRADED]})
     note = os.path.join(fake.dir, "다른_대상.md")
     공통.write(note, "다른 대상 글\n")
-    fake.run("문답_정리.py", "단일", scenario_path, fake.out, "1", env={"NOTE": note})
+    fake.run("문답_정리.py", "단일", scenario_path, fake.out, "1", "haiku", env={"NOTE": note, "USER_MODEL": "opus"})
     result = json.loads(fake.file("결과.json"))
+    check("단일: 모델 인자와 USER_MODEL", (fake.log("문답 빌더")[0]["argv"][-1], fake.log("사용자")[0]["argv"][-1], result["모델"], result["사용자 모델"]),
+          ("haiku", "opus", "haiku", "opus"))
     check("단일: NOTE는 실험 대상 글의 경로", fake.log("문답 빌더")[0]["system"], 공통.builder_system("다른 대상 글\n", 공통.SINGLE_ATTACH))
     check("단일: 정의가 없어도 점검 표시 줄이 있으면 점검한 횟수에 1", (result["점검"], result["정의"], result["도구"]), (1, 0, ""))
     fake.close()
@@ -457,6 +468,7 @@ def test_multi():
     result = json.loads(fake.file("결과.json"))
     check("멀티: 점검한 횟수, 점검하는 LLM의 호출", (result["꼴"], result["점검"], len(checker)), ("멀티", 2, 2))
     check("멀티: 문답.md", fake.file("문답.md").split("\n\n")[1::2], ["문답 빌더: 질문1", "문답 빌더: 질문2", "문답 빌더: 질문3"])
+    check("멀티: 출력.md", fake.file("출력.md").startswith("\n######## 답변 1 작성\n===정의===\n# 빵집\n- 예약 받는 곳\n===점검===\n\n######## 답변 1 질문\n===말===\n질문1\n\n######## 답변 2 작성\n"))
     fake.close()
 
     answers["점검"] = [{"out": "===점검===\n- 늦은 점검", "sleep": 5}]

@@ -206,7 +206,7 @@ for name in ("qna-builder", "qna-builder-skill", "qna-builder-html", "qna-builde
     code, out, err = many("합치기", folder_many, os.path.join(base, "합친.md"))
     check("나눈 뒤 합친 글은 글자까지 동일: " + name, code == 0 and err == "" and text(os.path.join(base, "합친.md")) == text(one), err)
     check("나눈 디렉토리에 가리키는 파일이 없는 링크와 README.md가 없는 디렉토리가 없음: " + name,
-          many("점검", folder_many)[1] == "1. 가리키는 파일이 없는 링크 0\n2. README.md가 없는 디렉토리 0\n")
+          many("점검", folder_many)[1] == "1. 가리키는 파일이 없는 링크 0\n2. 가리키는 제목이 없는 링크 0\n3. README.md가 없는 디렉토리 0\n", many("점검", folder_many)[1])
     if name in ("qna-builder", "qna-builder-skill"):   # 큰 정의 트리 둘은 시간이 걸려 뺀다
         whole, parts = run(one)[1], run(folder_many)[1]
         check("디렉토리를 점검한 제안 여덟 가지는 md 파일 하나일 때와 동일: " + name,
@@ -235,7 +235,15 @@ check("아래 정의 목록에 없는 md 파일은 뒤에 붙이고 표준 오�
       and "가게_점원.md: 아래 정의 목록에 없어 뒤에 붙임" in err and "빈_곳: README.md가 없어 건너뜀" in err, err)
 check("파일 점검 명령: 가리키는 파일이 없는 링크와 README.md가 없는 디렉토리", many("점검", folder_many)[1] ==
       "1. 가리키는 파일이 없는 링크 2\n  README.md: [밖](../../밖.md#자리)\n  가게_점원.md: [없는 파일](없음.md)\n"
-      "2. README.md가 없는 디렉토리 1\n  빈_곳\n", many("점검", folder_many)[1])
+      "2. 가리키는 제목이 없는 링크 1\n  README.md: [없는](#없는-정의)\n"
+      "3. README.md가 없는 디렉토리 1\n  빈_곳\n", many("점검", folder_many)[1])
+project = os.path.join(base, "프로젝트")
+write(os.path.join(project, "README.md"), "# Project\n\n## directory rule\n\n1. base directory has a README.md.\n\n## Same Title\n\n## Same Title\n")
+write(os.path.join(project, "fsw", "fsw.md"), "# fsw\n\n- [rule](../README.md#directory-rule), [둘째](../README.md#same-title-1), [없음](../README.md#no-title)\n"
+      "- [안](#part-a), [안 없음](#part-b), `[백틱](#part-c)`\n\n## Part `A`\n")
+check("파일 점검 명령: 프로젝트 모양 디렉토리에서는 README.md가 없는 디렉토리를 내지 않고 가리키는 제목이 없는 링크를 제안", many("점검", project)[1] ==
+      "1. 가리키는 파일이 없는 링크 0\n2. 가리키는 제목이 없는 링크 2\n  fsw/fsw.md: [없음](../README.md#no-title)\n  fsw/fsw.md: [안 없음](#part-b)\n",
+      many("점검", project)[1])
 code, out, err = many("나누기", os.path.join(base, "정의_트리.md"), folder_many)
 check("나누기: 정의 트리에 없는 md 파일은 그대로 두고 경로를 출력",
       out == "쓴 파일 4\n정의 트리에 없는 md 파일 2\n  가게_점원.md\n  빈_곳/글.md\n" and os.path.exists(os.path.join(folder_many, "가게_점원.md")), out)

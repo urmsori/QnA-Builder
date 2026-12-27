@@ -338,17 +338,60 @@ def join(directory, out_dir=None):
 
 # ---------------------------------------------------------------- 점검
 
+def slug(title):
+    """제목 줄의 글을 GitHub가 만드는 주소로 바꾼다."""
+    title = re.sub(r"!?\[([^\]]*)\]\([^)]*\)", r"\1", title).replace("`", "")
+    title = title.strip().lower()
+    title = "".join(c for c in title if c.isalnum() or c in " -_")
+    return title.replace(" ", "-")
+
+
+def headings(lines):
+    """파일의 제목 줄마다 주소를 낸다. 같은 주소가 다시 나오면 뒤에 -1, -2를 붙인다."""
+    found, seen, fence = set(), {}, False
+    for line in lines:
+        if line.lstrip().startswith("```"):
+            fence = not fence
+            continue
+        m = None if fence else re.match(r"#{1,6}\s+(.*?)\s*#*\s*$", line)
+        if not m:
+            continue
+        base = slug(m.group(1))
+        n = seen.get(base, 0)
+        seen[base] = n + 1
+        found.add(base if n == 0 else "%s-%d" % (base, n))
+    return found
+
+
+def definition_shaped(directory, paths):
+    """디렉토리 바로 아래의 README.md가 아래 정의 목록으로 끝나거나 md 파일이 그것 하나뿐이면 정의 모양 디렉토리로 본다."""
+    if README not in paths:
+        return False
+    if len(paths) == 1:
+        return True
+    with open(os.path.join(directory, README), encoding="utf-8") as f:
+        lines = [l for l in f.read().split("\n") if l.strip()]
+    return bool(lines) and bool(ITEM.match(lines[-1]))
+
+
 def check(directory):
-    """가리키는 파일이 없는 링크와 README.md가 없는 디렉토리를 찾는다."""
+    """가리키는 파일이 없는 링크, 가리키는 제목이 없는 링크, README.md가 없는 디렉토리를 찾는다."""
     directory = os.path.abspath(directory)
-    broken, fence = [], False
+    broken, lost = [], []
     paths = md_files(directory)
+    texts, titles = {}, {}
+
+    def read(full):
+        if full not in texts:
+            with open(full, encoding="utf-8") as f:
+                texts[full] = f.read().split("\n")
+            titles[full] = headings(texts[full])
+        return texts[full]
+
     for path in paths:
-        full = os.path.join(directory, *path.split("/"))
-        with open(full, encoding="utf-8") as f:
-            lines = f.read().split("\n")
+        full = os.path.normpath(os.path.join(directory, *path.split("/")))
         fence = False
-        for line in lines:
+        for line in read(full):
             if line.lstrip().startswith("```"):
                 fence = not fence
                 continue
@@ -359,16 +402,26 @@ def check(directory):
                     continue
                 for m in LINK.finditer(part):
                     target = m.group(2)
-                    if is_other(target):
+                    if target.startswith("#"):
+                        to, mark = "", target[1:]
+                    elif is_other(target):
                         continue
-                    to = target.partition("#")[0]
-                    if to and not os.path.exists(os.path.normpath(os.path.join(os.path.dirname(full), to))):
+                    else:
+                        to, _, mark = target.partition("#")
+                    goal = os.path.normpath(os.path.join(os.path.dirname(full), to)) if to else full
+                    if to and not os.path.exists(goal):
                         broken.append("%s: %s" % (path, m.group(0)))
-    folders = sorted(set(os.path.dirname(p) for p in paths))
-    have = set(os.path.dirname(p) for p in paths if os.path.basename(p) == README)
-    missing = [f or "." for f in folders if f not in have]
+                    elif mark and os.path.isfile(goal) and goal.lower().endswith(".md"):
+                        read(goal)
+                        if mark.lower() not in titles[goal]:
+                            lost.append("%s: %s" % (path, m.group(0)))
     out = ["1. 가리키는 파일이 없는 링크 %d" % len(broken)] + ["  " + b for b in broken]
-    out += ["2. README.md가 없는 디렉토리 %d" % len(missing)] + ["  " + m for m in missing]
+    out += ["2. 가리키는 제목이 없는 링크 %d" % len(lost)] + ["  " + b for b in lost]
+    if definition_shaped(directory, paths):
+        folders = sorted(set(os.path.dirname(p) for p in paths))
+        have = set(os.path.dirname(p) for p in paths if os.path.basename(p) == README)
+        missing = [f or "." for f in folders if f not in have]
+        out += ["3. README.md가 없는 디렉토리 %d" % len(missing)] + ["  " + m for m in missing]
     return "\n".join(out) + "\n"
 
 

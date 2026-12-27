@@ -144,8 +144,8 @@ done = subprocess.run([sys.executable, os.path.join(SKILL, "build.py")], stdout=
 check("build.py 실행", done.returncode == 0, done.stderr.decode("utf-8"))
 folder = os.path.join(ROOT, "dist", "skill", "qna-builder")
 found = sorted(os.path.relpath(os.path.join(d, f), folder) for d, _, fs in os.walk(folder) for f in fs)
-check("Skill 폴더에 든 것은 다섯 가지",
-      found == ["SKILL.md", "scripts/여러_파일_정의_트리.py", "scripts/정의_이름_쓰임_점검.py", "scripts/한국어_학습용_어휘_목록.txt"]
+check("Skill 폴더에 든 것은 여섯 가지",
+      found == ["SKILL.md", "scripts/시험_제작.py", "scripts/여러_파일_정의_트리.py", "scripts/정의_이름_쓰임_점검.py", "scripts/한국어_학습용_어휘_목록.txt"]
       and sorted(os.listdir(folder)) == ["SKILL.md", "scripts"], found)
 md = text(os.path.join(folder, "SKILL.md"))
 head = md.split("\n")[:5]
@@ -166,10 +166,10 @@ _names = {l.lstrip("#").strip().replace(" ", "-") for l in (prompt + "\n" + want
 want = _re.sub(r"\[([^\]]+)\]\(#([^)]+)\)", lambda m: m.group(0) if m.group(2) in _names else m.group(1), want)
 check("SKILL.md 안에 가리키는 정의가 없는 링크가 없음", all(m in _names for m in _re.findall(r"\]\(#([^)]+)\)", md)))
 check("Skill 덧붙임 글은 그 정의와 그 아래 정의", extra == want + "\n", extra[:200])
-check("Skill 덧붙임 글의 아래 정의 네 개", [l for l in extra.split("\n") if l.startswith("#")]
-      == ["#### Skill 덧붙임 글", "##### 정의 트리 작성 파일", "##### 여러 파일 작성 디렉토리", "##### 점검 도구 실행 명령",
+check("Skill 덧붙임 글의 아래 정의 다섯 개", [l for l in extra.split("\n") if l.startswith("#")]
+      == ["#### Skill 덧붙임 글", "##### 정의 트리 작성 파일", "##### 여러 파일 작성 디렉토리", "##### 시험 제작 명령", "##### 점검 도구 실행 명령",
           "##### Skill에 없는 점검 도구"])
-for name in ("정의_이름_쓰임_점검.py", "한국어_학습용_어휘_목록.txt", "여러_파일_정의_트리.py"):
+for name in ("정의_이름_쓰임_점검.py", "한국어_학습용_어휘_목록.txt", "여러_파일_정의_트리.py", "시험_제작.py"):
     with open(os.path.join(folder, "scripts", name), "rb") as f, open(os.path.join(SKILL, "src", "scripts", name), "rb") as g:
         check("고치지 않고 복사: " + name, f.read() == g.read())
 with zipfile.ZipFile(os.path.join(ROOT, "dist", "qna-builder-skill.zip")) as z:
@@ -255,6 +255,23 @@ for title, bad in (("정의 트리 레벨이 한 번에 둘 이상 깊어짐", "
 with open(MANY, encoding="utf-8") as f:
     check("여러 파일 프로그램 파일의 실행에 필요한 프로그램은 Python 3 하나",
           re.findall(r"(?m)^(?:import|from) (\w+)", f.read()) == ["os", "re", "sys"])
+# ---- 시험 제작 프로그램 파일: 다른 LLM에게 건넬 글 (다른 LLM은 부르지 않는다)
+import importlib.util as _ilu
+_spec = _ilu.spec_from_file_location("trial", os.path.join(SKILL, "src", "scripts", "시험_제작.py"))
+trial = _ilu.module_from_spec(_spec)
+_spec.loader.exec_module(trial)
+one_tree = os.path.join(base, "정의_트리.md")
+got = trial.given(one_tree + "#가게-물건-값")
+check("시험 제작: 정의 트리 파일 하나에서는 그 정의 이름 줄부터 다음 정의 이름 줄 앞까지와 링크로 가리키는 정의만",
+      [l for l in got.split("\n") if l.startswith("=====")] ==
+      ["===== 제작할 정의 " + one_tree + "#가게-물건-값 =====", "===== 링크로 가리키는 정의 " + one_tree + "#가게-물건 ====="]
+      and "가게 손님" not in got, got)
+got = trial.given(os.path.join(folder_many, "가게_물건", "가게_물건_값.md"))
+check("시험 제작: md 파일의 경로이면 그 파일 전체와 링크로 가리키는 파일",
+      [l.split(os.sep)[-1] for l in got.split("\n") if l.startswith("=====")] == ["가게_물건_값.md =====", "README.md ====="], got)
+done = subprocess.run([sys.executable, os.path.join(SKILL, "src", "scripts", "시험_제작.py"), os.path.join(base, "시험"), "말", os.path.join(base, "없음.md")],
+                      stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+check("시험 제작: 없는 파일이면 알린 뒤 종료", done.returncode == 2 and "파일 없음" in done.stderr.decode("utf-8"), done.stderr.decode("utf-8"))
 code = subprocess.run([sys.executable, os.path.join(folder, "scripts", "정의_이름_쓰임_점검.py"), folder_many],
                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder)
 check("Skill 폴더 안의 점검 프로그램이 디렉토리를 읽고 정의 파일 목록을 출력",

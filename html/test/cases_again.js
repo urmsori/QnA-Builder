@@ -322,7 +322,7 @@ module.exports = {
     T.eq('차례가 끝나면 문답의 마지막 말 아래에 왼쪽에 붙은 단추, 다른 것과 겹치지 않음', [await T.texts(p, redo), await place(p)], [['다시 받기'], GOOD]);
     T.eq('마우스를 올리면 뜨는 글', await p.getAttribute(redo, 'title'), TIP);
     T.eq('명령 찾기: 기록이 있으면 누를 수 있는 모습', await cmdRow(p), [CMD, false, null, null]);
-    T.eq('마지막 차례의 기록은 브라우저 보관에서 제외', [Object.keys(w).sort(), JSON.stringify(w).includes('"last"')], [['cands', 'defs', 'dirty', 'kind', 'mats', 'outs', 'turns', 'undo', 'unit', 'wrap'], false]);
+    T.eq('마지막 차례의 기록은 브라우저 보관에서 제외', [Object.keys(w).sort(), JSON.stringify(w).includes('"last"')], [['cands', 'defs', 'dirty', 'kind', 'many', 'mats', 'outs', 'turns', 'undo', 'unit', 'wrap'], false]);
     await T.shot(p, '다시받기-넓은-화면');
     // 누른다
     play({ wait: 500, answer: { content: '새로 받은 답' } });

@@ -80,7 +80,7 @@
 #qb .qb-savelist button:hover{background:var(--panel2)}
 #qb .qb-savelist button.qb-cur{background:var(--acc-bg)}
 #qb .qb-empty{color:var(--dim); font-size:13px; padding:6px 10px}
-#qb .qb-savefoot{padding:4px 8px 8px}
+#qb .qb-savefoot{padding:4px 8px 8px; display:flex; flex-wrap:wrap; gap:6px}
 #qb .qb-files{display:flex; flex-wrap:wrap; gap:5px; padding:8px 10px; border-bottom:1px solid var(--line)}
 #qb .qb-files button{padding:2px 8px; font-size:12.5px}
 #qb .qb-listhead{display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:8px 10px 4px}
@@ -181,7 +181,7 @@
 #qb .qb-builder{align-self:flex-start; max-width:96%}
 #qb .qb-who{font-size:11.5px; color:var(--acc); font-weight:600; margin-bottom:1px}
 #qb .qb-msg b{font-weight:700; color:#fff}
-#qb .qb-note{align-self:center; text-align:center; font-size:11.5px; color:var(--dim); max-width:94%; overflow-wrap:anywhere}
+#qb .qb-note{align-self:center; text-align:center; font-size:11.5px; color:var(--dim); max-width:94%; overflow-wrap:anywhere; white-space:pre-line}
 #qb .qb-err{align-self:stretch; padding:7px 10px; border:1px solid var(--warn); border-radius:6px; background:var(--warn-bg); color:#f0d5a8; font-size:13px; overflow-wrap:anywhere; white-space:pre-wrap}
 #qb .qb-prog{font-size:12.5px; font-style:italic; color:var(--dim); overflow-wrap:anywhere; white-space:normal}
 #qb .qb-wait{color:var(--dim)}

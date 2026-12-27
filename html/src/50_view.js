@@ -269,11 +269,13 @@ function renderLeft() {
         }, { k: key, cls: (cur ? 'qb-cur ' : '') + (U.armed[key] ? 'qb-armed' : ''), title: it.name }));
       });
       E.saves.appendChild(lst);
-      E.saves.appendChild(el('div', { cls: 'qb-savefoot' }, B(U.armed.newtree ? '저장 안 한 변경을 버리려면 한 번 더' : '새 정의 트리', newTreeBtn, { k: 'newtree', cls: U.armed.newtree ? 'qb-armed' : null, disabled: U.busy || U.io })));
+      var foot = el('div', { cls: 'qb-savefoot' }, B(U.armed.newtree ? '저장 안 한 변경을 버리려면 한 번 더' : '새 정의 트리', newTreeBtn, { k: 'newtree', cls: U.armed.newtree ? 'qb-armed' : null, disabled: U.busy || U.io }));
+      if (!CONF) foot.appendChild(B(U.many ? '여러 파일' : '파일 하나', toggleMany, { k: 'shape', disabled: U.busy || U.io, title: '정의 트리를 md 파일 하나로 저장할지 디렉토리와 md 파일 여럿으로 저장할지 고릅니다' }));
+      E.saves.appendChild(foot);
     }
   }
   // 파일 단추를 모은 줄
-  if (!CL.inside) E.files.appendChild(B(U.saving ? '저장 중' : U.dirty && defs.length ? '저장 ●' : '저장', saveUnit, { k: 'save', disabled: !defs.length || !saveFeature() || U.busy || U.io }));
+  if (!CL.inside) E.files.appendChild(B(U.armed.savedel ? '한 번 더 누르면 파일 ' + U.staleN + '개를 지우고 저장' : U.saving ? '저장 중' : U.dirty && defs.length ? '저장 ●' : '저장', saveUnit, { k: 'save', cls: U.armed.savedel ? 'qb-armed' : null, disabled: !defs.length || !saveFeature() || U.busy || U.io }));
   E.files.appendChild(B(U.armed.imp ? '한 번 더 누르면 지금 것을 바꿉니다' : '가져오기', importBtn, { k: 'imp', cls: U.armed.imp ? 'qb-armed' : null, disabled: U.busy }));
   if (U.tab !== 'outs') {
     E.files.appendChild(B('내보내기', exportTree, { k: 'exp', disabled: !defs.length }));

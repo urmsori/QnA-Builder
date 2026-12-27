@@ -16,12 +16,19 @@ async function deliver(filename, data) {
     else showErr('파일을 내려받지 못했습니다. 잠시 뒤 다시 눌러 주세요.');
     return;
   }
-  var url = URL.createObjectURL(new Blob([data], { type: 'text/plain;charset=utf-8' }));
+  var url = URL.createObjectURL(new Blob([data], { type: typeof data === 'string' ? 'text/plain;charset=utf-8' : 'application/zip' }));
   var a = el('a', { href: url, download: filename, style: 'display:none' });
   BOX.appendChild(a); a.click();
   setTimeout(function () { BOX.removeChild(a); URL.revokeObjectURL(url); }, 500);
 }
 function exportTree() { if (W.defs.length) deliver('정의_트리.md', treeText(W.defs)); }
+// 여러 파일 내보내기: 정의 트리 나누기로 나눈 파일을 정의_트리.zip 하나에 묶는다
+function exportMany() {
+  if (!W.defs.length || CL.inside) return;
+  var files;
+  try { files = mfSplit(treeText(W.defs)); } catch (e) { showErr('여러 파일로 나누지 못했습니다. ' + (e && e.mf ? e.mf : '')); return; }
+  deliver('정의_트리.zip', zipOf(Object.keys(files).sort().map(function (p) { return [MF_DIR + '/' + p, files[p]]; })));
+}
 function exportWork() { deliver('문답_빌더_작업.json', JSON.stringify(workFile(), null, 2) + '\n'); }
 
 // 글로 된 파일인지 보고 읽는다. 글이 아니면 null.
@@ -84,7 +91,7 @@ function replaceWork(w, unit) {
   W.turns = w.turns; W.defs = w.defs; W.mats = w.mats; W.cands = w.cands; W.outs = w.outs;
   U.log = W.turns.map(function (t) { return { k: 'turn', t: t }; });
   U.undo = []; U.sel = null; U.selSent = -1; U.recent = {}; U.closed = {};
-  U.unit = unit; U.dirty = false; U.last = null;
+  U.unit = unit; U.dirty = false; U.last = null; U.many = !!(unit && unit.many);
   afterTree(); saveWork();
 }
 function newTree() {
@@ -102,14 +109,38 @@ async function openUnit(item) {
   } catch (e) { showErr(e && e.qb ? e.qb : (CONF ? 'Confluence에 닿지 못했습니다.' : ERR_DIR)); }
   U.io = false; renderAll();
 }
+// 저장 모양 단추: 파일 하나와 여러 파일을 오간다
+function toggleMany() {
+  if (CONF || !listOpen() || U.busy || U.io) return;
+  U.many = !U.many;
+  if (W.defs.length) U.dirty = true;
+  saveWork(); renderAll();
+}
 async function saveUnit() {
   if (U.busy || U.io || !W.defs.length || !saveFeature()) return;
   // 폴더 저장에서 폴더를 열지 않았으면 폴더를 고르는 창을 먼저 띄우고, 고르면 이어서 저장한다
   if (!listOpen()) { if (CONF) return; await dirPick(!!FS.stored); if (!listOpen() || U.busy || U.io || !W.defs.length) return; }
   cancelEdit();
+  var go = !!U.armed.savedel, files = null;
+  disarm('savedel');
   U.io = true; U.saving = true; renderLeft();
   try {
-    if (CONF) await cfSave(); else await dirSave();
+    if (!CONF) {
+      // 여러 파일 저장: 나누지 못하면 저장하지 않고, 없앨 파일이 있으면 한 번 더 누르게 한다
+      if (U.many) {
+        try { files = mfSplit(treeText(W.defs)); }
+        catch (e0) { showErr('여러 파일로 나누지 못했습니다. ' + (e0 && e0.mf ? e0.mf : '')); U.io = false; U.saving = false; renderAll(); return; }
+      }
+      var stale = await dirStale(files);
+      if (stale.length && !go) {
+        U.staleN = stale.length;
+        showNote('정의 트리에 없는 파일 ' + stale.length + '개를 지우고 저장합니다.\n' + stale.join('\n'));
+        U.io = false; U.saving = false;
+        arm('savedel', function () {}); ARM_NOW = false;
+        return;
+      }
+    }
+    if (CONF) await cfSave(); else await dirSave(files);
     U.dirty = false; saveWork();
     showNote(saveKind() + ' ' + U.unit.name + '에 저장했습니다.');
   } catch (e) { showErr(e && e.qb ? e.qb : (CONF ? 'Confluence에 닿지 못했습니다.' : ERR_DIR)); }
@@ -153,11 +184,68 @@ async function dirList() {
   try {
     for await (var ent of FS.dir.values()) {
       if (ent.kind !== 'directory') continue;
-      try { await ent.getFileHandle('정의_트리.md'); names.push(ent.name); } catch (e) {}
+      if (await dirShape(ent)) names.push(ent.name);
     }
   } catch (e2) { showErr(ERR_DIR); }
   names.sort(function (a, b) { return a < b ? -1 : a > b ? 1 : 0; });
   FS.list = names.map(function (n) { return { id: n, name: n }; });
+}
+// 하위 폴더에 든 정의 트리의 모양: 'one'(정의_트리.md), 'many'(정의_트리/README.md), ''(없음)
+async function dirShape(sub) {
+  try { await sub.getFileHandle('정의_트리.md'); return 'one'; } catch (e) {}
+  try { await (await sub.getDirectoryHandle(MF_DIR)).getFileHandle(MF_README); return 'many'; } catch (e2) {}
+  return '';
+}
+// 정의_트리 디렉토리의 md 파일을 { 경로: 글 }로 읽는다. 글을 읽지 않으려면 names만 받는다
+async function dirMdFiles(dir, withText) {
+  var out = {};
+  async function walk(d, pre) {
+    var ents = [];
+    for await (var ent of d.values()) ents.push(ent);
+    for (var i = 0; i < ents.length; i++) {
+      var e = ents[i];
+      if (e.name.charAt(0) === '.') continue;
+      if (e.kind === 'directory') await walk(e, pre + e.name + '/');
+      else if (/\.md$/i.test(e.name)) out[pre + e.name] = withText ? (await (await e.getFile()).text()) : '';
+    }
+  }
+  await walk(dir, '');
+  return out;
+}
+// 저장할 때 없앨 파일: 하위 폴더에서 본 경로의 목록
+async function dirStale(files) {
+  var out = [];
+  if (!U.unit || !U.unit.name) return out;
+  try {
+    var sub = await FS.dir.getDirectoryHandle(U.unit.name), was = !!U.unit.many, md = null;
+    try { md = await dirMdFiles(await sub.getDirectoryHandle(MF_DIR), false); } catch (e) {}
+    if (U.many) {
+      if (!was) { try { await sub.getFileHandle('정의_트리.md'); out.push('정의_트리.md'); } catch (e2) {} }
+      if (md) Object.keys(md).sort().forEach(function (p) { if (!Object.prototype.hasOwnProperty.call(files, p)) out.push(MF_DIR + '/' + p); });
+    } else if (was && md) Object.keys(md).sort().forEach(function (p) { out.push(MF_DIR + '/' + p); });
+  } catch (e3) {}
+  return out;
+}
+// 하위 폴더에서 본 경로의 파일을 지우고, 비게 된 디렉토리를 지운다
+async function dirRemove(sub, paths) {
+  for (var i = 0; i < paths.length; i++) {
+    var parts = paths[i].split('/'), chain = [sub];
+    try {
+      for (var j = 0; j < parts.length - 1; j++) chain.push(await chain[j].getDirectoryHandle(parts[j]));
+      await chain[chain.length - 1].removeEntry(parts[parts.length - 1]);
+      for (var k = chain.length - 1; k > 0; k--) {
+        var empty = true;
+        for await (var ent of chain[k].values()) { empty = false; break; }
+        if (!empty) break;
+        await chain[k - 1].removeEntry(parts[k - 1]);
+      }
+    } catch (e) {}
+  }
+}
+async function writePath(dir, path, text) {
+  var parts = path.split('/'), d = dir;
+  for (var i = 0; i < parts.length - 1; i++) d = await d.getDirectoryHandle(parts[i], { create: true });
+  await writeFile(d, parts[parts.length - 1], text);
 }
 async function fileText(dir, name) { var f = await (await dir.getFileHandle(name)).getFile(); return (await f.text()).replace(/^\uFEFF/, ''); }
 async function writeFile(dir, name, text) {
@@ -169,7 +257,14 @@ async function dirOpen(item) {
     var sub = await FS.dir.getDirectoryHandle(item.name);
     var w = emptyWork();
     try { readWork(JSON.parse(await fileText(sub, '문답_빌더_작업.json')), w); } catch (e) {}
-    w.defs = parseTree(await fileText(sub, '정의_트리.md')); w.outs = [];
+    var many = (await dirShape(sub)) === 'many', notes = [];
+    if (many) {
+      var r;
+      try { r = mfMerge(await dirMdFiles(await sub.getDirectoryHandle(MF_DIR), true)); }
+      catch (em) { throw fail('여러 파일 정의 트리를 읽지 못했습니다. ' + (em && em.mf ? em.mf : '')); }
+      w.defs = parseTree(r.text); notes = r.notes;
+    } else w.defs = parseTree(await fileText(sub, '정의_트리.md'));
+    w.outs = [];
     var files = [];
     try {
       var od = await sub.getDirectoryHandle('빌드_산출물');
@@ -177,12 +272,14 @@ async function dirOpen(item) {
       files.sort();
       for (var i = 0; i < files.length; i++) w.outs.push([files[i], await fileText(od, files[i])]);
     } catch (e2) {}
-    replaceWork(w, { name: item.name, files: files });
-  } catch (e3) { throw fail(ERR_DIR); }
+    replaceWork(w, { name: item.name, files: files, many: many });
+    if (notes.length) showNote('여러 파일을 읽으며 알릴 일 ' + notes.length + '가지\n' + notes.join('\n'));
+  } catch (e3) { throw e3 && e3.qb ? e3 : fail(ERR_DIR); }
 }
-async function dirSave() {
+async function dirSave(mfFiles) {
   try {
     var name = U.unit ? U.unit.name : '';
+    var stale = await dirStale(mfFiles);
     if (!name) {
       var base = safeName(rootName()), n = 1, taken = {};
       for await (var ent of FS.dir.values()) taken[ent.name] = 1;
@@ -190,7 +287,9 @@ async function dirSave() {
       while (taken[name]) name = base + '_' + (++n);
     }
     var sub = await FS.dir.getDirectoryHandle(name, { create: true });
-    await writeFile(sub, '정의_트리.md', treeText(W.defs));
+    if (stale.length) await dirRemove(sub, stale);
+    if (mfFiles) { var mdir = await sub.getDirectoryHandle(MF_DIR, { create: true }), mps = Object.keys(mfFiles).sort(); for (var q = 0; q < mps.length; q++) await writePath(mdir, mps[q], mfFiles[mps[q]]); }
+    else await writeFile(sub, '정의_트리.md', treeText(W.defs));
     await writeFile(sub, '문답_빌더_작업.json', JSON.stringify(workFile(['defs', 'outs']), null, 2) + '\n');
     var old = (U.unit && U.unit.files) || [], files = [];
     if (W.outs.length || old.length) {
@@ -198,7 +297,7 @@ async function dirSave() {
       for (var i = 0; i < W.outs.length; i++) { var fn = safeName(W.outs[i][0]); files.push(fn); await writeFile(od, fn, W.outs[i][1]); }
       for (var j = 0; j < old.length; j++) if (files.indexOf(old[j]) < 0) { try { await od.removeEntry(old[j]); } catch (e) {} }
     }
-    U.unit = { name: name, files: files };
+    U.unit = { name: name, files: files, many: !!mfFiles };
     await dirList();
   } catch (e2) { throw fail(ERR_DIR); }
 }

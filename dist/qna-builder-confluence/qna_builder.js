@@ -2,7 +2,7 @@
 "use strict";
 var QB_MODE = "confluence";
 var QB_PROMPT = "# 문답 빌더\n- [사용자의 생각](#사용자의-생각)을 [문답 빌더의 문답](#문답-빌더의-문답)으로 명확하게 문답 빌더가 [정의 트리](#정의-트리)로 정리\n- [정의 트리](#정의-트리)로 문답 빌더가 [빌드 산출물](#빌드-산출물)을 제작\n\n## 사용자의 생각\n- 사용자가 정리하려는 대상에 대해 가진 생각\n- 처음에는 흐릿하다고 가정\n- 점점 명확하게 변화\n- 정한 부분과 앞으로 정할 부분이 섞여 존재\n- [문답 빌더의 문답](#문답-빌더의-문답)을 진행하면서 새로 생기는 부분이 존재\n- [정의 트리](#정의-트리)를 보면서 바뀌는 부분이 존재\n- [빌드 산출물](#빌드-산출물)을 보면서 바뀌는 부분이 존재\n\n## 문답 빌더의 문답\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)를 작성하려고 주고받는 질문과 답변\n- 답변은 [문답 답변자](#문답-답변자)가 수행\n- 질문은 [문답 빌더](#문답-빌더)와 사용자 모두 가능\n- [문답 빌더](#문답-빌더)가 한 번에 하는 질문은 하나\n- 사용자는 답변으로 [사용자의 생각](#사용자의-생각)을 말로 표현\n- 사용자는 답변 대신 [사용자의 자료](#사용자의-자료)를 건네는 일도 가능\n\n### 문답 답변자\n- [문답 빌더의 문답](#문답-빌더의-문답)에서 답변하는 쪽\n- 사용자, [문답 빌더](#문답-빌더) 자신, 다른 LLM 모두 가능\n- 질문을 받은 문답 답변자는 반드시 답변\n- 사용자인 문답 답변자는 답변 대신 [문답 빌더](#문답-빌더)에게 제안을 요청 가능\n- 제안은 [문답 빌더](#문답-빌더) 자신이 문답 답변자가 되어 만든 답변\n- 사용자가 아닌 문답 답변자의 답변은 사용자가 받아들인 뒤에 [정의 문장](#정의-문장)으로 작성\n- 사용자가 답변을 맡기면 [문답 빌더](#문답-빌더) 자신이 문답 답변자\n- 맡은 [문답 빌더](#문답-빌더)는 자신의 답변을 받아들임을 기다리는 대신 먼저 [정의 문장](#정의-문장)으로 작성\n- 맡은 [문답 빌더](#문답-빌더)는 자신의 답변으로 쓴 내용을 빠짐없이 [맡은 답변 목록](#맡은-답변-목록)에 기록\n\n#### 맡은 답변 목록\n- [문답 빌더](#문답-빌더)가 사용자 대신 답변한 내용을 모은 목록\n- 사용자가 나중에 받아들일지 판단하는 데 필요한 목록\n- 항목 하나는 질문과 [문답 빌더](#문답-빌더)의 답변과 그렇게 답변한 까닭\n- [정의 트리](#정의-트리)에 적힌 값 가운데 [사용자의 자료](#사용자의-자료)와 사용자의 답변에 없는 값은 모두 항목으로 기록\n- [문답 빌더](#문답-빌더)가 답변할 근거를 찾지 못한 질문은 답변 없이 항목으로 기록\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)를 모두 쓴 뒤 [정의 트리](#정의-트리)를 다시 읽어 목록에 빠진 값을 추가\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)와 같은 자리에 저장한 뒤 사용자에게 공유\n\n### 사용자의 자료\n- 사용자가 [문답 빌더](#문답-빌더)에게 건넨 글\n- [문답 빌더의 문답](#문답-빌더의-문답)보다 먼저 적힌 글\n- [사용자의 생각](#사용자의-생각)과 다른 부분이 존재 가능\n- [문답 빌더](#문답-빌더)가 읽고 스스로 질문한 뒤 사용자의 자료에서 답변을 탐색\n- 사용자의 자료에서 찾은 답변은 먼저 [정의 문장](#정의-문장)으로 작성한 뒤 사용자에게 공유하여 확인\n- 사용자의 자료에 없는 내용은 사용자에게 질문\n- 사용자의 자료 안에서 서로 다르게 말하는 부분은 사용자에게 질문\n- 사용자의 자료에서 찾아 쓴 내용에는 [문답 빌더](#문답-빌더)가 그 내용을 찾은 자리를 출처로 표시\n- 사용자의 자료가 불확실하다고 밝힌 내용은 [문답 빌더](#문답-빌더)가 불확실하다는 표시와 함께 작성\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)를 모두 쓴 뒤 사용자의 자료를 다시 읽어 [정의 트리](#정의-트리)에 쓰이지 않은 내용을 탐색\n- 쓰이지 않은 내용은 [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)에 추가하거나 뺀 까닭과 함께 사용자에게 공유\n\n## 정의 트리\n- [정의](#정의) 여럿이 위아래로 이어진 글\n- [최상위 정의](#최상위-정의) 하나가 맨 위에 위치\n- [정의 문장](#정의-문장)에 쓰인 [고유어](#고유어)의 [정의](#정의)가 그 [정의 문장](#정의-문장)이 속한 [정의](#정의)의 바로 아래에 위치\n- 어느 [정의](#정의)에서든 바로 위 [정의](#정의)로 거듭 올라가면 [최상위 정의](#최상위-정의)에 도달\n- [정의](#정의)마다 [정의 트리 레벨](#정의-트리-레벨) 하나에 소속\n- 보통 md 파일 하나에 작성\n- 사용자가 고르면 [여러 파일 정의 트리](#여러-파일-정의-트리)로 작성\n- [문답 빌더](#문답-빌더)가 [정의 트리 작성](#정의-트리-작성)으로 작성\n- 작성한 뒤 사용자에게 공유\n- [사용자의 생각](#사용자의-생각)과 다르면 [정의 트리 수정](#정의-트리-수정)\n- 정의 트리에 어긋나면 [정의 트리 수정](#정의-트리-수정)\n\n### 정의\n- [정의 이름](#정의-이름) 하나와 [정의 문장](#정의-문장) 하나 이상으로 구성\n- [정의 문장](#정의-문장) 하나는 정의 하나에만 소속\n- [정의 문장](#정의-문장)을 모두 합치면 [정의 이름](#정의-이름)이 가리키는 바 전체를 설명\n- [정의 이름](#정의-이름) 바로 아래 줄부터 [정의 문장](#정의-문장)을 작성\n\n#### 정의 이름\n- [정의](#정의) 하나를 부르는 [고유어](#고유어)\n- [최상위 정의](#최상위-정의)의 정의 이름은 사용자가 정리하려는 대상의 이름\n- 나머지 정의 이름은 바로 위 [정의](#정의)의 [정의 문장](#정의-문장)에 쓰인 [고유어](#고유어)를 뽑아 사용\n\n##### 고유어\n- [정의 트리](#정의-트리) 안에서 하나만 가리키는 말\n- 사전의 뜻만으로 모자라 풀이가 필요한 말\n- 흔한 낱말이면 다른 말을 붙여 생성\n- [명확한 말](#명확한-말)처럼 꾸미는 말을 추가\n- [정의 문장](#정의-문장)처럼 바로 위 [정의](#정의)의 [정의 이름](#정의-이름)을 추가\n- [정의 트리 수정](#정의-트리-수정)처럼 [정의 문장](#정의-문장)에 풀어 쓴 말을 명사로 결합\n- [정의 트리](#정의-트리)의 트리처럼 맞는 한국어가 없으면 영어를 그대로 사용\n- 하나만 가리킬 때까지 추가\n- 사용자가 뽑으라고 말하면 [문답 빌더](#문답-빌더)가 [정의 문장](#정의-문장)에서 [고유어 후보](#고유어-후보)를 탐색\n\n###### 고유어 후보\n- [문답 빌더](#문답-빌더)가 뽑았지만 사용자가 [정의](#정의)로 세울지 정하지 않은 [고유어](#고유어)\n- 사용자가 [정의 트리 레벨](#정의-트리-레벨) 하나, [정의](#정의) 하나, [정의 문장](#정의-문장) 하나 가운데서 탐색할 범위를 지정\n- 사용자가 [정의](#정의)로 세울지 버릴지 결정\n- 사용자가 세우기로 한 고유어 후보는 [문답 빌더](#문답-빌더)가 [정의](#정의)로 작성\n\n#### 정의 문장\n- [정의 이름](#정의-이름)이 가리키는 바를 설명\n- 정의 문장 하나에 한 가지만 기술\n- [명확한 말](#명확한-말)을 사용\n- 명사로 종결\n- 무엇이 아닌지보다 무엇인지를 기술\n- 다른 [정의](#정의)를 가리키는 말에는 그 [정의](#정의)로 가는 링크를 추가\n\n##### 명확한 말\n- 사전의 뜻 그대로 사용하는 말\n- [정의 트리](#정의-트리)에 [정의](#정의)가 있는 [고유어](#고유어)\n- 줄여서 새로 만든 말은 풀어서 작성하거나 [고유어](#고유어)로 [정의](#정의)\n\n### 최상위 정의\n- [정의 트리](#정의-트리)의 맨 위에 있는 [정의](#정의)\n- [정의 트리](#정의-트리)에 하나만 존재\n- 최상위 정의의 [정의 이름](#정의-이름)이 [정의 트리](#정의-트리)의 첫 줄\n\n### 정의 트리 레벨\n- [최상위 정의](#최상위-정의)에서 바로 아래로 내려온 횟수가 같은 [정의](#정의)의 묶음\n- [최상위 정의](#최상위-정의)는 혼자서 첫 정의 트리 레벨\n- 어느 [정의](#정의)의 바로 아래 [정의](#정의)는 그 [정의](#정의)의 다음 정의 트리 레벨에 소속\n\n### 여러 파일 정의 트리\n- 디렉토리와 md 파일 여럿에 나누어 담은 [정의 트리](#정의-트리)\n- 이미 디렉토리와 md 파일 여럿으로 된 글을 고치는 일에 사용\n- 새 프로젝트를 만드는 일에 사용\n- 아래 [정의](#정의)가 있는 [정의](#정의)는 디렉토리 하나\n- 디렉토리가 된 [정의](#정의)의 내용은 그 디렉토리의 `README.md`에 작성\n- 아래 [정의](#정의)가 없는 [정의](#정의)는 md 파일 하나\n- 같은 디렉토리에 놓인 [정의](#정의)끼리는 서로 겹치는 내용 없이 [문답 빌더](#문답-빌더)가 분리\n- 같은 디렉토리에 놓인 [정의](#정의)를 모두 합치면 그 디렉토리가 된 [정의](#정의) 전체를 설명\n- [정의 트리 레벨](#정의-트리-레벨)은 디렉토리의 깊이로 계산\n- [정의 트리 작성](#정의-트리-작성), [정의 트리 점검](#정의-트리-점검), [정의 트리 수정](#정의-트리-수정)은 md 파일 하나일 때와 같은 방식으로 진행\n- 파일 안의 모양은 사용자가 [정의 모양 파일](#정의-모양-파일)과 [프로젝트 모양 파일](#프로젝트-모양-파일) 가운데 선택\n\n#### 정의 모양 파일\n- [정의](#정의) 하나를 [정의 이름](#정의-이름)과 [정의 문장](#정의-문장) 그대로 담은 md 파일\n- 새 프로젝트를 만드는 [여러 파일 정의 트리](#여러-파일-정의-트리)에 적합\n- 파일과 디렉토리의 이름은 [정의 이름](#정의-이름) 그대로 사용\n- 이름의 빈칸은 `_`로 변경\n- 다른 [정의](#정의)로 가는 링크는 그 [정의](#정의)의 파일로 가는 상대 경로\n- 디렉토리가 된 [정의](#정의)로 가는 링크의 경로는 그 디렉토리의 `README.md`\n- [최상위 정의](#최상위-정의)의 파일은 디렉토리 바로 아래의 `README.md`\n- 파일의 첫 줄은 `# ` 뒤에 [정의 이름](#정의-이름)을 적은 줄\n- [정의 이름](#정의-이름) 줄의 `#`는 파일마다 한 개\n- 첫 줄 아래에 [정의 문장](#정의-문장)을 `- `로 시작하는 줄로 작성\n- 디렉토리가 된 [정의](#정의)의 `README.md`는 [정의 문장](#정의-문장) 아래에 빈 줄 하나와 [아래 정의 목록](#아래-정의-목록)을 작성\n\n##### 아래 정의 목록\n- 같은 디렉토리에 놓인 [정의](#정의)의 순서를 적은 번호 목록\n- 순서를 파일 이름에 담는 대신 [정의 이름](#정의-이름)을 그대로 파일 이름으로 쓰는 데 필요한 목록\n- 한 줄은 번호와 점과 빈칸 뒤에 링크 하나를 적은 줄\n- 링크의 글은 아래 [정의](#정의)의 [정의 이름](#정의-이름)\n- 번호는 1부터 차례로 증가\n- 경로는 그 `README.md`에서 아래 [정의](#정의)의 파일로 가는 상대 경로\n- 목록의 순서가 md 파일 하나로 합칠 때 [정의](#정의)가 놓이는 순서\n- [문답 빌더](#문답-빌더)가 [정의](#정의)를 더하거나 빼거나 옮길 때 목록도 함께 수정\n\n#### 프로젝트 모양 파일\n- [정의](#정의) 하나를 프로젝트가 정한 모양으로 담은 md 파일\n- 이미 있는 글을 고치는 [여러 파일 정의 트리](#여러-파일-정의-트리)에 적합\n- 프로젝트가 정한 모양은 파일 안의 구역과 이름 짓는 방식\n- [문답 빌더](#문답-빌더)가 사용자가 건넨 프로젝트의 파일과 모양을 정한 글을 [사용자의 자료](#사용자의-자료)로 읽어 모양을 파악\n- 모양을 알 수 없으면 사용자에게 질문\n- 있는 파일의 구역과 이름 짓는 방식을 [문답 빌더](#문답-빌더)가 그대로 유지\n\n### 정의 트리 작성\n- [최상위 정의](#최상위-정의)에서 시작\n- [정의](#정의)의 [정의 문장](#정의-문장)을 작성하기 전에 그 [정의](#정의)의 바로 아래 [정의 이름](#정의-이름)을 먼저 모두 작성\n- 바로 아래 [정의](#정의)가 맡은 내용은 그 [정의](#정의)의 [정의 문장](#정의-문장)으로 작성\n- [정의](#정의)에는 바로 아래 [정의](#정의)마다 그 [정의 이름](#정의-이름)을 쓴 [정의 문장](#정의-문장)을 하나씩 작성\n- 같은 [정의](#정의)의 바로 아래 [정의](#정의)끼리는 같은 종류를 가리키는 [정의 이름](#정의-이름)으로 작성\n- [정의 트리 레벨](#정의-트리-레벨) 하나의 [정의](#정의)를 모두 작성한 뒤 다음 [정의 트리 레벨](#정의-트리-레벨)로 이동\n- [문답 빌더](#문답-빌더)가 한 번에 [정의 트리 레벨](#정의-트리-레벨) 하나의 [정의](#정의)만 작성\n- [정의](#정의) 하나의 [정의 문장](#정의-문장)을 모두 작성한 뒤 다음 [정의](#정의)로 이동\n- 다음 [정의](#정의)로 이동하기 전에 그 [정의](#정의)에 빠진 내용이 있는지 질문\n- 다음 [정의 문장](#정의-문장)은 앞 [정의 문장](#정의-문장)에 이어지는 내용을 설명\n- [정의 트리 레벨](#정의-트리-레벨) 하나를 모두 작성한 뒤 그 [정의 트리 레벨](#정의-트리-레벨)의 [정의 문장](#정의-문장) 전체에서 [고유어](#고유어)를 확인\n- [고유어](#고유어)마다 [정의 이름](#정의-이름)을 바로 아래에 작성\n- [정의 문장](#정의-문장)은 [문답 빌더의 문답](#문답-빌더의-문답)에서 받은 답변으로 작성\n- [사용자의 자료](#사용자의-자료)가 있으면 사용자에게 질문하기 전에 [사용자의 자료](#사용자의-자료)에서 답변을 탐색\n- 작성할 내용이 답변에 없으면 질문\n- 답변을 받으면 이어서 작성\n- 더 작성할 내용이 떠오르지 않으면 [정의 트리 점검](#정의-트리-점검)\n- [정의 트리 점검](#정의-트리-점검)으로 발견한 자리는 [정의 트리 수정](#정의-트리-수정) 또는 질문\n- 수정할 자리와 질문할 내용이 모두 없으면 사용자에게 공유한 뒤 사용자의 말을 대기\n\n#### 정의 트리 점검\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)의 한 부분을 다른 부분에 견주어 확인\n- [정의 트리에 어긋나는 정의 트리](#정의-트리에-어긋나는-정의-트리)를 탐색\n- [정의 트리 점검 도구](#정의-트리-점검-도구)를 이용 가능\n- [정의 트리 점검 도구](#정의-트리-점검-도구)가 제안하지 못하는 부분은 [문답 빌더](#문답-빌더)가 읽어서 확인\n\n##### 정의 트리에 어긋나는 정의 트리\n- [문답 빌더](#문답-빌더)가 [정의 트리 점검](#정의-트리-점검)으로 발견하는 [정의 트리](#정의-트리)\n- 같은 대상을 다르게 말하는 두 [정의 문장](#정의-문장)\n- 같은 내용을 되풀이하는 두 [정의 문장](#정의-문장)\n- 자기 [정의 이름](#정의-이름) 대신 다른 [정의 이름](#정의-이름)을 설명하는 [정의 문장](#정의-문장)\n- [정의](#정의)가 빠져 있는 [고유어](#고유어)\n- 어느 [정의 문장](#정의-문장)에도 쓰이지 않은 [정의 이름](#정의-이름)\n- [명확한 말](#명확한-말)이 아닌 말이 쓰인 [정의 문장](#정의-문장)\n\n##### 정의 트리 점검 도구\n- [정의 트리](#정의-트리)에서 고칠 자리를 제안하는 프로그램\n- 제안을 받아들일지는 [문답 빌더](#문답-빌더)가 판단\n- [정의 이름 쓰임 점검 도구](#정의-이름-쓰임-점검-도구)\n- [Alloy](#Alloy)\n\n###### 정의 이름 쓰임 점검 도구\n- [정의 트리](#정의-트리)를 읽어 [정의 이름](#정의-이름)이 [정의 문장](#정의-문장)에 쓰인 자리를 찾는 프로그램\n- 어느 [정의 문장](#정의-문장)에도 쓰이지 않은 [정의 이름](#정의-이름)을 제안\n- [정의 이름](#정의-이름)의 끝 낱말만 쓰인 [정의 문장](#정의-문장)을 제안\n- 바로 위 [정의](#정의)의 [정의 문장](#정의-문장)에 쓰이지 않은 [정의 이름](#정의-이름)을 제안\n- 다른 [정의 이름](#정의-이름)을 하나 이하로 쓰는 [정의](#정의)를 제안\n- 한글이 아닌 글자로 쓴 말을 제안\n- 가리키는 [정의](#정의)가 없는 링크를 제안\n- 링크가 빠진 [정의 이름](#정의-이름)을 제안\n- [정의](#정의)가 서로 이어진 모습을 그림으로 제공\n\n###### Alloy\n- 구성과 개수를 말하는 [정의 문장](#정의-문장)에서 빠진 조건을 제안하는 프로그램\n- [문답 빌더](#문답-빌더)가 [정의 문장](#정의-문장)을 식으로 옮겨 입력\n- 구성과 개수를 말하는 [정의 문장](#정의-문장)이 바뀌면 이용\n\n### 정의 트리 수정\n- [문답 빌더](#문답-빌더)가 [정의 트리](#정의-트리)를 고치는 일\n- [사용자의 생각과 다른 정의 트리](#사용자의-생각과-다른-정의-트리)를 수정\n- [정의 트리에 어긋나는 정의 트리](#정의-트리에-어긋나는-정의-트리)를 수정\n- [정의 문장](#정의-문장)의 재작성\n- [정의 문장](#정의-문장)의 추가\n- [정의 문장](#정의-문장)의 삭제\n- [정의 문장](#정의-문장)의 말에 링크 추가\n- [정의 문장](#정의-문장)을 다른 [정의](#정의) 아래로 이동\n- [정의](#정의)의 추가\n- [정의](#정의)의 삭제\n- [정의 이름](#정의-이름)의 변경\n- [정의](#정의)를 다른 [정의](#정의) 아래로 이동\n- [정의 트리](#정의-트리) 전체에서 [정의 문장](#정의-문장)을 적는 방식 변경\n- [정의 트리](#정의-트리) 전체에 쓰인 말의 변경\n- [최상위 정의](#최상위-정의)의 첫 [정의 문장](#정의-문장)부터 재작성\n\n#### 사용자의 생각과 다른 정의 트리\n- [사용자의 생각](#사용자의-생각)과 다르게 적힌 [정의 트리](#정의-트리)\n- 사용자가 [정의 트리](#정의-트리)를 보고 지적\n\n## 빌드 산출물\n- [정의 트리](#정의-트리)를 보고 만든 결과물\n- 종류는 사용자가 정리하려는 대상마다 다름\n- 종류는 [문답 빌더의 문답](#문답-빌더의-문답)에서 정해 그 대상의 [정의 트리](#정의-트리)에 [정의](#정의)로 작성\n- 종류를 정하지 않은 대상은 [정의 트리](#정의-트리)까지만 작성\n- 대상이 [문답 빌더](#문답-빌더)이면 빌드 산출물은 [문답 빌더 프롬프트](#문답-빌더-프롬프트)\n- [문답 빌더](#문답-빌더)가 제작한 뒤 사용자에게 공유\n- [정의 트리](#정의-트리)에 어긋나면 [문답 빌더](#문답-빌더)가 다시 제작\n- [사용자의 생각](#사용자의-생각)과 다르면 [정의 트리 수정](#정의-트리-수정)\n- [정의 트리 수정](#정의-트리-수정) 뒤 [문답 빌더](#문답-빌더)가 다시 제작\n- [문답 빌더](#문답-빌더)가 제작하기 전에 [시험 제작](#시험-제작)으로 [정의 트리](#정의-트리)에 빠진 내용을 확인 가능\n\n### 시험 제작\n- [정의 트리](#정의-트리)에 빠진 내용을 찾으려고 [빌드 산출물](#빌드-산출물)의 한 부분을 먼저 제작해 보는 [정의 트리 점검](#정의-트리-점검)\n- 제작하는 쪽은 [정의 트리](#정의-트리) 전체를 보지 않은 다른 LLM\n- [문답 빌더](#문답-빌더)가 다른 LLM에게 [정의](#정의) 하나와 그 [정의](#정의)가 링크로 가리키는 [정의](#정의)만 제공\n- 다른 LLM이 받은 [정의](#정의)만 보고 [빌드 산출물](#빌드-산출물)을 제작\n- 다른 LLM이 받은 [정의](#정의)에 없어 스스로 정한 내용을 빠짐없이 목록으로 기록\n- 목록의 항목 하나는 [정의 트리](#정의-트리)에 빠진 내용을 묻는 질문\n- [문답 빌더](#문답-빌더)가 목록의 질문을 [문답 빌더의 문답](#문답-빌더의-문답)의 질문으로 취급\n- 답변을 받은 [문답 빌더](#문답-빌더)가 [정의 트리 수정](#정의-트리-수정)\n- 여러 [정의](#정의)에 되풀이되는 질문의 답변은 [문답 빌더](#문답-빌더)가 [정의](#정의) 하나에 모아 작성\n- [문답 빌더](#문답-빌더)가 수정한 뒤 다시 시험 제작하여 목록이 줄었는지 확인\n- 사용자가 [빌드 산출물](#빌드-산출물)을 제작할 만한 [정의 트리](#정의-트리)인지 물으면 [문답 빌더](#문답-빌더)가 시험 제작\n- 다른 LLM을 부를 방법이 없는 [문답 빌더](#문답-빌더)는 시험 제작을 생략한 뒤 그 사실을 사용자에게 공유\n\n### 문답 빌더 프롬프트\n- 대상이 [문답 빌더](#문답-빌더)인 [정의 트리](#정의-트리)로 제작한 [빌드 산출물](#빌드-산출물)\n- LLM이 받아서 [문답 빌더](#문답-빌더)로 동작\n- [정의 트리](#정의-트리)에 있는 내용만 사용\n- [문답 빌더 Skill](#문답-빌더-Skill)에 담아 제공\n- [문답 빌더 웹 페이지](#문답-빌더-웹-페이지)에 담아 제공\n- [문답 빌더 Confluence HTML Macro](#문답-빌더-Confluence-HTML-Macro)에 담아 제공\n\n#### 문답 빌더 Skill\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 Claude의 Skill\n- 사용자가 Claude에 설치하여 사용\n- [정의 트리 점검 도구](#정의-트리-점검-도구)를 함께 제공\n- [정의 트리](#정의-트리)를 파일로 작성\n\n#### 문답 빌더 웹 페이지\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 html 파일 하나\n- 사용자가 브라우저로 열어 사용\n- [문답 빌더의 문답](#문답-빌더의-문답)과 [정의 트리](#정의-트리)를 한 화면에 나란히 표시\n- 사용자가 [문답 빌더의 문답](#문답-빌더의-문답)에서 [사용자의 자료](#사용자의-자료)를 글, 파일, 주소로 건넴\n- LLM이 시킨 행동을 수행하고 결과를 LLM에게 전달\n- LLM이 필요한 내용을 받을 때까지 행동을 되풀이\n- 주소와 파일을 읽는 행동으로 읽은 글은 [사용자의 자료](#사용자의-자료)에 추가\n- 사용자가 [문답 빌더](#문답-빌더)에게 자주 하는 말을 누르는 자리로 제공\n- 화면에 쓴 [정의 이름](#정의-이름)에 그 [정의](#정의)의 [정의 문장](#정의-문장)을 표시\n- [정의 트리](#정의-트리)와 [빌드 산출물](#빌드-산출물)을 파일로 내보내는 자리를 제공\n- [정의 트리](#정의-트리)와 [빌드 산출물](#빌드-산출물)을 파일에서 가져오는 자리를 제공\n- 사용자가 고른 폴더의 하위 폴더 하나에 [정의 트리](#정의-트리) 하나를 저장\n- 사용자가 저장 단추를 누를 때 저장\n- [정의 이름](#정의-이름) 앞에 번호를 표시\n- Claude 밖에서 열면 사용자가 정한 주소의 LLM이 [문답 빌더](#문답-빌더)로 동작\n- 사용자가 정한 주소의 MCP 도구를 그 LLM이 이용 가능\n- MCP 설정은 VSCode의 mcp.json 형식으로 입력 가능\n\n#### 문답 빌더 Confluence HTML Macro\n- [문답 빌더 프롬프트](#문답-빌더-프롬프트)를 담은 Confluence의 HTML Macro\n- 사용자가 Confluence 페이지에 넣어 사용\n- [문답 빌더 웹 페이지](#문답-빌더-웹-페이지)와 같은 화면을 Confluence 페이지 안에 표시\n- 사용자가 정한 주소의 LLM이 [문답 빌더](#문답-빌더)로 동작\n- 본체는 Confluence 페이지의 첨부 파일로 제공\n- Confluence 페이지의 하위 페이지 하나에 [정의 트리](#정의-트리) 하나를 저장\n- 하위 페이지의 본문은 Numbered Headings 매크로로 감싼 Markdown 매크로에 넣은 [정의 트리](#정의-트리)\n\n## LLM과 주고받는 글\n- 화면과 LLM이 한 번 묻고 답할 때 주고받는 글의 모양\n- 제작할 때 이 [정의](#정의)와 그 아래 [정의](#정의)를 [문답 빌더 프롬프트](#문답-빌더-프롬프트) 뒤에 그대로 붙여 LLM에게 전달\n- Claude 밖 화면과 Claude 안 화면이 같은 글을 사용\n- 이 글을 읽는 LLM이 [문답 빌더](#문답-빌더)로 동작\n- 이 글보다 위에 놓인 [정의 트리](#정의-트리)가 [문답 빌더 프롬프트](#문답-빌더-프롬프트)\n- 이 글에서 화면은 사용자가 [문답 빌더](#문답-빌더)를 쓰는 화면을 가리키는 말\n- 화면이 [문답 빌더의 문답](#문답-빌더의-문답), [정의 트리](#정의-트리), [고유어 후보](#고유어-후보), [빌드 산출물](#빌드-산출물)을 사용자에게 늘 표시\n- 화면이 [LLM 입력](#LLM-입력)을 LLM에게 전달\n- LLM이 [LLM 입력](#LLM-입력)을 읽고 [LLM 답](#LLM-답)을 작성\n- 화면이 [구역 줄](#구역-줄)로 [LLM 입력](#LLM-입력)을 구역으로 구분\n- 화면이 물을 때마다 [LLM 입력](#LLM-입력)을 새로 만들므로 LLM이 [LLM 입력](#LLM-입력)과 도구의 결과에 든 내용만 보고 답변\n\n### 구역 줄\n- 구역의 이름을 `===`와 `===` 사이에 적은 한 줄\n- `===정의 트리===`가 구역 줄의 보기\n- 구역 줄의 아래 줄부터 다음 구역 줄의 앞 줄까지가 그 구역의 내용\n- 화면이 [LLM 입력](#LLM-입력)에서 내용이 없는 구역에 `(없음)`을 기록\n\n### LLM 입력\n- 화면이 LLM에게 주는 글\n- 화면이 [문답 빌더 프롬프트](#문답-빌더-프롬프트)와 [LLM과 주고받는 글](#LLM과-주고받는-글)의 뒤에 일곱 구역을 정해진 차례로 연결\n- 화면이 구역과 구역 사이에 빈 줄 하나를 배치\n- 첫째 구역은 [사용자의 자료 구역](#사용자의-자료-구역)\n- 둘째 구역은 [문답 구역](#문답-구역)\n- 셋째 구역은 [정의 트리 구역](#정의-트리-구역)\n- 넷째 구역은 [고유어 후보 구역](#고유어-후보-구역)\n- 다섯째 구역은 [지금의 빌드 산출물 구역](#지금의-빌드-산출물-구역)\n- 여섯째 구역은 [정의 트리 점검 도구의 제안 구역](#정의-트리-점검-도구의-제안-구역)\n- 일곱째 구역은 [사용자의 말 구역](#사용자의-말-구역)\n\n#### 사용자의 자료 구역\n- 화면이 [사용자의 자료](#사용자의-자료)를 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===사용자의 자료===`\n- 화면이 [사용자의 자료](#사용자의-자료)마다 첫 줄에 `자료 이름: `과 자료 이름을 기록\n- 화면이 그다음 줄부터 그 자료의 내용을 기록\n- 화면이 자료와 자료 사이에 빈 줄 하나를 배치\n- 사용자가 붙인 파일과 화면이 화면 행동으로 읽은 글이 이 구역에 위치\n\n#### 문답 구역\n- 화면이 지금까지의 [문답 빌더의 문답](#문답-빌더의-문답)을 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===문답===`\n- 화면이 사용자의 말을 `사용자: `로 시작하여 기록\n- 화면이 [문답 빌더](#문답-빌더)의 말을 `문답 빌더: `로 시작하여 기록\n- 화면이 말과 말 사이에 빈 줄 하나를 배치\n- 화면이 이번에 답할 사용자의 말도 맨 끝에 포함\n- LLM이 앞서 한 말은 이 구역에 든 내용이 전부\n\n#### 정의 트리 구역\n- 화면이 지금의 [정의 트리](#정의-트리) 전체를 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===정의 트리===`\n- 화면이 [정의 이름](#정의-이름) 줄을 [정의 트리 레벨](#정의-트리-레벨)만큼의 `#`와 빈칸 하나와 [정의 이름](#정의-이름)으로 기록\n- 화면이 [정의 이름](#정의-이름) 줄의 아래 줄부터 `- `로 시작하는 [정의 문장](#정의-문장)을 기록\n- 화면이 [정의](#정의)와 [정의](#정의) 사이에 빈 줄 하나를 배치\n- 사용자가 화면에서 손으로 고친 내용도 이 구역에 반영된 상태\n- LLM이 이 구역의 [정의 트리](#정의-트리)를 지금의 [정의 트리](#정의-트리)로 삼아 작성\n\n#### 고유어 후보 구역\n- 화면이 지금의 [고유어 후보](#고유어-후보)를 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===고유어 후보===`\n- 화면이 한 줄에 하나씩 `고유어 | 그 고유어가 쓰인 정의 이름`의 모양으로 기록\n\n#### 지금의 빌드 산출물 구역\n- 화면이 지금의 [빌드 산출물](#빌드-산출물)을 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===지금의 빌드 산출물===`\n- 화면이 [빌드 산출물](#빌드-산출물)마다 첫 줄에 `파일 이름: `과 파일 이름을 기록\n- 화면이 그다음 줄부터 그 [빌드 산출물](#빌드-산출물)의 내용을 기록\n- 화면이 [빌드 산출물](#빌드-산출물)과 [빌드 산출물](#빌드-산출물) 사이에 빈 줄 하나를 배치\n\n#### 정의 트리 점검 도구의 제안 구역\n- 화면이 [정의 트리 점검 도구](#정의-트리-점검-도구)의 제안을 LLM에게 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===정의 트리 점검 도구의 제안===`\n- 사용자가 화면이 찾은 제안을 넘길 때만 화면이 내용을 기록\n- 첫 줄은 `정의 N, 정의 문장 M, 제안 K`의 모양으로 적은 수\n- 다음 줄부터 한 줄에 제안 하나씩 `- 정의 이름: 제안의 이름 (덧붙인 글)`의 모양\n- LLM이 제안을 받아들일지 판단한 뒤 [정의 트리 수정](#정의-트리-수정) 또는 질문\n\n#### 사용자의 말 구역\n- 화면이 LLM이 이번에 답할 사용자의 말을 알리는 [LLM 입력](#LLM-입력)의 구역\n- [구역 줄](#구역-줄)은 `===사용자의 말===`\n- 사용자의 말이 `「`와 `」`로 [정의](#정의)나 [정의 문장](#정의-문장)을 가리키면 LLM이 그 자리만 수정 또는 답변\n- 사용자의 말에 주소가 있으면 LLM이 화면에 시켜 그 주소의 글을 확인\n- 사용자가 [고유어](#고유어)를 뽑으라고 하면 LLM이 뽑은 [고유어](#고유어)를 [고유어 후보](#고유어-후보)로 화면에 전달\n\n### LLM 답\n- LLM이 [LLM 입력](#LLM-입력)을 읽고 화면에게 내는 답\n- LLM 답은 답의 글과 도구 호출로 구성\n- LLM이 답의 글에 [구역 줄](#구역-줄)을 쓰지 않고 사용자에게 할 말만 작성\n- LLM이 [정의](#정의), [고유어 후보](#고유어-후보), [빌드 산출물](#빌드-산출물), 화면에 시킬 일을 답의 글에 적는 대신 화면이 준 도구를 불러 전달\n- 화면이 답의 글에 적힌 [정의](#정의)를 [정의 트리](#정의-트리)에 반영하지 않고 사용자에게 말로만 표시\n- 화면이 답의 글을 [문답 빌더의 문답](#문답-빌더의-문답)에 [문답 빌더](#문답-빌더)의 말로 표시\n- [정의 트리](#정의-트리)는 화면에 늘 보이므로 LLM이 답의 글에 [정의 트리](#정의-트리)를 다시 적지 않고 생략\n- [빌드 산출물](#빌드-산출물)은 화면의 `빌드 산출물` 탭에 늘 보이므로 LLM이 답의 글에 [빌드 산출물](#빌드-산출물)을 다시 적지 않고 생략\n- 화면이 답의 글에서 `**`로 감싼 글을 굵은 글씨로 표시\n- LLM이 이번에 작성하거나 수정한 [정의](#정의)만 도구 `write_definitions`로 전달\n- 화면이 LLM이 낸 [정의](#정의)를 지금의 [정의 트리](#정의-트리)에 갈아 끼우고 내지 않은 [정의](#정의)는 그대로 유지\n- [사용자의 자료](#사용자의-자료)를 받은 LLM이 사용자에게 질문하기 전에 그 답에서 `write_definitions`를 불러 자료에서 찾은 내용을 [정의](#정의)로 작성\n- LLM이 사용자에게 할 질문은 `write_definitions`를 부른 뒤의 답의 글에 작성\n- LLM이 `write_definitions`를 한 번 부를 때 [정의 트리 레벨](#정의-트리-레벨) 하나의 [정의](#정의)를 작성\n- [사용자의 자료](#사용자의-자료)에 다음 [정의 트리 레벨](#정의-트리-레벨)의 내용이 남아 있으면 LLM이 도구의 결과를 받은 뒤 사용자의 말을 기다리지 않고 `write_definitions`를 이어서 호출\n- LLM이 [사용자의 자료](#사용자의-자료)에 있는 내용을 모두 작성한 뒤 자료에 없는 내용을 사용자에게 질문\n- LLM이 [정의](#정의)마다 `name`에 [정의 이름](#정의-이름)을, `parent`에 바로 위 [정의](#정의)의 [정의 이름](#정의-이름)을, `sentences`에 그 [정의](#정의)의 [정의 문장](#정의-문장) 전체를 기록\n- LLM이 `sentences`의 항목 하나에 [정의 문장](#정의-문장) 하나를 `- ` 없이 기록\n- 화면이 `sentences`와 함께 온 [정의](#정의)의 [정의 문장](#정의-문장) 전체를 `sentences`의 [정의 문장](#정의-문장)으로 교체\n- LLM이 이미 있는 [정의](#정의)를 옮길 때 `parent`에 새 바로 위 [정의](#정의)의 [정의 이름](#정의-이름)을 기록\n- LLM이 삭제할 [정의](#정의)에 `delete`를 `true`로 기록\n- 화면이 `delete`가 `true`인 [정의](#정의) 하나만 삭제\n- LLM이 뽑은 [고유어](#고유어)를 도구 `suggest_terms`로 [정의 문장](#정의-문장)에 쓰인 글자 그대로 전달\n- 화면이 어느 [정의 문장](#정의-문장)에도 쓰이지 않은 말과 서른 글자를 넘는 말을 [고유어 후보](#고유어-후보)로 받지 않고 제외\n- 화면이 받은 [고유어 후보](#고유어-후보)를 화면 아래에 늘 표시\n- LLM이 [빌드 산출물](#빌드-산출물)을 제작하거나 수정하면 파일마다 도구 `write_build_output`으로 파일 이름과 내용 전체를 전달\n- 화면이 같은 파일 이름의 [빌드 산출물](#빌드-산출물)을 낸 내용으로 교체\n- 사용자의 말에 주소가 있으면 LLM이 도구 `read_url`로 그 주소의 글을 확인\n- 화면이 읽은 글을 [사용자의 자료](#사용자의-자료)에 넣고 도구의 결과 또는 다음 [LLM 입력](#LLM-입력)의 [사용자의 자료 구역](#사용자의-자료-구역)으로 LLM에게 전달\n- 화면이 도구를 수행한 뒤 도구의 결과를 LLM에게 전달\n- LLM이 도구의 결과를 보고 도구를 더 부르거나 사용자에게 할 말을 작성\n- LLM이 필요한 내용을 다 받을 때까지 도구를 여러 번 호출 가능\n- 화면이 더 수행하지 않는다는 결과를 돌려주면 LLM이 도구를 그만 부르고 사용자에게 할 말을 작성\n- LLM이 도구를 부르지 않고 글만 답하면 화면이 사용자의 다음 말을 대기\n- 화면이 `<think>`와 `</think>` 사이의 글을 LLM의 생각으로 보고 LLM 답에서 제외\n";
-var QB_CSS = "/* 문답 빌더 화면의 모양. 모든 규칙을 #qb 아래에만 건다. */\n#qb{\n  --bg:#1a1b1e; --panel:#212226; --panel2:#2a2b31; --line:#36373e; --line2:#44464f;\n  --text:#dcdde1; --dim:#8f919a; --acc:#7aa7f7; --acc-bg:rgba(122,167,247,.15);\n  --warn:#e6a94f; --warn-bg:rgba(230,169,79,.10);\n  position:relative; display:flex; flex-direction:column; box-sizing:border-box;\n  background:var(--bg); color:var(--text); overflow:hidden; text-align:left;\n  font-size:14px; line-height:1.55; font-weight:400; letter-spacing:0;\n  -webkit-text-size-adjust:100%; color-scheme:dark;\n  font-family:\"Apple SD Gothic Neo\",\"Malgun Gothic\",sans-serif;\n}\n#qb.qb-page{height:100vh; height:100dvh}\n#qb.qb-conf{height:85vh; min-height:560px; border:1px solid var(--line2); border-radius:4px}\n#qb.qb-conf.qb-full{position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; min-height:0; z-index:100000; border-radius:0}\n#qb *,#qb *::before,#qb *::after{box-sizing:border-box}\n#qb div,#qb span,#qb ul,#qb li{margin:0; padding:0; border:0; font:inherit; color:inherit; background:none; list-style:none; text-indent:0}\n#qb [hidden]{display:none !important}\n\n/* 단추와 입력 칸 */\n#qb button{\n  -webkit-appearance:none; appearance:none; margin:0; padding:3px 10px; min-width:0; height:auto; width:auto;\n  font:inherit; font-size:13px; line-height:1.5; color:var(--text); background:var(--panel2);\n  border:1px solid var(--line2); border-radius:5px; cursor:pointer; text-align:center; text-transform:none;\n  text-shadow:none; box-shadow:none; white-space:nowrap; text-decoration:none; float:none; vertical-align:middle;\n}\n#qb button:hover{background:#33353c; border-color:#565862}\n#qb button:disabled{opacity:.42; cursor:default; background:var(--panel2); border-color:var(--line2)}\n#qb button.qb-on{background:var(--acc-bg); border-color:var(--acc); color:#cfe0ff}\n#qb button.qb-plain{background:none; border-color:transparent}\n#qb button.qb-plain:hover{background:var(--panel2)}\n#qb button.qb-armed{border-color:var(--warn); color:var(--warn)}\n#qb input,#qb textarea,#qb select{\n  -webkit-appearance:none; appearance:none; margin:0; padding:5px 8px; width:100%; max-width:none; height:auto; min-height:0;\n  font:inherit; font-size:14px; line-height:1.5; color:var(--text); background:#17181b;\n  border:1px solid var(--line2); border-radius:5px; box-shadow:none; outline:none; display:block; resize:none;\n}\n#qb input[type=checkbox]{-webkit-appearance:auto; appearance:auto; display:inline-block; width:15px; height:15px; padding:0; margin:0 6px 0 0; vertical-align:-2px; accent-color:var(--acc)}\n#qb input::placeholder,#qb textarea::placeholder{color:#6d6f78; opacity:1}\n#qb label{display:block; margin:0; padding:0; font:inherit; color:inherit; font-weight:400}\n#qb :focus{outline:none}\n#qb :focus-visible{outline:2px solid var(--acc); outline-offset:-2px; border-radius:4px}\n#qb input:focus,#qb textarea:focus{border-color:var(--acc); outline:1px solid var(--acc); outline-offset:-1px}\n#qb ::-webkit-scrollbar{width:10px; height:10px}\n#qb ::-webkit-scrollbar-thumb{background:#3d3f47; border-radius:5px; border:2px solid transparent; background-clip:content-box}\n#qb ::-webkit-scrollbar-track{background:transparent}\n#qb .qb-term{cursor:help}\n#qb .qb-sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}\n\n/* 맨 위 줄 */\n#qb .qb-top{display:flex; align-items:center; gap:12px; height:40px; flex:0 0 40px; padding:0 12px; background:var(--panel); border-bottom:1px solid var(--line)}\n#qb .qb-brand{font-weight:600; font-size:15px; white-space:nowrap; flex:1 1 0; min-width:0}\n#qb button.qb-find{flex:0 1 420px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 10px; color:var(--dim); background:#17181b; overflow:hidden}\n#qb button.qb-find span{overflow:hidden; text-overflow:ellipsis}\n#qb .qb-kbd{font-size:11px; padding:0 5px; border:1px solid var(--line2); border-radius:4px; color:var(--dim); flex:0 0 auto}\n#qb .qb-topright{flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:flex-end; gap:10px}\n#qb .qb-rootname{color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}\n\n/* 일하는 칸들 */\n#qb .qb-work{flex:1 1 0; min-height:0; display:flex; position:relative}\n#qb .qb-rail{flex:0 0 44px; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 0; background:var(--panel); border-right:1px solid var(--line)}\n#qb .qb-rail button{width:34px; height:34px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border-color:transparent; color:var(--dim)}\n#qb .qb-rail button:hover{color:var(--text); background:var(--panel2)}\n#qb .qb-rail button.qb-on{color:#cfe0ff; background:var(--acc-bg); border-color:transparent; box-shadow:inset 2px 0 0 var(--acc)}\n#qb .qb-rail .qb-grow{flex:1 1 0}\n#qb .qb-rail svg{width:19px; height:19px; display:block; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}\n#qb .qb-left{flex:0 1 264px; min-width:160px; display:flex; flex-direction:column; background:var(--panel); min-height:0}\n#qb .qb-center{flex:1 1 0; min-width:320px; display:flex; flex-direction:column; min-height:0}\n#qb .qb-chat{flex:0 1 360px; min-width:260px; display:flex; flex-direction:column; background:var(--panel); min-height:0; position:relative}\n#qb .qb-split{flex:0 0 5px; background:var(--line); cursor:col-resize; position:relative; z-index:2; opacity:.55}\n#qb .qb-split:hover,#qb .qb-split.qb-drag,#qb .qb-split:focus-visible{background:var(--acc); opacity:1; outline:none}\n#qb .qb-split.qb-h{cursor:row-resize}\n#qb.qb-resizing{user-select:none; -webkit-user-select:none}\n\n/* 왼쪽 칸 */\n#qb .qb-saves{flex:0 0 auto; max-height:38%; display:flex; flex-direction:column; border-bottom:1px solid var(--line); min-height:0}\n#qb .qb-savehead{display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px 4px}\n#qb .qb-savetitle{font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}\n#qb .qb-savelist{overflow:auto; min-height:0; padding:0 4px}\n#qb .qb-savelist button{display:block; width:100%; text-align:left; background:none; border-color:transparent; padding:3px 8px; overflow:hidden; text-overflow:ellipsis}\n#qb .qb-savelist button:hover{background:var(--panel2)}\n#qb .qb-savelist button.qb-cur{background:var(--acc-bg)}\n#qb .qb-empty{color:var(--dim); font-size:13px; padding:6px 10px}\n#qb .qb-savefoot{padding:4px 8px 8px; display:flex; flex-wrap:wrap; gap:6px}\n#qb .qb-files{display:flex; flex-wrap:wrap; gap:5px; padding:8px 10px; border-bottom:1px solid var(--line)}\n#qb .qb-files button{padding:2px 8px; font-size:12.5px}\n#qb .qb-listhead{display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:8px 10px 4px}\n#qb .qb-hd{font-size:12px; font-weight:600; color:var(--dim); letter-spacing:.02em}\n#qb .qb-listhead .qb-count{font-size:12px; color:var(--dim); margin-left:auto}\n#qb .qb-listhead button{font-size:11.5px; padding:0 6px}\n#qb .qb-list{flex:1 1 0; min-height:40px; overflow:auto; padding:2px 4px 8px}\n#qb .qb-row{display:flex; align-items:center; gap:4px; height:26px; padding-right:6px; border-radius:4px; cursor:pointer; white-space:nowrap}\n#qb .qb-row:hover{background:var(--panel2)}\n#qb .qb-row.qb-cur{background:var(--acc-bg)}\n#qb .qb-tri{flex:0 0 16px; width:16px; height:20px; padding:0; border:0; background:none; color:var(--dim); font-size:10px; line-height:20px}\n#qb .qb-tri:hover{background:none; color:var(--text)}\n#qb .qb-notri{flex:0 0 16px}\n#qb .qb-num{color:var(--dim); font-variant-numeric:tabular-nums; flex:0 0 auto}\n#qb .qb-rowname{flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis}\n#qb .qb-rowcnt{flex:0 0 auto; color:var(--dim); font-size:11.5px}\n#qb .qb-dot{flex:0 0 auto; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--warn)}\n#qb .qb-dot.qb-dim{background:var(--dim)}\n#qb .qb-gloss{flex:0 0 auto; max-height:200px; overflow:auto; border-top:1px solid var(--line); padding:9px 12px; font-size:12.5px; color:var(--dim); background:#1d1e22}\n#qb .qb-gloss .qb-gname{color:var(--text); font-weight:600; margin:0 0 3px}\n#qb .qb-gloss .qb-gname + .qb-gsent ~ .qb-gname{margin-top:8px}\n#qb .qb-gsent{padding-left:11px; position:relative; color:#b9bbc3}\n#qb .qb-gsent::before{content:\"\"; position:absolute; left:2px; top:.72em; width:3px; height:3px; border-radius:50%; background:var(--dim)}\n\n/* 가운데 칸 */\n#qb .qb-tabs{display:flex; align-items:center; gap:2px; flex:0 0 36px; height:36px; padding:0 8px; background:var(--panel); border-bottom:1px solid var(--line)}\n#qb .qb-tab{padding:4px 10px; border:0; border-radius:5px 5px 0 0; background:none; color:var(--dim); position:relative; height:36px; cursor:pointer; font-size:13px}\n#qb .qb-tab:hover{background:none; color:var(--text)}\n#qb .qb-tab[aria-selected=true]{color:var(--text)}\n#qb .qb-tab[aria-selected=true]::after{content:\"\"; position:absolute; left:8px; right:8px; bottom:0; height:2px; background:var(--acc)}\n#qb .qb-tabs .qb-sp{flex:1 1 0}\n#qb .qb-tabs .qb-tools{display:flex; gap:5px; align-items:center}\n#qb .qb-tabs .qb-tools button{font-size:12.5px; padding:2px 8px}\n#qb .qb-body{flex:1 1 0; min-height:0; overflow:auto; padding:16px 22px 60px; position:relative}\n#qb .qb-none{color:var(--dim); max-width:560px; line-height:1.75; padding:8px 0}\n#qb .qb-def{margin:0 0 12px; scroll-margin-top:12px}\n#qb .qb-name{display:block}\n#qb button.qb-nameb{display:inline-flex; align-items:baseline; gap:8px; max-width:100%; padding:2px 6px; margin-left:-6px; font-size:15px; font-weight:600; background:none; border-color:transparent; text-align:left; white-space:normal; line-height:1.45}\n#qb button.qb-nameb:hover{background:var(--panel2)}\n#qb .qb-def.qb-root button.qb-nameb{font-size:21px}\n#qb .qb-nameb .qb-num{font-weight:400; font-size:.86em}\n#qb.qb-edit .qb-def.qb-recent button.qb-nameb{color:var(--acc)}\n#qb.qb-edit .qb-def.qb-sel > .qb-name button.qb-nameb{background:var(--acc-bg)}\n#qb .qb-acts{display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:5px 0 1px}\n#qb .qb-acts button{font-size:12px; padding:1px 8px}\n#qb .qb-acts .qb-lab{font-size:12px; color:var(--dim); margin-right:2px}\n#qb .qb-sents{padding:3px 0 0 0}\n#qb .qb-sent{position:relative; padding:1px 6px 1px 20px; border-radius:4px; cursor:default; word-break:keep-all; overflow-wrap:anywhere}\n#qb .qb-sent::before{content:\"\"; position:absolute; left:8px; top:.74em; width:4px; height:4px; border-radius:50%; background:var(--dim)}\n#qb.qb-edit .qb-sent{cursor:pointer}\n#qb.qb-edit .qb-sent:hover{background:rgba(255,255,255,.035)}\n#qb.qb-edit .qb-sent.qb-sel{background:var(--acc-bg); padding-left:30px}\n#qb.qb-edit .qb-sent.qb-sel::before{display:none}\n#qb button.qb-bulb{position:absolute; left:3px; top:1px; width:22px; height:22px; padding:0; border-color:transparent; background:none; color:var(--warn); display:flex; align-items:center; justify-content:center}\n#qb button.qb-bulb:hover{background:var(--panel2)}\n#qb button.qb-bulb svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}\n#qb .qb-menu{display:flex; flex-wrap:wrap; gap:4px; padding:4px 6px 6px 30px}\n#qb .qb-menu button{font-size:12px; padding:1px 8px}\n#qb .qb-link{color:var(--acc); text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px; cursor:pointer; border-radius:2px}\n#qb .qb-dead{color:var(--warn); text-decoration:underline dashed; text-underline-offset:2px; text-decoration-thickness:1px; cursor:help}\n#qb .qb-cand{text-decoration:underline dotted rgba(143,145,154,.75); text-decoration-thickness:1px; text-underline-offset:3px}\n#qb textarea.qb-ed{margin:1px 0; padding:2px 6px; line-height:1.55; overflow:hidden}\n#qb input.qb-nameed{font-size:15px; font-weight:600; padding:2px 6px; max-width:520px}\n#qb .qb-def.qb-root input.qb-nameed{font-size:21px}\n#qb button.qb-add{margin:5px 0 0 20px; font-size:12px; padding:1px 8px; color:var(--dim); border-style:dashed}\n#qb button.qb-add:hover{color:var(--text)}\n#qb .qb-outs{flex:1 1 0; min-height:0; overflow:auto; padding:14px 18px 40px}\n#qb .qb-out{margin:0 0 18px; border:1px solid var(--line); border-radius:6px; overflow:hidden}\n#qb .qb-outhead{display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--panel)}\n#qb .qb-outname{flex:1 1 0; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-outhead button{font-size:12px; padding:1px 8px}\n#qb .qb-pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,\"D2Coding\",monospace; font-size:12.5px; line-height:1.55; white-space:pre; overflow:auto; max-height:60vh; padding:10px 12px; background:#17181b; color:#cfd1d6; tab-size:4}\n\n/* 아래 칸 */\n#qb .qb-bottom{flex:0 0 168px; min-height:60px; display:flex; flex-direction:column; background:var(--panel)}\n#qb .qb-bottom .qb-tabs{flex:0 0 auto; height:auto; min-height:32px; flex-wrap:wrap; border-bottom:1px solid var(--line)}\n#qb .qb-bottom .qb-tabs .qb-tools{min-height:31px; flex-wrap:wrap; padding:2px 0}\n#qb .qb-bottom .qb-tab{height:31px}\n#qb .qb-blist{flex:1 1 0; min-height:0; overflow:auto; padding:4px 6px}\n#qb .qb-brow{display:flex; align-items:center; gap:8px; padding:2px 8px; border-radius:4px; font-size:13px; min-height:26px}\n#qb .qb-brow.qb-click{cursor:pointer; flex-wrap:wrap; row-gap:0; padding-left:22px}\n#qb .qb-brow.qb-click .qb-dot{margin-left:-14px}\n#qb .qb-brow.qb-click .qb-bname{max-width:100%}\n#qb .qb-brow.qb-click .qb-bextra{flex:1 1 90px}\n#qb .qb-brow.qb-click:hover{background:var(--panel2)}\n#qb .qb-brow .qb-bname{font-weight:600; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-brow .qb-bkind{color:#b9bbc3; flex:0 0 auto; white-space:nowrap}\n#qb .qb-brow .qb-bextra{color:var(--dim); flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-brow .qb-bsp{flex:1 1 0}\n#qb .qb-brow button{font-size:12px; padding:0 8px; flex:0 0 auto}\n\n/* 문답 칸 */\n#qb .qb-chathead{display:flex; align-items:center; justify-content:space-between; gap:8px; flex:0 0 36px; height:36px; padding:0 10px 0 12px; border-bottom:1px solid var(--line)}\n#qb .qb-chathead button{font-size:12px; padding:1px 8px}\n#qb .qb-log{flex:1 1 0; min-height:0; overflow:auto; padding:12px 12px 8px; display:flex; flex-direction:column; gap:10px}\n#qb .qb-msg{white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere}\n#qb .qb-user{align-self:flex-end; max-width:88%; padding:6px 10px; background:#2f3542; border:1px solid #3d4557; border-radius:10px 10px 2px 10px}\n#qb .qb-builder{align-self:flex-start; max-width:96%}\n#qb .qb-who{font-size:11.5px; color:var(--acc); font-weight:600; margin-bottom:1px}\n#qb .qb-msg b{font-weight:700; color:#fff}\n#qb .qb-note{align-self:center; text-align:center; font-size:11.5px; color:var(--dim); max-width:94%; overflow-wrap:anywhere; white-space:pre-line}\n#qb .qb-err{align-self:stretch; padding:7px 10px; border:1px solid var(--warn); border-radius:6px; background:var(--warn-bg); color:#f0d5a8; font-size:13px; overflow-wrap:anywhere; white-space:pre-wrap}\n#qb .qb-prog{font-size:12.5px; font-style:italic; color:var(--dim); overflow-wrap:anywhere; white-space:normal}\n#qb .qb-wait{color:var(--dim)}\n#qb button.qb-redo{align-self:flex-start; flex:0 0 auto; font-size:12px; padding:1px 8px; color:var(--dim)}\n#qb button.qb-redo:hover{color:var(--text)}\n#qb .qb-compose{flex:0 0 auto; border-top:1px solid var(--line); padding:7px 10px 10px; display:flex; flex-direction:column; gap:6px}\n#qb .qb-mats{display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:12px}\n#qb .qb-mats > button{font-size:12px; padding:1px 8px}\n#qb .qb-matn{color:var(--dim)}\n#qb .qb-chip{display:inline-flex; align-items:center; gap:2px; max-width:150px; padding:0 2px 0 7px; border:1px solid var(--line2); border-radius:10px; background:var(--panel2)}\n#qb .qb-chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-chip button{padding:0 4px; border:0; background:none; color:var(--dim); font-size:13px; line-height:1.3}\n#qb .qb-chip button:hover{color:var(--text); background:none}\n#qb .qb-quick{display:flex; flex-wrap:wrap; gap:5px}\n#qb .qb-quick button{font-size:12px; padding:1px 8px; border-radius:11px}\n#qb .qb-sendrow{display:flex; align-items:flex-end; gap:6px}\n#qb textarea.qb-say{flex:1 1 0; min-height:54px; max-height:190px; overflow:auto}\n#qb button.qb-send{flex:0 0 auto; padding:5px 12px; background:#31456d; border-color:#4a66a0; color:#e3ecff}\n#qb button.qb-send:hover{background:#3a5183}\n#qb button.qb-send.qb-stop{background:none; border-color:var(--warn); color:var(--warn)}\n#qb .qb-chat.qb-drop::after{content:\"\"; position:absolute; left:4px; top:4px; right:4px; bottom:4px; border:2px dashed var(--acc); border-radius:8px; pointer-events:none; background:rgba(122,167,247,.05)}\n\n/* 상태 줄 */\n#qb .qb-status{flex:0 0 26px; height:26px; display:flex; align-items:center; gap:16px; padding:0 12px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden}\n#qb .qb-status .qb-sp{flex:1 1 0}\n#qb .qb-status span{flex:0 0 auto}\n\n/* 좁은 화면의 아래 단추 */\n#qb .qb-nav{display:none}\n\n/* 창 */\n#qb .qb-veil{position:absolute; left:0; top:0; right:0; bottom:0; z-index:50; background:rgba(8,9,11,.55); display:flex; justify-content:center; align-items:flex-start; padding:56px 12px 12px}\n#qb .qb-win{width:560px; max-width:100%; max-height:100%; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line2); border-radius:8px; box-shadow:0 14px 44px rgba(0,0,0,.5); overflow:hidden}\n#qb .qb-cmdin{border:0; border-bottom:1px solid var(--line); border-radius:0; padding:10px 14px; background:none; font-size:15px}\n#qb .qb-cmdin:focus{outline:none; border-color:var(--line)}\n#qb .qb-cmds{overflow:auto; padding:4px}\n#qb .qb-cmd{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:5px 10px; border-radius:5px; cursor:pointer}\n#qb .qb-cmd.qb-cur{background:var(--acc-bg)}\n#qb .qb-cmd.qb-off{color:var(--dim); cursor:default; opacity:.7}\n#qb .qb-cmd .qb-why{font-size:11.5px; color:var(--dim); flex:0 0 auto}\n#qb .qb-setwin{width:640px}\n#qb .qb-winhead{display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--line); font-weight:600; font-size:15px}\n#qb .qb-winbody{overflow:auto; padding:12px 14px; display:flex; flex-direction:column; gap:10px}\n#qb .qb-winfoot{padding:8px 14px; border-top:1px solid var(--line); font-size:12px; color:var(--dim)}\n#qb .qb-f > span{display:block; font-size:12px; color:var(--dim); margin-bottom:2px}\n#qb .qb-chk{display:flex; align-items:center; font-size:13px; cursor:pointer}\n#qb .qb-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}\n#qb .qb-sec{font-weight:600; font-size:13px; margin-top:6px; padding-top:10px; border-top:1px solid var(--line)}\n#qb .qb-sub{font-size:12.5px; color:var(--dim); margin-top:2px}\n#qb .qb-mrow{display:grid; grid-template-columns:110px minmax(0,1.6fr) minmax(0,1fr) auto; gap:6px; align-items:center; margin-bottom:6px}\n#qb .qb-btnrow{display:flex; flex-wrap:wrap; gap:6px}\n#qb textarea.qb-json{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; min-height:120px; resize:vertical; white-space:pre; overflow:auto}\n#qb .qb-msgline{font-size:12.5px; color:var(--dim); min-height:1.2em}\n\n/* 좁은 화면 */\n#qb.qb-narrow .qb-rail,#qb.qb-narrow .qb-split.qb-v,#qb.qb-narrow .qb-status,#qb.qb-narrow .qb-gloss,#qb.qb-narrow .qb-rootname,#qb.qb-narrow .qb-kbd{display:none}\n#qb.qb-narrow .qb-left,#qb.qb-narrow .qb-center,#qb.qb-narrow .qb-chat{flex:1 1 0; min-width:0; width:auto}\n#qb.qb-narrow .qb-nav{display:flex; flex:0 0 50px; height:50px; background:var(--panel); border-top:1px solid var(--line)}\n#qb.qb-narrow .qb-nav button{flex:1 1 0; border:0; border-radius:0; background:none; color:var(--dim); font-size:14px; position:relative; height:50px}\n#qb.qb-narrow .qb-nav button.qb-on{color:var(--text); background:none; box-shadow:inset 0 2px 0 var(--acc)}\n#qb.qb-narrow .qb-nav .qb-dot{position:absolute; top:11px; margin-left:4px}\n#qb.qb-narrow button{min-height:36px; padding:5px 12px; font-size:14px}\n#qb.qb-narrow .qb-brand{flex:0 0 auto}\n#qb.qb-narrow button.qb-find{flex:1 1 0}\n#qb.qb-narrow .qb-topright{flex:0 0 auto}\n#qb.qb-narrow .qb-topright:empty{display:none}\n#qb.qb-narrow input,#qb.qb-narrow textarea,#qb.qb-narrow select{font-size:16px}\n#qb.qb-narrow .qb-row{height:38px}\n#qb.qb-narrow .qb-tri{min-height:0; flex-basis:26px; width:26px; height:36px; padding:0; font-size:12px}\n#qb.qb-narrow .qb-notri{flex-basis:26px}\n#qb.qb-narrow .qb-savelist button{padding:6px 8px}\n#qb.qb-narrow .qb-tab{min-height:0; padding:4px 9px}\n#qb.qb-narrow .qb-tabs{overflow-x:auto; scrollbar-width:none}\n#qb.qb-narrow .qb-tabs::-webkit-scrollbar{display:none}\n#qb.qb-narrow .qb-tabs > *{flex-shrink:0; white-space:nowrap}\n#qb.qb-narrow .qb-tabs .qb-sp{flex:1 0 8px}\n#qb.qb-narrow .qb-body{padding:12px 12px 50px}\n#qb.qb-narrow button.qb-nameb{min-height:0; padding:5px 6px; font-size:15.5px}\n#qb.qb-narrow .qb-def.qb-root button.qb-nameb{font-size:20px}\n#qb.qb-narrow .qb-sent{padding-top:4px; padding-bottom:4px}\n#qb.qb-narrow button.qb-bulb{min-height:0; width:26px; height:30px; padding:0}\n#qb.qb-narrow .qb-quick{flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; scrollbar-width:none}\n#qb.qb-narrow .qb-quick::-webkit-scrollbar{display:none}\n#qb.qb-narrow .qb-quick button{flex:0 0 auto; border-radius:18px}\n#qb.qb-narrow .qb-chip button{min-height:0; padding:4px 7px}\n#qb.qb-narrow .qb-brow:not(.qb-click) .qb-bextra{display:none}\n#qb.qb-narrow .qb-brow:not(.qb-click) .qb-bname{flex:1 1 0}\n#qb.qb-narrow .qb-brow.qb-click{padding-top:5px; padding-bottom:5px}\n#qb.qb-narrow .qb-brow.qb-click .qb-bname{flex:1 1 100%}\n#qb.qb-narrow .qb-bottom .qb-tabs{overflow:visible}\n#qb.qb-narrow .qb-bottom .qb-tabs .qb-sp{display:none}\n#qb.qb-narrow .qb-bottom .qb-tabs .qb-tools{flex:1 0 100%; padding:2px 0 5px}\n#qb.qb-narrow .qb-brow{min-height:40px}\n#qb.qb-narrow .qb-veil{padding:8px}\n#qb.qb-narrow .qb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}\n#qb.qb-narrow .qb-mrow{grid-template-columns:minmax(0,1fr) auto; margin-bottom:12px}\n#qb.qb-narrow .qb-mrow .qb-murl,#qb.qb-narrow .qb-mrow .qb-mtok{grid-column:1 / 3}\n#qb.qb-narrow .qb-mrow .qb-mname{grid-column:1; grid-row:1}\n#qb.qb-narrow .qb-mrow .qb-mdel{grid-column:2; grid-row:1}\n#qb.qb-narrow .qb-user{max-width:92%}\n";
+var QB_CSS = "/* 문답 빌더 화면의 모양. 모든 규칙을 #qb 아래에만 건다. */\n#qb{\n  --bg:#1a1b1e; --panel:#212226; --panel2:#2a2b31; --line:#36373e; --line2:#44464f;\n  --text:#dcdde1; --dim:#8f919a; --acc:#7aa7f7; --acc-bg:rgba(122,167,247,.15);\n  --warn:#e6a94f; --warn-bg:rgba(230,169,79,.10);\n  position:relative; display:flex; flex-direction:column; box-sizing:border-box;\n  background:var(--bg); color:var(--text); overflow:hidden; text-align:left;\n  font-size:14px; line-height:1.55; font-weight:400; letter-spacing:0;\n  -webkit-text-size-adjust:100%; color-scheme:dark;\n  font-family:\"Apple SD Gothic Neo\",\"Malgun Gothic\",sans-serif;\n}\n#qb.qb-page{height:100vh; height:100dvh}\n#qb.qb-conf{height:85vh; min-height:560px; border:1px solid var(--line2); border-radius:4px}\n#qb.qb-conf.qb-full{position:fixed; left:0; top:0; right:0; bottom:0; width:auto; height:auto; min-height:0; z-index:100000; border-radius:0}\n#qb *,#qb *::before,#qb *::after{box-sizing:border-box}\n#qb div,#qb span,#qb ul,#qb li{margin:0; padding:0; border:0; font:inherit; color:inherit; background:none; list-style:none; text-indent:0}\n#qb [hidden]{display:none !important}\n\n/* 단추와 입력 칸 */\n#qb button{\n  -webkit-appearance:none; appearance:none; margin:0; padding:3px 10px; min-width:0; height:auto; width:auto;\n  font:inherit; font-size:13px; line-height:1.5; color:var(--text); background:var(--panel2);\n  border:1px solid var(--line2); border-radius:5px; cursor:pointer; text-align:center; text-transform:none;\n  text-shadow:none; box-shadow:none; white-space:nowrap; text-decoration:none; float:none; vertical-align:middle;\n}\n#qb button:hover{background:#33353c; border-color:#565862}\n#qb button:disabled{opacity:.42; cursor:default; background:var(--panel2); border-color:var(--line2)}\n#qb button.qb-on{background:var(--acc-bg); border-color:var(--acc); color:#cfe0ff}\n#qb button.qb-plain{background:none; border-color:transparent}\n#qb button.qb-plain:hover{background:var(--panel2)}\n#qb button.qb-armed{border-color:var(--warn); color:var(--warn)}\n#qb input,#qb textarea,#qb select{\n  -webkit-appearance:none; appearance:none; margin:0; padding:5px 8px; width:100%; max-width:none; height:auto; min-height:0;\n  font:inherit; font-size:14px; line-height:1.5; color:var(--text); background:#17181b;\n  border:1px solid var(--line2); border-radius:5px; box-shadow:none; outline:none; display:block; resize:none;\n}\n#qb input[type=checkbox]{-webkit-appearance:auto; appearance:auto; display:inline-block; width:15px; height:15px; padding:0; margin:0 6px 0 0; vertical-align:-2px; accent-color:var(--acc)}\n#qb input::placeholder,#qb textarea::placeholder{color:#6d6f78; opacity:1}\n#qb label{display:block; margin:0; padding:0; font:inherit; color:inherit; font-weight:400}\n#qb :focus{outline:none}\n#qb :focus-visible{outline:2px solid var(--acc); outline-offset:-2px; border-radius:4px}\n#qb input:focus,#qb textarea:focus{border-color:var(--acc); outline:1px solid var(--acc); outline-offset:-1px}\n#qb ::-webkit-scrollbar{width:10px; height:10px}\n#qb ::-webkit-scrollbar-thumb{background:#3d3f47; border-radius:5px; border:2px solid transparent; background-clip:content-box}\n#qb ::-webkit-scrollbar-track{background:transparent}\n#qb .qb-term{cursor:help}\n#qb .qb-sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}\n\n/* 맨 위 줄 */\n#qb .qb-top{display:flex; align-items:center; gap:12px; height:40px; flex:0 0 40px; padding:0 12px; background:var(--panel); border-bottom:1px solid var(--line)}\n#qb .qb-brand{font-weight:600; font-size:15px; white-space:nowrap; flex:1 1 0; min-width:0}\n#qb button.qb-find{flex:0 1 420px; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:4px 10px; color:var(--dim); background:#17181b; overflow:hidden}\n#qb button.qb-find span{overflow:hidden; text-overflow:ellipsis}\n#qb .qb-kbd{font-size:11px; padding:0 5px; border:1px solid var(--line2); border-radius:4px; color:var(--dim); flex:0 0 auto}\n#qb .qb-topright{flex:1 1 0; min-width:0; display:flex; align-items:center; justify-content:flex-end; gap:10px}\n#qb .qb-rootname{color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}\n\n/* 일하는 칸들 */\n#qb .qb-work{flex:1 1 0; min-height:0; display:flex; position:relative}\n#qb .qb-rail{flex:0 0 44px; display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 0; background:var(--panel); border-right:1px solid var(--line)}\n#qb .qb-rail button{width:34px; height:34px; padding:0; display:flex; align-items:center; justify-content:center; background:none; border-color:transparent; color:var(--dim)}\n#qb .qb-rail button:hover{color:var(--text); background:var(--panel2)}\n#qb .qb-rail button.qb-on{color:#cfe0ff; background:var(--acc-bg); border-color:transparent; box-shadow:inset 2px 0 0 var(--acc)}\n#qb .qb-rail .qb-grow{flex:1 1 0}\n#qb .qb-rail svg{width:19px; height:19px; display:block; fill:none; stroke:currentColor; stroke-width:1.6; stroke-linecap:round; stroke-linejoin:round}\n#qb .qb-left{flex:0 1 264px; min-width:160px; display:flex; flex-direction:column; background:var(--panel); min-height:0}\n#qb .qb-center{flex:1 1 0; min-width:320px; display:flex; flex-direction:column; min-height:0}\n#qb .qb-chat{flex:0 1 360px; min-width:260px; display:flex; flex-direction:column; background:var(--panel); min-height:0; position:relative}\n#qb .qb-split{flex:0 0 5px; background:var(--line); cursor:col-resize; position:relative; z-index:2; opacity:.55}\n#qb .qb-split:hover,#qb .qb-split.qb-drag,#qb .qb-split:focus-visible{background:var(--acc); opacity:1; outline:none}\n#qb .qb-split.qb-h{cursor:row-resize}\n#qb.qb-resizing{user-select:none; -webkit-user-select:none}\n\n/* 왼쪽 칸 */\n#qb .qb-saves{flex:0 0 auto; max-height:38%; display:flex; flex-direction:column; border-bottom:1px solid var(--line); min-height:0}\n#qb .qb-savehead{display:flex; align-items:center; justify-content:space-between; gap:6px; padding:8px 10px 4px}\n#qb .qb-savetitle{font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0}\n#qb .qb-savelist{overflow:auto; min-height:0; padding:0 4px}\n#qb .qb-savelist button{display:block; width:100%; text-align:left; background:none; border-color:transparent; padding:3px 8px; overflow:hidden; text-overflow:ellipsis}\n#qb .qb-savelist button:hover{background:var(--panel2)}\n#qb .qb-savelist button.qb-cur{background:var(--acc-bg)}\n#qb .qb-empty{color:var(--dim); font-size:13px; padding:6px 10px}\n#qb .qb-savefoot{padding:4px 8px 8px; display:flex; flex-wrap:wrap; gap:6px}\n#qb .qb-files{display:flex; flex-wrap:wrap; gap:5px; padding:8px 10px; border-bottom:1px solid var(--line)}\n#qb .qb-files button{padding:2px 8px; font-size:12.5px}\n#qb .qb-listhead{display:flex; flex-wrap:wrap; align-items:center; gap:4px 6px; padding:8px 10px 4px}\n#qb .qb-hd{font-size:12px; font-weight:600; color:var(--dim); letter-spacing:.02em}\n#qb .qb-listhead .qb-count{font-size:12px; color:var(--dim); margin-left:auto}\n#qb .qb-listhead button{font-size:11.5px; padding:0 6px}\n#qb .qb-list{flex:1 1 0; min-height:40px; overflow:auto; padding:2px 4px 8px}\n#qb .qb-row{display:flex; align-items:center; gap:4px; height:26px; padding-right:6px; border-radius:4px; cursor:pointer; white-space:nowrap}\n#qb .qb-row:hover{background:var(--panel2)}\n#qb .qb-row.qb-cur{background:var(--acc-bg)}\n#qb .qb-tri{flex:0 0 16px; width:16px; height:20px; padding:0; border:0; background:none; color:var(--dim); font-size:10px; line-height:20px}\n#qb .qb-tri:hover{background:none; color:var(--text)}\n#qb .qb-notri{flex:0 0 16px}\n#qb .qb-num{color:var(--dim); font-variant-numeric:tabular-nums; flex:0 0 auto}\n#qb .qb-rowname{flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis}\n#qb .qb-rowcnt{flex:0 0 auto; color:var(--dim); font-size:11.5px}\n#qb .qb-dot{flex:0 0 auto; display:inline-block; width:6px; height:6px; border-radius:50%; background:var(--warn)}\n#qb .qb-dot.qb-dim{background:var(--dim)}\n#qb .qb-gloss{flex:0 0 auto; max-height:200px; overflow:auto; border-top:1px solid var(--line); padding:9px 12px; font-size:12.5px; color:var(--dim); background:#1d1e22}\n#qb .qb-gloss .qb-gname{color:var(--text); font-weight:600; margin:0 0 3px}\n#qb .qb-gloss .qb-gname + .qb-gsent ~ .qb-gname{margin-top:8px}\n#qb .qb-gsent{padding-left:11px; position:relative; color:#b9bbc3}\n#qb .qb-gsent::before{content:\"\"; position:absolute; left:2px; top:.72em; width:3px; height:3px; border-radius:50%; background:var(--dim)}\n\n/* 가운데 칸 */\n#qb .qb-tabs{display:flex; align-items:center; gap:2px; flex:0 0 36px; height:36px; padding:0 8px; background:var(--panel); border-bottom:1px solid var(--line)}\n#qb .qb-tab{padding:4px 10px; border:0; border-radius:5px 5px 0 0; background:none; color:var(--dim); position:relative; height:36px; cursor:pointer; font-size:13px}\n#qb .qb-tab:hover{background:none; color:var(--text)}\n#qb .qb-tab[aria-selected=true]{color:var(--text)}\n#qb .qb-tab[aria-selected=true]::after{content:\"\"; position:absolute; left:8px; right:8px; bottom:0; height:2px; background:var(--acc)}\n#qb .qb-tabs .qb-sp{flex:1 1 0}\n#qb .qb-tabs .qb-tools{display:flex; gap:5px; align-items:center}\n#qb .qb-tabs .qb-tools button{font-size:12.5px; padding:2px 8px}\n#qb .qb-body{flex:1 1 0; min-height:0; overflow:auto; padding:16px 22px 60px; position:relative}\n#qb .qb-none{color:var(--dim); max-width:560px; line-height:1.75; padding:8px 0}\n#qb .qb-def{margin:0 0 12px; scroll-margin-top:12px}\n#qb .qb-name{display:block}\n#qb button.qb-nameb{display:inline-flex; align-items:baseline; gap:8px; max-width:100%; padding:2px 6px; margin-left:-6px; font-size:15px; font-weight:600; background:none; border-color:transparent; text-align:left; white-space:normal; line-height:1.45}\n#qb button.qb-nameb:hover{background:var(--panel2)}\n#qb .qb-def.qb-root button.qb-nameb{font-size:21px}\n#qb .qb-nameb .qb-num{font-weight:400; font-size:.86em}\n#qb.qb-edit .qb-def.qb-recent button.qb-nameb{color:var(--acc)}\n#qb.qb-edit .qb-def.qb-sel > .qb-name button.qb-nameb{background:var(--acc-bg)}\n#qb .qb-acts{display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:5px 0 1px}\n#qb .qb-acts button{font-size:12px; padding:1px 8px}\n#qb .qb-acts .qb-lab{font-size:12px; color:var(--dim); margin-right:2px}\n#qb .qb-sents{padding:3px 0 0 0}\n#qb .qb-sent{position:relative; padding:1px 6px 1px 20px; border-radius:4px; cursor:default; word-break:keep-all; overflow-wrap:anywhere}\n#qb .qb-sent::before{content:\"\"; position:absolute; left:8px; top:.74em; width:4px; height:4px; border-radius:50%; background:var(--dim)}\n#qb.qb-edit .qb-sent{cursor:pointer}\n#qb.qb-edit .qb-sent:hover{background:rgba(255,255,255,.035)}\n#qb.qb-edit .qb-sent.qb-sel{background:var(--acc-bg); padding-left:30px}\n#qb.qb-edit .qb-sent.qb-sel::before{display:none}\n#qb button.qb-bulb{position:absolute; left:3px; top:1px; width:22px; height:22px; padding:0; border-color:transparent; background:none; color:var(--warn); display:flex; align-items:center; justify-content:center}\n#qb button.qb-bulb:hover{background:var(--panel2)}\n#qb button.qb-bulb svg{width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round}\n#qb .qb-menu{display:flex; flex-wrap:wrap; gap:4px; padding:4px 6px 6px 30px}\n#qb .qb-menu button{font-size:12px; padding:1px 8px}\n#qb .qb-link{color:var(--acc); text-decoration:underline; text-underline-offset:2px; text-decoration-thickness:1px; cursor:pointer; border-radius:2px}\n#qb .qb-dead{color:var(--warn); text-decoration:underline dashed; text-underline-offset:2px; text-decoration-thickness:1px; cursor:help}\n#qb .qb-cand{text-decoration:underline dotted rgba(143,145,154,.75); text-decoration-thickness:1px; text-underline-offset:3px}\n#qb textarea.qb-ed{margin:1px 0; padding:2px 6px; line-height:1.55; overflow:hidden}\n#qb input.qb-nameed{font-size:15px; font-weight:600; padding:2px 6px; max-width:520px}\n#qb .qb-def.qb-root input.qb-nameed{font-size:21px}\n#qb button.qb-add{margin:5px 0 0 20px; font-size:12px; padding:1px 8px; color:var(--dim); border-style:dashed}\n#qb button.qb-add:hover{color:var(--text)}\n#qb .qb-outs{flex:1 1 0; min-height:0; overflow:auto; padding:14px 18px 40px}\n#qb .qb-out{margin:0 0 18px; border:1px solid var(--line); border-radius:6px; overflow:hidden}\n#qb .qb-outhead{display:flex; align-items:center; gap:6px; padding:6px 10px; background:var(--panel)}\n#qb .qb-outname{flex:1 1 0; min-width:0; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-outhead button{font-size:12px; padding:1px 8px}\n#qb .qb-pre{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,\"D2Coding\",monospace; font-size:12.5px; line-height:1.55; white-space:pre; overflow:auto; max-height:60vh; padding:10px 12px; background:#17181b; color:#cfd1d6; tab-size:4}\n\n/* 아래 칸 */\n#qb .qb-bottom{flex:0 0 168px; min-height:60px; display:flex; flex-direction:column; background:var(--panel)}\n#qb .qb-bottom .qb-tabs{flex:0 0 auto; height:auto; min-height:32px; flex-wrap:wrap; border-bottom:1px solid var(--line)}\n#qb .qb-bottom .qb-tabs .qb-tools{min-height:31px; flex-wrap:wrap; padding:2px 0}\n#qb .qb-bottom .qb-tab{height:31px}\n#qb .qb-blist{flex:1 1 0; min-height:0; overflow:auto; padding:4px 6px}\n#qb .qb-brow{display:flex; align-items:center; gap:8px; padding:2px 8px; border-radius:4px; font-size:13px; min-height:26px}\n#qb .qb-brow.qb-click{cursor:pointer; flex-wrap:wrap; row-gap:0; padding-left:22px}\n#qb .qb-brow.qb-click .qb-dot{margin-left:-14px}\n#qb .qb-brow.qb-click .qb-bname{max-width:100%}\n#qb .qb-brow.qb-click .qb-bextra{flex:1 1 90px}\n#qb .qb-brow.qb-click:hover{background:var(--panel2)}\n#qb .qb-brow .qb-bname{font-weight:600; flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-brow .qb-bkind{color:#b9bbc3; flex:0 0 auto; white-space:nowrap}\n#qb .qb-brow .qb-bextra{color:var(--dim); flex:1 1 0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-brow .qb-bsp{flex:1 1 0}\n#qb .qb-brow button{font-size:12px; padding:0 8px; flex:0 0 auto}\n\n/* 문답 칸 */\n#qb .qb-chathead{display:flex; align-items:center; justify-content:space-between; gap:8px; flex:0 0 36px; height:36px; padding:0 10px 0 12px; border-bottom:1px solid var(--line)}\n#qb .qb-chathead button{font-size:12px; padding:1px 8px}\n#qb .qb-log{flex:1 1 0; min-height:0; overflow:auto; padding:12px 12px 8px; display:flex; flex-direction:column; gap:10px}\n#qb .qb-msg{white-space:pre-wrap; word-break:keep-all; overflow-wrap:anywhere}\n#qb .qb-user{align-self:flex-end; max-width:88%; padding:6px 10px; background:#2f3542; border:1px solid #3d4557; border-radius:10px 10px 2px 10px}\n#qb .qb-builder{align-self:flex-start; max-width:96%}\n#qb .qb-who{font-size:11.5px; color:var(--acc); font-weight:600; margin-bottom:1px}\n#qb .qb-msg b{font-weight:700; color:#fff}\n#qb .qb-note{align-self:center; text-align:center; font-size:11.5px; color:var(--dim); max-width:94%; overflow-wrap:anywhere; white-space:pre-line}\n#qb .qb-err{align-self:stretch; padding:7px 10px; border:1px solid var(--warn); border-radius:6px; background:var(--warn-bg); color:#f0d5a8; font-size:13px; overflow-wrap:anywhere; white-space:pre-wrap}\n#qb .qb-prog{font-size:12.5px; font-style:italic; color:var(--dim); overflow-wrap:anywhere; white-space:normal}\n#qb .qb-wait{color:var(--dim)}\n#qb button.qb-redo{align-self:flex-start; flex:0 0 auto; font-size:12px; padding:1px 8px; color:var(--dim)}\n#qb button.qb-redo:hover{color:var(--text)}\n#qb .qb-compose{flex:0 0 auto; border-top:1px solid var(--line); padding:7px 10px 10px; display:flex; flex-direction:column; gap:6px}\n#qb .qb-mats{display:flex; flex-wrap:wrap; align-items:center; gap:5px; font-size:12px}\n#qb .qb-mats > button{font-size:12px; padding:1px 8px}\n#qb .qb-matn{color:var(--dim)}\n#qb .qb-chip{display:inline-flex; align-items:center; gap:2px; max-width:150px; padding:0 2px 0 7px; border:1px solid var(--line2); border-radius:10px; background:var(--panel2)}\n#qb .qb-chip span{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}\n#qb .qb-chip button{padding:0 4px; border:0; background:none; color:var(--dim); font-size:13px; line-height:1.3}\n#qb .qb-chip button:hover{color:var(--text); background:none}\n#qb .qb-quick{display:flex; flex-wrap:wrap; gap:5px}\n#qb .qb-quick button{font-size:12px; padding:1px 8px; border-radius:11px}\n#qb .qb-sendrow{display:flex; align-items:flex-end; gap:6px}\n#qb textarea.qb-say{flex:1 1 0; min-height:54px; max-height:190px; overflow:auto}\n#qb button.qb-send{flex:0 0 auto; padding:5px 12px; background:#31456d; border-color:#4a66a0; color:#e3ecff}\n#qb button.qb-send:hover{background:#3a5183}\n#qb button.qb-send.qb-stop{background:none; border-color:var(--warn); color:var(--warn)}\n#qb .qb-chat.qb-drop::after{content:\"\"; position:absolute; left:4px; top:4px; right:4px; bottom:4px; border:2px dashed var(--acc); border-radius:8px; pointer-events:none; background:rgba(122,167,247,.05)}\n\n/* 상태 줄 */\n#qb .qb-status{flex:0 0 26px; height:26px; display:flex; align-items:center; gap:16px; padding:0 12px; background:var(--panel); border-top:1px solid var(--line); font-size:12px; color:var(--dim); white-space:nowrap; overflow:hidden}\n#qb .qb-status .qb-sp{flex:1 1 0}\n#qb .qb-status span{flex:0 0 auto}\n\n/* 좁은 화면의 아래 단추 */\n#qb .qb-nav{display:none}\n\n/* 창 */\n#qb .qb-veil{position:absolute; left:0; top:0; right:0; bottom:0; z-index:50; background:rgba(8,9,11,.55); display:flex; justify-content:center; align-items:flex-start; padding:56px 12px 12px}\n#qb .qb-win{width:560px; max-width:100%; max-height:100%; display:flex; flex-direction:column; background:var(--panel); border:1px solid var(--line2); border-radius:8px; box-shadow:0 14px 44px rgba(0,0,0,.5); overflow:hidden}\n#qb .qb-cmdin{border:0; border-bottom:1px solid var(--line); border-radius:0; padding:10px 14px; background:none; font-size:15px}\n#qb .qb-cmdin:focus{outline:none; border-color:var(--line)}\n#qb .qb-cmds{overflow:auto; padding:4px}\n#qb .qb-cmd{display:flex; align-items:center; justify-content:space-between; gap:10px; padding:5px 10px; border-radius:5px; cursor:pointer}\n#qb .qb-cmd.qb-cur{background:var(--acc-bg)}\n#qb .qb-cmd.qb-off{color:var(--dim); cursor:default; opacity:.7}\n#qb .qb-cmd .qb-why{font-size:11.5px; color:var(--dim); flex:0 0 auto}\n#qb .qb-setwin{width:640px}\n#qb .qb-winhead{display:flex; align-items:center; justify-content:space-between; padding:10px 14px; border-bottom:1px solid var(--line); font-weight:600; font-size:15px}\n#qb .qb-winbody{overflow:auto; padding:12px 14px; display:flex; flex-direction:column; gap:10px}\n#qb .qb-winfoot{padding:8px 14px; border-top:1px solid var(--line); font-size:12px; color:var(--dim)}\n#qb .qb-f > span{display:block; font-size:12px; color:var(--dim); margin-bottom:2px}\n#qb .qb-chk{display:flex; align-items:center; font-size:13px; cursor:pointer}\n#qb .qb-grid{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px}\n#qb .qb-sec{font-weight:600; font-size:13px; margin-top:6px; padding-top:10px; border-top:1px solid var(--line)}\n#qb .qb-sub{font-size:12.5px; color:var(--dim); margin-top:2px}\n#qb .qb-mrow{display:grid; grid-template-columns:110px minmax(0,1.6fr) minmax(0,1fr) auto; gap:6px; align-items:center; margin-bottom:6px}\n#qb .qb-btnrow{display:flex; flex-wrap:wrap; gap:6px}\n#qb textarea.qb-json{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:12.5px; min-height:120px; resize:vertical; white-space:pre; overflow:auto}\n#qb .qb-msgline{font-size:12.5px; color:var(--dim); min-height:1.2em}\n\n/* 좁은 화면 */\n#qb.qb-narrow .qb-rail,#qb.qb-narrow .qb-split.qb-v,#qb.qb-narrow .qb-status,#qb.qb-narrow .qb-gloss,#qb.qb-narrow .qb-rootname,#qb.qb-narrow .qb-kbd{display:none}\n#qb.qb-narrow .qb-left,#qb.qb-narrow .qb-center,#qb.qb-narrow .qb-chat{flex:1 1 0; min-width:0; width:auto}\n#qb.qb-narrow .qb-nav{display:flex; flex:0 0 50px; height:50px; background:var(--panel); border-top:1px solid var(--line)}\n#qb.qb-narrow .qb-nav button{flex:1 1 0; border:0; border-radius:0; background:none; color:var(--dim); font-size:14px; position:relative; height:50px}\n#qb.qb-narrow .qb-nav button.qb-on{color:var(--text); background:none; box-shadow:inset 0 2px 0 var(--acc)}\n#qb.qb-narrow .qb-nav .qb-dot{position:absolute; top:11px; margin-left:4px}\n#qb.qb-narrow button{min-height:36px; padding:5px 12px; font-size:14px}\n#qb.qb-narrow .qb-brand{flex:0 0 auto}\n#qb.qb-narrow button.qb-find{flex:1 1 0}\n#qb.qb-narrow .qb-topright{flex:0 0 auto}\n#qb.qb-narrow .qb-topright:empty{display:none}\n#qb.qb-narrow input,#qb.qb-narrow textarea,#qb.qb-narrow select{font-size:16px}\n#qb.qb-narrow .qb-row{height:38px}\n#qb.qb-narrow .qb-tri{min-height:0; flex-basis:26px; width:26px; height:36px; padding:0; font-size:12px}\n#qb.qb-narrow .qb-notri{flex-basis:26px}\n#qb.qb-narrow .qb-savelist button{padding:6px 8px}\n#qb.qb-narrow .qb-tab{min-height:0; padding:4px 9px}\n#qb.qb-narrow .qb-tabs{overflow-x:auto; scrollbar-width:none}\n#qb.qb-narrow .qb-tabs::-webkit-scrollbar{display:none}\n#qb.qb-narrow .qb-tabs > *{flex-shrink:0; white-space:nowrap}\n#qb.qb-narrow .qb-tabs .qb-sp{flex:1 0 8px}\n#qb.qb-narrow .qb-body{padding:12px 12px 50px}\n#qb.qb-narrow button.qb-nameb{min-height:0; padding:5px 6px; font-size:15.5px}\n#qb.qb-narrow .qb-def.qb-root button.qb-nameb{font-size:20px}\n#qb.qb-narrow .qb-sent{padding-top:4px; padding-bottom:4px}\n#qb.qb-narrow button.qb-bulb{min-height:0; width:26px; height:30px; padding:0}\n#qb.qb-narrow .qb-quick{flex-wrap:nowrap; overflow-x:auto; padding-bottom:2px; scrollbar-width:none}\n#qb.qb-narrow .qb-quick::-webkit-scrollbar{display:none}\n#qb.qb-narrow .qb-quick button{flex:0 0 auto; border-radius:18px}\n#qb.qb-narrow .qb-chip button{min-height:0; padding:4px 7px}\n#qb.qb-narrow .qb-brow:not(.qb-click) .qb-bextra{display:none}\n#qb.qb-narrow .qb-brow:not(.qb-click) .qb-bname{flex:1 1 0}\n#qb.qb-narrow .qb-brow.qb-click{padding-top:5px; padding-bottom:5px}\n#qb.qb-narrow .qb-brow.qb-click .qb-bname{flex:1 1 100%}\n#qb.qb-narrow .qb-bottom .qb-tabs{overflow:visible}\n#qb.qb-narrow .qb-bottom .qb-tabs .qb-sp{display:none}\n#qb.qb-narrow .qb-bottom .qb-tabs .qb-tools{flex:1 0 100%; padding:2px 0 5px}\n#qb.qb-narrow .qb-brow{min-height:40px}\n#qb.qb-narrow .qb-veil{padding:8px}\n#qb.qb-narrow .qb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}\n#qb.qb-narrow .qb-mrow{grid-template-columns:minmax(0,1fr) auto; margin-bottom:12px}\n#qb.qb-narrow .qb-mrow .qb-murl,#qb.qb-narrow .qb-mrow .qb-mtok{grid-column:1 / 3}\n#qb.qb-narrow .qb-mrow .qb-mname{grid-column:1; grid-row:1}\n#qb.qb-narrow .qb-mrow .qb-mdel{grid-column:2; grid-row:1}\n#qb.qb-narrow .qb-user{max-width:92%}\n/* 프로젝트 파일 보기 */\n#qb .qb-pfile{flex:1 1 0; min-height:0; overflow:auto; padding:12px 22px 60px; position:relative}\n#qb .qb-pfhead{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:6px 10px; border:1px solid var(--line2); border-radius:5px; background:var(--warn-bg); color:var(--warn); font-size:12.5px}\n#qb .qb-pfonly{flex:1 1 220px; min-width:0}\n#qb .qb-pfpath{margin:8px 0 12px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,\"D2Coding\",monospace; font-size:12px; color:var(--dim); overflow-wrap:anywhere}\n#qb .qb-pfdoc{max-width:860px; line-height:1.7; word-break:keep-all; overflow-wrap:anywhere}\n#qb .qb-h{font-weight:600; margin:20px 0 6px; scroll-margin-top:12px}\n#qb .qb-h1{font-size:21px; margin-top:4px}\n#qb .qb-h2{font-size:16.5px; padding-bottom:3px; border-bottom:1px solid var(--line)}\n#qb .qb-h3{font-size:14.5px}\n#qb .qb-h4,#qb .qb-h5,#qb .qb-h6{font-size:13.5px; color:var(--dim)}\n#qb .qb-p{margin:6px 0}\n#qb .qb-li{position:relative; padding:1px 6px 1px 20px}\n#qb .qb-li::before{content:\"\"; position:absolute; left:8px; top:.74em; width:4px; height:4px; border-radius:50%; background:var(--dim)}\n#qb .qb-li.qb-num-li{padding-left:6px; display:flex; gap:6px}\n#qb .qb-li.qb-num-li::before{display:none}\n#qb .qb-limark{flex:0 0 auto; color:var(--dim); font-variant-numeric:tabular-nums}\n#qb .qb-libody{min-width:0}\n#qb .qb-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,\"D2Coding\",monospace; font-size:12.5px; padding:0 4px; border-radius:3px; background:#17181b; color:#cfd1d6}\n#qb .qb-fence{margin:6px 0; max-height:none}\n#qb .qb-tablebox{overflow-x:auto; margin:8px 0}\n#qb .qb-table{border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums}\n#qb .qb-table th,#qb .qb-table td{border:1px solid var(--line2); padding:3px 9px; text-align:left; vertical-align:top; overflow-wrap:normal; word-break:normal}\n#qb .qb-table th{background:var(--panel); font-weight:600}\n#qb .qb-quote{margin:6px 0; padding:2px 10px; border-left:3px solid var(--line2); color:var(--dim)}\n#qb .qb-hr{border:0; border-top:1px solid var(--line); margin:14px 0}\n#qb a.qb-link{color:var(--acc)}\n#qb .qb-row.qb-dir .qb-rowname{color:var(--dim)}\n#qb.qb-narrow .qb-pfile{padding:10px 12px 50px}\n";
 // ---------- 바탕: 도우미, 문답 빌더 작업, 브라우저 보관 ----------
 // QB_MODE('page' 또는 'confluence'), QB_PROMPT(프롬프트), QB_CSS는 build.py가 이 파일들 앞에 적어 준다.
 var CONF = QB_MODE === 'confluence';
@@ -1418,6 +1418,337 @@ function zipOf(entries) {
   parts.forEach(function (p) { out.set(p, at); at += p.length; });
   return out;
 }
+// ---------- 프로젝트 파일 보기: 묶음 파일 풀기, 프로젝트 파일 목록, 프로젝트 파일 본문, 파일 링크 ----------
+var PV = { files: null, order: [], cur: '', closed: {} };
+var PV_KEY = CONF ? 'project-files:' + CF.pageId : 'project-files';
+var PV_ONLY = '프로젝트 모양 파일은 이 화면에서 읽기만 가능합니다.';
+
+// 묶음 파일 풀기: zip 파일의 바이트 → [[경로, Uint8Array]]. want(경로)가 참인 파일만 꺼낸다
+async function unzip(buf, want) {
+  var b = new Uint8Array(buf), v = new DataView(b.buffer, b.byteOffset, b.byteLength), dec = new TextDecoder('utf-8');
+  function stop(msg) { var e = new Error(msg); e.zip = msg; return e; }
+  var SHAPE = 'zip 파일의 모양이 아닙니다.', METHOD = '풀지 못하는 방식으로 담은 파일이 있습니다.';
+  var end = -1;
+  for (var i = b.length - 22; i >= 0 && i >= b.length - 65557; i--) if (v.getUint32(i, true) === 0x06054b50) { end = i; break; }
+  if (end < 0) throw stop(SHAPE);
+  var count = v.getUint16(end + 10, true), at = v.getUint32(end + 16, true), out = [];
+  if (at === 0xFFFFFFFF || count === 0xFFFF) throw stop(METHOD);
+  for (var n = 0; n < count; n++) {
+    if (at + 46 > b.length || v.getUint32(at, true) !== 0x02014b50) throw stop(SHAPE);
+    var flags = v.getUint16(at + 8, true), method = v.getUint16(at + 10, true), size = v.getUint32(at + 20, true);
+    var nameLen = v.getUint16(at + 28, true), extraLen = v.getUint16(at + 30, true), noteLen = v.getUint16(at + 32, true), local = v.getUint32(at + 42, true);
+    var name = dec.decode(b.subarray(at + 46, at + 46 + nameLen));
+    at += 46 + nameLen + extraLen + noteLen;
+    if (name.charAt(name.length - 1) === '/' || !want(name)) continue;
+    if (flags & 1 || (method !== 0 && method !== 8)) throw stop(METHOD);
+    if (local + 30 > b.length || v.getUint32(local, true) !== 0x04034b50) throw stop(SHAPE);
+    var start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true), data = b.subarray(start, start + size);
+    if (method === 8) {
+      if (typeof DecompressionStream !== 'function') throw stop('이 브라우저는 줄인 파일을 풀지 못합니다.');
+      try { data = new Uint8Array(await new Response(new Blob([data]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()); }
+      catch (e) { throw stop(SHAPE); }
+    }
+    out.push([name, data]);
+  }
+  return out;
+}
+// 글로 된 바이트인지 보고 읽는다. 글이 아니면 null
+function bytesText(buf) {
+  for (var i = 0, n = Math.min(buf.length, 65536); i < n; i++) if (buf[i] === 0) return null;
+  try { return new TextDecoder('utf-8', { fatal: true }).decode(buf).replace(/^\uFEFF/, ''); } catch (e) { return null; }
+}
+function pvIsMd(path) { return /\.md$/i.test(path); }
+
+async function pvOpenZip(file) {
+  if (U.busy) return;
+  var entries;
+  try { entries = await unzip(await file.arrayBuffer(), pvIsMd); }
+  catch (e) { showErr('zip 파일을 읽지 못했습니다. ' + (e && e.zip ? e.zip : 'zip 파일의 모양이 아닙니다.')); return; }
+  var files = {};
+  entries.forEach(function (e) { var t = bytesText(e[1]); if (t != null) files[e[0]] = t; });
+  pvTake(files, file.name);
+}
+function pvPickZip() { if (!U.busy) pickFiles(false, function (fs) { pvOpenZip(fs[0]); }); }
+function pvPickFolder() {
+  if (U.busy) return;
+  var inp = el('input', { type: 'file', style: 'display:none', webkitdirectory: true, 'data-k': 'pvdir' });
+  inp.addEventListener('change', async function () {
+    var fs = Array.prototype.slice.call(inp.files || []), files = {}, name = '';
+    BOX.removeChild(inp);
+    for (var i = 0; i < fs.length; i++) {
+      var path = fs[i].webkitRelativePath || fs[i].name;
+      if (!name) name = path.split('/')[0];
+      if (!pvIsMd(path)) continue;
+      var t = await readTextFile(fs[i]);
+      if (t != null) files[path] = t;
+    }
+    pvTake(files, name || '폴더');
+  });
+  inp.addEventListener('cancel', function () { if (inp.parentNode) BOX.removeChild(inp); });
+  BOX.appendChild(inp); inp.click();
+}
+
+// 받은 파일 { 경로: 글 }을 정의 모양 디렉토리이면 정의 트리로 가져오고, 아니면 프로젝트 모양 파일로 연다
+function pvTake(raw, name) {
+  var files = {}, paths = [];
+  Object.keys(raw).forEach(function (p) { var q = mfNorm(p.replace(/\\/g, '/')).join('/'); if (q && pvIsMd(q)) { files[q] = raw[p]; paths.push(q); } });
+  if (!paths.length) { showErr('md 파일이 없습니다.'); return; }
+  paths.sort();
+  // md 파일이 모두 든 가장 깊은 디렉토리
+  var root = mfDirname(paths[0]).split('/').filter(Boolean);
+  paths.forEach(function (p) { var d = mfDirname(p).split('/').filter(Boolean), i = 0; while (i < root.length && i < d.length && root[i] === d[i]) i++; root = root.slice(0, i); });
+  var pre = root.length ? root.join('/') + '/' : '', readme = pre + MF_README;
+  if (Object.prototype.hasOwnProperty.call(files, readme)) {
+    var lines = files[readme].replace(/\r\n/g, '\n').split('\n').filter(function (l) { return l.trim(); });
+    if (paths.length === 1 || (lines.length && MF_ITEM.test(lines[lines.length - 1]))) {
+      var rel = {}, r;
+      paths.forEach(function (p) { rel[p.slice(pre.length)] = files[p]; });
+      try { r = mfMerge(rel); } catch (e) { showErr('여러 파일 정의 트리를 읽지 못했습니다. ' + (e && e.mf ? e.mf : '')); return; }
+      if (r.notes.length) showNote('여러 파일을 읽으며 알릴 일 ' + r.notes.length + '가지\n' + r.notes.join('\n'));
+      importTreeText(r.text, name);
+      return;
+    }
+  }
+  PV.files = files; PV.order = paths; PV.closed = {};
+  PV.cur = paths.slice().sort(function (a, b) { var x = a.split('/').length, y = b.split('/').length; return x - y || (a < b ? -1 : a > b ? 1 : 0); })[0];
+  pvKeep();
+  U.tab = 'files';
+  if (U.narrow) U.npane = 'center';
+  showNote('프로젝트 모양 파일 ' + paths.length + '개를 열었습니다. 이 화면에서는 읽기만 가능합니다.');
+  renderAll();
+  if (E.pfile) E.pfile.scrollTop = 0;
+}
+function pvKeep() { idbSet(PV_KEY, PV.files ? { files: PV.files, cur: PV.cur } : null); }
+function pvClose() {
+  PV.files = null; PV.order = []; PV.cur = ''; PV.closed = {};
+  pvKeep();
+  if (U.tab === 'files') U.tab = 'tree';
+  renderAll();
+}
+function pvInit() {
+  idbGet(PV_KEY).then(function (v) {
+    if (PV.files || !v || !v.files || typeof v.files !== 'object') return;
+    var paths = Object.keys(v.files).filter(function (p) { return typeof v.files[p] === 'string'; }).sort();
+    if (!paths.length) return;
+    PV.files = v.files; PV.order = paths; PV.cur = paths.indexOf(v.cur) >= 0 ? v.cur : paths[0];
+    renderAll();
+  });
+}
+function pvHas(p) { return !!PV.files && Object.prototype.hasOwnProperty.call(PV.files, p); }
+
+// 파일 링크로 가거나 목록에서 고른 파일을 본문에 보인다. hash는 제목 주소
+function pvShow(path, hash) {
+  if (!pvHas(path)) return;
+  var same = PV.cur === path;
+  PV.cur = path;
+  var parts = path.split('/');
+  for (var i = 1; i < parts.length; i++) delete PV.closed[parts.slice(0, i).join('/')];
+  pvKeep();
+  U.tab = 'files';
+  if (U.narrow) U.npane = 'center';
+  renderAll();
+  var to = null;
+  if (hash) {
+    var want = hash;
+    try { want = decodeURIComponent(hash); } catch (e) {}
+    want = want.toLowerCase();
+    Array.prototype.forEach.call(E.pfile.querySelectorAll('[data-slug]'), function (h) { if (!to && h.getAttribute('data-slug') === want) to = h; });
+  }
+  if (to) E.pfile.scrollTop = Math.max(0, to.offsetTop - 10);
+  else if (!same || !hash) E.pfile.scrollTop = 0;
+  var row = E.list.querySelector('.qb-row.qb-cur');
+  if (row && row.scrollIntoView) row.scrollIntoView({ block: 'nearest' });
+}
+
+// ---------- 프로젝트 파일 목록 ----------
+// 보이는 줄 [{dir, path, name, depth, shut}]: 한 디렉토리 안에서 파일 먼저, 디렉토리 다음, 이름의 차례
+function pvRows() {
+  var top = { dirs: {}, files: [] }, rows = [];
+  PV.order.forEach(function (p) {
+    var parts = p.split('/'), node = top;
+    parts.slice(0, -1).forEach(function (d) { node = node.dirs[d] || (node.dirs[d] = { dirs: {}, files: [] }); });
+    node.files.push(p);
+  });
+  (function walk(node, pre, depth) {
+    node.files.slice().sort().forEach(function (p) { rows.push({ dir: false, path: p, name: p.slice(pre.length), depth: depth }); });
+    Object.keys(node.dirs).sort().forEach(function (d) {
+      var path = pre + d, shut = !!PV.closed[path];
+      rows.push({ dir: true, path: path, name: d, depth: depth, shut: shut });
+      if (!shut) walk(node.dirs[d], path + '/', depth + 1);
+    });
+  })(top, '', 0);
+  return rows;
+}
+function pvToggle(path) {
+  if (PV.closed[path]) delete PV.closed[path]; else PV.closed[path] = 1;
+  var a = doc.activeElement, key = a && a.getAttribute && a.getAttribute('data-k');
+  renderLeft();
+  if (key) { var r = E.list.querySelector('[data-k="' + key + '"]'); if (r) { var z = E.list.querySelector('.qb-row[tabindex="0"]'); if (z) z.setAttribute('tabindex', '-1'); r.setAttribute('tabindex', '0'); r.focus(); } }
+}
+function pvRenderList() {
+  E.list.setAttribute('aria-label', '프로젝트 파일 목록');
+  E.listhead.appendChild(el('span', { cls: 'qb-hd', text: '프로젝트 파일' }));
+  E.listhead.appendChild(el('span', { cls: 'qb-count', text: '파일 ' + PV.order.length }));
+  E.listhead.appendChild(B('모두 열기', function () { PV.closed = {}; renderLeft(); }, { k: 'openall' }));
+  E.listhead.appendChild(B('모두 닫기', function () {
+    PV.order.forEach(function (p) { var parts = p.split('/'); for (var i = 1; i < parts.length; i++) PV.closed[parts.slice(0, i).join('/')] = 1; });
+    renderLeft();
+  }, { k: 'closeall' }));
+  pvRows().forEach(function (r, i) {
+    var cur = !r.dir && r.path === PV.cur;
+    var row = el('div', { cls: 'qb-row' + (cur ? ' qb-cur' : '') + (r.dir ? ' qb-dir' : ''), role: 'treeitem', tabindex: cur ? '0' : '-1', 'data-k': 'pf-' + r.path, 'aria-level': String(r.depth + 1), 'aria-expanded': r.dir ? String(!r.shut) : null, 'aria-selected': String(cur), title: r.path,
+      style: 'padding-left:' + (4 + r.depth * (U.narrow ? 10 : 14)) + 'px' });
+    if (r.dir) row.appendChild(el('span', { cls: 'qb-tri', 'aria-hidden': 'true', text: r.shut ? '▶' : '▼' }));
+    else row.appendChild(el('span', { cls: 'qb-notri' }));
+    row.appendChild(el('span', { cls: 'qb-rowname', text: r.name }));
+    function act() { if (r.dir) pvToggle(r.path); else pvShow(r.path); }
+    row.addEventListener('click', act);
+    row.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowRight' && r.dir && r.shut) { e.preventDefault(); pvToggle(r.path); }
+      else if (e.key === 'ArrowLeft' && r.dir && !r.shut) { e.preventDefault(); pvToggle(r.path); }
+      else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); act(); }
+      else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        var rows = E.list.querySelectorAll('.qb-row'), at = Array.prototype.indexOf.call(rows, row), nx = rows[at + (e.key === 'ArrowDown' ? 1 : -1)];
+        if (nx) { e.preventDefault(); row.setAttribute('tabindex', '-1'); nx.setAttribute('tabindex', '0'); nx.focus(); }
+      }
+    });
+    E.list.appendChild(row);
+  });
+  if (E.list.firstChild && !E.list.querySelector('.qb-row[tabindex="0"]')) E.list.firstChild.setAttribute('tabindex', '0');
+}
+
+// ---------- 프로젝트 파일 본문 ----------
+// 제목 주소: GitHub가 제목에 붙이는 주소
+function pvSlug(text) {
+  var s = text.trim().toLowerCase();
+  try { s = s.replace(new RegExp('[^\\p{L}\\p{M}\\p{N}\\p{Pc} -]', 'gu'), ''); } catch (e) { s = s.replace(/[^\w\u00A0-\uFFFF -]/g, ''); }
+  return s.replace(/ /g, '-');
+}
+var PV_INLINE = /(`+)([\s\S]*?[^`])\1(?!`)|(!?)\[((?:[^\[\]]|\[[^\[\]]*\])*)\]\(([^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)|\*\*([^*\n]+)\*\*/g;
+// 줄 안의 글을 그린다. 돌려주는 값은 꾸밈을 뺀 글
+function pvInline(node, text, noLink) {
+  var re = new RegExp(PV_INLINE.source, 'g'), last = 0, m, plainText = '';
+  function put(s) { if (s) { node.appendChild(doc.createTextNode(s)); plainText += s; } }
+  while ((m = re.exec(text))) {
+    put(text.slice(last, m.index)); last = m.index + m[0].length;
+    if (m[1]) { var c = m[2].replace(/^ (.*) $/, '$1'); node.appendChild(el('code', { cls: 'qb-code', text: c })); plainText += c; continue; }
+    if (m[6] != null) { var bd = el('b'); plainText += pvInline(bd, m[6], noLink); node.appendChild(bd); continue; }
+    if (m[3] || noLink) { var sp = el('span'); plainText += pvInline(sp, m[4], true); node.appendChild(sp); continue; }
+    plainText += pvLink(node, m[4], m[5], m[0]);
+  }
+  put(text.slice(last));
+  return plainText;
+}
+// 파일 링크
+function pvLink(node, word, href, raw) {
+  var a;
+  if (/^https?:\/\//i.test(href)) {
+    a = el('a', { cls: 'qb-link', href: href, target: '_blank', rel: 'noopener noreferrer' });
+    var w = pvInline(a, word, true); node.appendChild(a); return w;
+  }
+  if (MF_SCHEME.test(href) || !href) { node.appendChild(doc.createTextNode(raw)); return raw; }
+  var i = href.indexOf('#'), path = i < 0 ? href : href.slice(0, i), hash = i < 0 ? '' : href.slice(i + 1), target = PV.cur;
+  if (path) {
+    try { path = decodeURIComponent(path); } catch (e) {}
+    target = path.charAt(0) === '/' ? mfNorm(path).join('/') : mfJoinPath(mfDirname(PV.cur), path);
+    if (!pvHas(target) && pvHas(target + '/' + MF_README)) target = target + '/' + MF_README;
+  }
+  if (pvHas(target)) {
+    a = el('span', { cls: 'qb-link', role: 'link', tabindex: '0', title: path ? target : null });
+    a.addEventListener('click', function (e) { e.stopPropagation(); pvShow(target, hash); });
+    a.addEventListener('keydown', function (e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); pvShow(target, hash); } });
+  } else a = el('span', { cls: 'qb-dead', title: '이 링크가 가리키는 파일이 받은 파일에 없습니다' });
+  var out = pvInline(a, word, true); node.appendChild(a); return out;
+}
+// 표의 한 줄을 칸으로 나눈다. 백틱 사이와 \| 는 나누지 않는다
+function pvCells(line) {
+  var s = line.trim(), cells = [], cur = '', tick = false;
+  if (s.charAt(0) === '|') s = s.slice(1);
+  for (var i = 0; i < s.length; i++) {
+    var ch = s.charAt(i);
+    if (ch === '\\' && s.charAt(i + 1) === '|') { cur += '|'; i++; continue; }
+    if (ch === '`') tick = !tick;
+    if (ch === '|' && !tick) { cells.push(cur.trim()); cur = ''; continue; }
+    cur += ch;
+  }
+  if (cur.trim()) cells.push(cur.trim());
+  return cells;
+}
+var PV_FENCE = /^(\s*)(`{3,}|~{3,})(.*)$/, PV_LI = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/, PV_SEP = /^\s*\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?\s*$/;
+function pvRenderDoc(box, text) {
+  var lines = text.replace(/\r\n/g, '\n').split('\n'), i = 0, seen = {}, para = null, item = null, stack = [];
+  function flush() { para = null; item = null; }
+  function width(ws) { return ws.replace(/\t/g, '    ').length; }
+  while (i < lines.length) {
+    var line = lines[i], m;
+    if ((m = PV_FENCE.exec(line))) {
+      var code = [], mark = m[2], pad = width(m[1]);
+      i++;
+      while (i < lines.length && !(lines[i].trim().indexOf(mark) === 0 && !lines[i].trim().slice(mark.length).trim())) { code.push(lines[i].slice(Math.min(pad, lines[i].length - lines[i].replace(/^\s+/, '').length))); i++; }
+      i++;
+      var depth = 0; if (pad) stack.forEach(function (w) { if (w < pad) depth++; });
+      box.appendChild(el('div', { cls: 'qb-pre qb-fence', tabindex: '0', style: depth ? 'margin-left:' + depth * 18 + 'px' : null, text: code.join('\n') }));
+      flush(); continue;
+    }
+    if (!line.trim()) { flush(); i++; continue; }
+    if ((m = HEAD_RE.exec(line))) {
+      var level = m[1].length, h = el('div', { cls: 'qb-h qb-h' + level, role: 'heading', 'aria-level': String(level) });
+      var slug = pvSlug(pvInline(h, m[2].replace(/\s+#+$/, '')));
+      if (Object.prototype.hasOwnProperty.call(seen, slug)) { seen[slug]++; slug = slug + '-' + seen[slug]; } else seen[slug] = 0;
+      h.setAttribute('data-slug', slug);
+      box.appendChild(h); flush(); stack = []; i++; continue;
+    }
+    if (line.trim().charAt(0) === '|' && i + 1 < lines.length && PV_SEP.test(lines[i + 1]) && lines[i + 1].indexOf('-') >= 0) {
+      var table = el('table', { cls: 'qb-table' }), head = el('tr'), n = 0;
+      pvCells(line).forEach(function (c) { var th = el('th'); pvInline(th, c); head.appendChild(th); n++; });
+      table.appendChild(el('thead', null, head));
+      var tb = el('tbody');
+      i += 2;
+      while (i < lines.length && lines[i].trim().charAt(0) === '|') {
+        var tr = el('tr'), cells = pvCells(lines[i]);
+        for (var k = 0; k < Math.max(n, cells.length); k++) { var td = el('td'); pvInline(td, cells[k] || ''); tr.appendChild(td); }
+        tb.appendChild(tr); i++;
+      }
+      table.appendChild(tb);
+      box.appendChild(el('div', { cls: 'qb-tablebox', tabindex: '0' }, table));
+      flush(); continue;
+    }
+    if (/^\s*([-*_])(\s*\1){2,}\s*$/.test(line)) { box.appendChild(el('hr', { cls: 'qb-hr' })); flush(); i++; continue; }
+    if ((m = PV_LI.exec(line))) {
+      var w0 = width(m[1]);
+      while (stack.length && stack[stack.length - 1] >= w0) stack.pop();
+      var d = stack.length; stack.push(w0);
+      var num = /^\d/.test(m[2]);
+      item = el('div', { cls: 'qb-li' + (num ? ' qb-num-li' : ''), role: 'listitem', style: 'margin-left:' + d * 18 + 'px' });
+      if (num) item.appendChild(el('span', { cls: 'qb-limark', text: m[2].replace(')', '.') }));
+      var bodyNode = el('span', { cls: 'qb-libody' });
+      pvInline(bodyNode, m[3]);
+      item.appendChild(bodyNode); item.body = bodyNode;
+      box.appendChild(item); para = null; i++; continue;
+    }
+    if (/^\s*>/.test(line)) {
+      var q = el('div', { cls: 'qb-quote' }); pvInline(q, line.replace(/^\s*>\s?/, ''));
+      box.appendChild(q); flush(); i++; continue;
+    }
+    // 그 밖의 줄: 목록 아래에 들여 쓴 줄은 그 목록에 잇고, 아니면 문단
+    if (item && /^\s+\S/.test(line)) { item.body.appendChild(doc.createTextNode(' ')); pvInline(item.body, line.trim()); i++; continue; }
+    if (!para) { para = el('div', { cls: 'qb-p' }); box.appendChild(para); item = null; stack = []; }
+    else para.appendChild(doc.createTextNode(' '));
+    pvInline(para, line.trim());
+    i++;
+  }
+}
+function pvRenderFile() {
+  var top = E.pfile.scrollTop;
+  clear(E.pfile);
+  if (!PV.files) return;
+  E.pfile.appendChild(el('div', { cls: 'qb-pfhead' }, el('span', { cls: 'qb-pfonly', text: PV_ONLY }), B('프로젝트 파일 닫기', pvClose, { k: 'pfclose', title: '받은 프로젝트 파일을 화면과 브라우저 보관에서 지웁니다' })));
+  E.pfile.appendChild(el('div', { cls: 'qb-pfpath', text: PV.cur }));
+  var box = el('div', { cls: 'qb-pfdoc' });
+  pvRenderDoc(box, PV.files[PV.cur] || '');
+  E.pfile.appendChild(box);
+  E.pfile.scrollTop = top;
+}
 // ---------- 파일 내보내기와 가져오기, 정의 트리 저장 (폴더 저장, 하위 페이지 저장) ----------
 var FS = { can: false, dir: null, stored: null, list: [] };
 var ERR_DIR = '폴더에서 읽거나 쓰지 못했습니다. 폴더를 다시 열어 주세요.';
@@ -1470,6 +1801,7 @@ function importPick(as) {
 }
 async function importFile(file, as) {
   if (U.busy) return;
+  if (/\.zip$/i.test(file.name)) { pvOpenZip(file); return; }
   var text = await readTextFile(file), name = file.name;
   if (text == null) { showErr('글로 된 파일만 받습니다. ' + name + '은 넣지 않았습니다.'); return; }
   if (as === 'out') {
@@ -1490,11 +1822,16 @@ async function importFile(file, as) {
     showNote('작업 파일 ' + name + '을 가져왔습니다.');
     changed(); renderAll(); return;
   }
+  importTreeText(text, name);
+}
+// 정의 트리 글을 가져와 정의 트리를 바꾼다
+function importTreeText(text, name) {
   var defs = parseTree(text);
   if (!defs.length) { showErr('정의 이름 줄(# 으로 시작하는 줄)이 없는 파일입니다.'); return; }
   cancelEdit(); pushUndo('가져오기');
   W.defs = defs; W.cands = [];
   U.sel = null; U.selSent = -1; U.recent = {};
+  U.tab = 'tree';
   addUserTurn('정의 트리를 파일 「' + name + '」에서 가져왔습니다.');
   changed(); renderAll();
 }
@@ -1996,10 +2333,11 @@ function mount() {
   E.body = el('div', { cls: 'qb-body' });
   E.body.addEventListener('click', bodyDouble, true);
   E.outs = el('div', { cls: 'qb-outs' });
+  E.pfile = el('div', { cls: 'qb-pfile' });
   E.btabs = el('div', { cls: 'qb-tabs' });
   E.blist = el('div', { cls: 'qb-blist' });
   E.bottom = el('div', { cls: 'qb-bottom' }, E.btabs, E.blist);
-  E.center = el('div', { cls: 'qb-center' }, E.ctabs, E.body, E.outs, E.s3, E.bottom);
+  E.center = el('div', { cls: 'qb-center' }, E.ctabs, E.body, E.outs, E.pfile, E.s3, E.bottom);
   // 문답 칸
   E.restart = B('문답 새로 시작', restartChat, { k: 'restart', title: '문답에 오간 말을 비우고 처음부터 다시 문답합니다. 정의 트리와 사용자의 자료는 그대로 둡니다.' });
   E.log = el('div', { cls: 'qb-log', role: 'log', 'aria-label': '문답에 오간 말' });
@@ -2033,6 +2371,14 @@ function mount() {
     if (!hasFiles(e)) return;
     e.preventDefault(); depth = 0; E.chat.classList.remove('qb-drop');
     attach(Array.prototype.slice.call(e.dataTransfer.files || []));
+  });
+  // zip 파일 하나를 가운데 칸에 끌어다 놓기: 프로젝트 파일 보기
+  E.center.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+  E.center.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    var fs = Array.prototype.slice.call(e.dataTransfer.files || []).filter(function (f) { return /\.zip$/i.test(f.name); });
+    if (fs.length) pvOpenZip(fs[0]);
   });
   glossInit();
   doc.addEventListener('keydown', onKey, true);
@@ -2106,7 +2452,7 @@ function layout() {
   E.left.style.flexBasis = n ? '' : U.size.left + 'px';
   E.chat.style.flexBasis = n ? '' : U.size.chat + 'px';
   E.bottom.style.flexBasis = Math.max(60, Math.min(U.size.bottom, Math.max(60, E.center.clientHeight - 140))) + 'px';
-  E.body.hidden = U.tab !== 'tree'; E.outs.hidden = U.tab !== 'outs';
+  E.body.hidden = U.tab !== 'tree'; E.outs.hidden = U.tab !== 'outs'; E.pfile.hidden = U.tab !== 'files';
 }
 
 // ---------- 다시 그리기 ----------
@@ -2198,6 +2544,9 @@ function renderLeft() {
     E.files.appendChild(B(U.copyMsg || '복사', copyTree, { k: 'copy', disabled: !defs.length }));
   }
   E.files.appendChild(B(U.armed.reset ? '한 번 더 누르면 지웁니다' : '새로 시작', resetBtn, { k: 'reset', cls: U.armed.reset ? 'qb-armed' : null, disabled: U.busy }));
+  // 프로젝트 파일 탭을 연 동안에는 정의 트리 목록의 자리에 프로젝트 파일 목록
+  if (U.tab === 'files' && PV.files) { pvRenderList(); return; }
+  E.list.setAttribute('aria-label', '정의 트리 목록');
   // 정의 트리 목록
   E.listhead.appendChild(term(el('span', { cls: 'qb-hd', text: '정의 트리' }), ['정의 트리']));
   var anyKids = defs.some(function (d, i) { return hasKids(defs, i); });
@@ -2308,6 +2657,8 @@ function renderCenter() {
   E.ctabs.setAttribute('role', 'tablist');
   E.ctabs.appendChild(tab('정의 트리', U.tab === 'tree', function () { U.tab = 'tree'; renderAll(); }, ['정의 트리'], 'tab-tree'));
   E.ctabs.appendChild(tab('빌드 산출물 ' + W.outs.length, U.tab === 'outs', function () { cancelEdit(); U.tab = 'outs'; renderAll(); }, ['빌드 산출물'], 'tab-outs'));
+  if (U.tab === 'files' && !PV.files) U.tab = 'tree';
+  if (PV.files) E.ctabs.appendChild(tab('프로젝트 파일 ' + PV.order.length, U.tab === 'files', function () { cancelEdit(); U.tab = 'files'; renderAll(); }, null, 'tab-files'));
   E.ctabs.appendChild(el('span', { cls: 'qb-sp' }));
   var tools = el('span', { cls: 'qb-tools' });
   tools.appendChild(B('되돌리기', undo, { k: 'undo', title: '정의 트리를 바꾸기 바로 앞으로 되돌립니다. 스무 번까지 됩니다.' }));
@@ -2315,7 +2666,7 @@ function renderCenter() {
   eb.addEventListener('mousedown', function () { if (U.edit) cancelEdit(); });
   tools.appendChild(eb);
   E.ctabs.appendChild(tools);
-  if (U.tab === 'tree') renderBody(); else renderOuts();
+  if (U.tab === 'tree') renderBody(); else if (U.tab === 'files') pvRenderFile(); else renderOuts();
 }
 function toggleEdit() {
   cancelEdit();
@@ -2902,6 +3253,9 @@ var COMMANDS = [
   { n: '내보내기: 작업 전체 (문답, 정의 트리, 사용자의 자료, 빌드 산출물)', run: function () { exportWork(); } },
   { n: '가져오기: 정의 트리 파일 또는 작업 파일', run: function () { importPick('tree'); } },
   { n: '가져오기: 빌드 산출물 파일', run: function () { importPick('out'); } },
+  { n: '프로젝트 파일 보기: zip 파일 열기', run: function () { pvPickZip(); } },
+  { n: '프로젝트 파일 보기: 폴더 열기', run: function () { pvPickFolder(); } },
+  { n: '프로젝트 파일 보기: 닫기', show: function () { return !!PV.files; }, run: function () { pvClose(); } },
   { n: 'LLM과 MCP 설정', show: function () { return !CL.inside; }, run: function () { openSettings(); } }
 ];
 
@@ -3097,6 +3451,7 @@ function init() {
   afterTree();
   if (!CL.inside) dirInit();
   mount();
+  pvInit();
   renderAll(); sizeSay(); scrollLog(true);
   if (CL.inside) initClaude();
   else {

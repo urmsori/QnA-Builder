@@ -90,7 +90,7 @@ T.TREE = { kind: 'qna-builder', turns: [{ who: 'user', text: '빵집 예약을 �
   const filters = process.argv.slice(2);
   const servers = srv.start();
   const browser = await chromium.launch();
-  const cases = Object.assign({}, require('./cases_page.js'), require('./cases_llm.js'), require('./cases_again.js'), require('./cases_save.js'), require('./cases_conf.js'), require('./cases_ux.js'), require('./cases_multi.js'));
+  const cases = Object.assign({}, require('./cases_page.js'), require('./cases_llm.js'), require('./cases_again.js'), require('./cases_save.js'), require('./cases_conf.js'), require('./cases_ux.js'), require('./cases_multi.js'), require('./cases_project.js'));
   let code = 0;
   try {
     for (const name of Object.keys(cases)) {

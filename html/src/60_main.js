@@ -76,6 +76,9 @@ var COMMANDS = [
   { n: '내보내기: 작업 전체 (문답, 정의 트리, 사용자의 자료, 빌드 산출물)', run: function () { exportWork(); } },
   { n: '가져오기: 정의 트리 파일 또는 작업 파일', run: function () { importPick('tree'); } },
   { n: '가져오기: 빌드 산출물 파일', run: function () { importPick('out'); } },
+  { n: '프로젝트 파일 보기: zip 파일 열기', run: function () { pvPickZip(); } },
+  { n: '프로젝트 파일 보기: 폴더 열기', run: function () { pvPickFolder(); } },
+  { n: '프로젝트 파일 보기: 닫기', show: function () { return !!PV.files; }, run: function () { pvClose(); } },
   { n: 'LLM과 MCP 설정', show: function () { return !CL.inside; }, run: function () { openSettings(); } }
 ];
 
@@ -271,6 +274,7 @@ function init() {
   afterTree();
   if (!CL.inside) dirInit();
   mount();
+  pvInit();
   renderAll(); sizeSay(); scrollLog(true);
   if (CL.inside) initClaude();
   else {

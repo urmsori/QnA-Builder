@@ -50,6 +50,7 @@ function importPick(as) {
 }
 async function importFile(file, as) {
   if (U.busy) return;
+  if (/\.zip$/i.test(file.name)) { pvOpenZip(file); return; }
   var text = await readTextFile(file), name = file.name;
   if (text == null) { showErr('글로 된 파일만 받습니다. ' + name + '은 넣지 않았습니다.'); return; }
   if (as === 'out') {
@@ -70,11 +71,16 @@ async function importFile(file, as) {
     showNote('작업 파일 ' + name + '을 가져왔습니다.');
     changed(); renderAll(); return;
   }
+  importTreeText(text, name);
+}
+// 정의 트리 글을 가져와 정의 트리를 바꾼다
+function importTreeText(text, name) {
   var defs = parseTree(text);
   if (!defs.length) { showErr('정의 이름 줄(# 으로 시작하는 줄)이 없는 파일입니다.'); return; }
   cancelEdit(); pushUndo('가져오기');
   W.defs = defs; W.cands = [];
   U.sel = null; U.selSent = -1; U.recent = {};
+  U.tab = 'tree';
   addUserTurn('정의 트리를 파일 「' + name + '」에서 가져왔습니다.');
   changed(); renderAll();
 }

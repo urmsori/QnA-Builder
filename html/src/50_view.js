@@ -80,10 +80,11 @@ function mount() {
   E.body = el('div', { cls: 'qb-body' });
   E.body.addEventListener('click', bodyDouble, true);
   E.outs = el('div', { cls: 'qb-outs' });
+  E.pfile = el('div', { cls: 'qb-pfile' });
   E.btabs = el('div', { cls: 'qb-tabs' });
   E.blist = el('div', { cls: 'qb-blist' });
   E.bottom = el('div', { cls: 'qb-bottom' }, E.btabs, E.blist);
-  E.center = el('div', { cls: 'qb-center' }, E.ctabs, E.body, E.outs, E.s3, E.bottom);
+  E.center = el('div', { cls: 'qb-center' }, E.ctabs, E.body, E.outs, E.pfile, E.s3, E.bottom);
   // 문답 칸
   E.restart = B('문답 새로 시작', restartChat, { k: 'restart', title: '문답에 오간 말을 비우고 처음부터 다시 문답합니다. 정의 트리와 사용자의 자료는 그대로 둡니다.' });
   E.log = el('div', { cls: 'qb-log', role: 'log', 'aria-label': '문답에 오간 말' });
@@ -117,6 +118,14 @@ function mount() {
     if (!hasFiles(e)) return;
     e.preventDefault(); depth = 0; E.chat.classList.remove('qb-drop');
     attach(Array.prototype.slice.call(e.dataTransfer.files || []));
+  });
+  // zip 파일 하나를 가운데 칸에 끌어다 놓기: 프로젝트 파일 보기
+  E.center.addEventListener('dragover', function (e) { if (hasFiles(e)) e.preventDefault(); });
+  E.center.addEventListener('drop', function (e) {
+    if (!hasFiles(e)) return;
+    e.preventDefault();
+    var fs = Array.prototype.slice.call(e.dataTransfer.files || []).filter(function (f) { return /\.zip$/i.test(f.name); });
+    if (fs.length) pvOpenZip(fs[0]);
   });
   glossInit();
   doc.addEventListener('keydown', onKey, true);
@@ -190,7 +199,7 @@ function layout() {
   E.left.style.flexBasis = n ? '' : U.size.left + 'px';
   E.chat.style.flexBasis = n ? '' : U.size.chat + 'px';
   E.bottom.style.flexBasis = Math.max(60, Math.min(U.size.bottom, Math.max(60, E.center.clientHeight - 140))) + 'px';
-  E.body.hidden = U.tab !== 'tree'; E.outs.hidden = U.tab !== 'outs';
+  E.body.hidden = U.tab !== 'tree'; E.outs.hidden = U.tab !== 'outs'; E.pfile.hidden = U.tab !== 'files';
 }
 
 // ---------- 다시 그리기 ----------
@@ -282,6 +291,9 @@ function renderLeft() {
     E.files.appendChild(B(U.copyMsg || '복사', copyTree, { k: 'copy', disabled: !defs.length }));
   }
   E.files.appendChild(B(U.armed.reset ? '한 번 더 누르면 지웁니다' : '새로 시작', resetBtn, { k: 'reset', cls: U.armed.reset ? 'qb-armed' : null, disabled: U.busy }));
+  // 프로젝트 파일 탭을 연 동안에는 정의 트리 목록의 자리에 프로젝트 파일 목록
+  if (U.tab === 'files' && PV.files) { pvRenderList(); return; }
+  E.list.setAttribute('aria-label', '정의 트리 목록');
   // 정의 트리 목록
   E.listhead.appendChild(term(el('span', { cls: 'qb-hd', text: '정의 트리' }), ['정의 트리']));
   var anyKids = defs.some(function (d, i) { return hasKids(defs, i); });
@@ -392,6 +404,8 @@ function renderCenter() {
   E.ctabs.setAttribute('role', 'tablist');
   E.ctabs.appendChild(tab('정의 트리', U.tab === 'tree', function () { U.tab = 'tree'; renderAll(); }, ['정의 트리'], 'tab-tree'));
   E.ctabs.appendChild(tab('빌드 산출물 ' + W.outs.length, U.tab === 'outs', function () { cancelEdit(); U.tab = 'outs'; renderAll(); }, ['빌드 산출물'], 'tab-outs'));
+  if (U.tab === 'files' && !PV.files) U.tab = 'tree';
+  if (PV.files) E.ctabs.appendChild(tab('프로젝트 파일 ' + PV.order.length, U.tab === 'files', function () { cancelEdit(); U.tab = 'files'; renderAll(); }, null, 'tab-files'));
   E.ctabs.appendChild(el('span', { cls: 'qb-sp' }));
   var tools = el('span', { cls: 'qb-tools' });
   tools.appendChild(B('되돌리기', undo, { k: 'undo', title: '정의 트리를 바꾸기 바로 앞으로 되돌립니다. 스무 번까지 됩니다.' }));
@@ -399,7 +413,7 @@ function renderCenter() {
   eb.addEventListener('mousedown', function () { if (U.edit) cancelEdit(); });
   tools.appendChild(eb);
   E.ctabs.appendChild(tools);
-  if (U.tab === 'tree') renderBody(); else renderOuts();
+  if (U.tab === 'tree') renderBody(); else if (U.tab === 'files') pvRenderFile(); else renderOuts();
 }
 function toggleEdit() {
   cancelEdit();

@@ -33,7 +33,7 @@ ROOT = os.path.dirname(HERE)
 sys.path.insert(0, os.path.join(ROOT, "definition-tree"))
 import tree  # noqa: E402
 
-SOURCES = ["10_core.js", "20_tree.js", "30_llm.js", "35_multi.js", "40_save.js", "50_view.js", "60_main.js"]
+SOURCES = ["10_core.js", "20_tree.js", "30_llm.js", "35_multi.js", "37_project.js", "40_save.js", "50_view.js", "60_main.js"]
 
 
 def read(path):

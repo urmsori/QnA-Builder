@@ -282,3 +282,32 @@
 #qb.qb-narrow .qb-mrow .qb-mname{grid-column:1; grid-row:1}
 #qb.qb-narrow .qb-mrow .qb-mdel{grid-column:2; grid-row:1}
 #qb.qb-narrow .qb-user{max-width:92%}
+/* 프로젝트 파일 보기 */
+#qb .qb-pfile{flex:1 1 0; min-height:0; overflow:auto; padding:12px 22px 60px; position:relative}
+#qb .qb-pfhead{display:flex; flex-wrap:wrap; align-items:center; gap:6px 10px; padding:6px 10px; border:1px solid var(--line2); border-radius:5px; background:var(--warn-bg); color:var(--warn); font-size:12.5px}
+#qb .qb-pfonly{flex:1 1 220px; min-width:0}
+#qb .qb-pfpath{margin:8px 0 12px; font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"D2Coding",monospace; font-size:12px; color:var(--dim); overflow-wrap:anywhere}
+#qb .qb-pfdoc{max-width:860px; line-height:1.7; word-break:keep-all; overflow-wrap:anywhere}
+#qb .qb-h{font-weight:600; margin:20px 0 6px; scroll-margin-top:12px}
+#qb .qb-h1{font-size:21px; margin-top:4px}
+#qb .qb-h2{font-size:16.5px; padding-bottom:3px; border-bottom:1px solid var(--line)}
+#qb .qb-h3{font-size:14.5px}
+#qb .qb-h4,#qb .qb-h5,#qb .qb-h6{font-size:13.5px; color:var(--dim)}
+#qb .qb-p{margin:6px 0}
+#qb .qb-li{position:relative; padding:1px 6px 1px 20px}
+#qb .qb-li::before{content:""; position:absolute; left:8px; top:.74em; width:4px; height:4px; border-radius:50%; background:var(--dim)}
+#qb .qb-li.qb-num-li{padding-left:6px; display:flex; gap:6px}
+#qb .qb-li.qb-num-li::before{display:none}
+#qb .qb-limark{flex:0 0 auto; color:var(--dim); font-variant-numeric:tabular-nums}
+#qb .qb-libody{min-width:0}
+#qb .qb-code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"D2Coding",monospace; font-size:12.5px; padding:0 4px; border-radius:3px; background:#17181b; color:#cfd1d6}
+#qb .qb-fence{margin:6px 0; max-height:none}
+#qb .qb-tablebox{overflow-x:auto; margin:8px 0}
+#qb .qb-table{border-collapse:collapse; font-size:13px; font-variant-numeric:tabular-nums}
+#qb .qb-table th,#qb .qb-table td{border:1px solid var(--line2); padding:3px 9px; text-align:left; vertical-align:top; overflow-wrap:normal; word-break:normal}
+#qb .qb-table th{background:var(--panel); font-weight:600}
+#qb .qb-quote{margin:6px 0; padding:2px 10px; border-left:3px solid var(--line2); color:var(--dim)}
+#qb .qb-hr{border:0; border-top:1px solid var(--line); margin:14px 0}
+#qb a.qb-link{color:var(--acc)}
+#qb .qb-row.qb-dir .qb-rowname{color:var(--dim)}
+#qb.qb-narrow .qb-pfile{padding:10px 12px 50px}

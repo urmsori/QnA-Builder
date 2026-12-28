@@ -539,6 +539,7 @@ function actionList() {
     a.push({ name: '폴더 파일 목록', value: '하위 경로. 비우면 폴더 전체', tool: 'list_folder_files', arg: 'path', need: false, desc: '사용자가 연 폴더의 파일 경로를 받는다', run: actDirList });
     a.push({ name: '폴더 파일 읽기', value: '파일 경로', tool: 'read_folder_file', arg: 'path', need: true, desc: '사용자가 연 폴더의 파일을 읽는다', run: actDirRead });
   }
+  if (treeText(W.defs).length > PICK_AT) a.push({ name: '정의 읽기', value: '읽을 정의 이름. 여럿이면 쉼표로 나눔', tool: 'read_definitions', arg: 'names', need: true, desc: '정의 트리에서 그 이름의 정의를 정의 문장까지 읽는다', run: actReadDefs });
   a.push({ name: '정의 트리 점검', value: '', tool: 'check_definition_tree', arg: '', need: false, desc: '정의 트리 점검 도구의 제안을 받는다', run: actCheck });
   return a;
 }
@@ -608,6 +609,7 @@ async function actUrl(value, signal) {
   if (/html/i.test(res.headers.get('Content-Type') || '') || /^\s*<(!doctype|html)/i.test(text)) text = htmlToText(text);
   return putMat(value, text);
 }
+function actReadDefs(value) { return readDefs(W.defs, value); }
 function actCheck() {
   if (!W.defs.length) return '정의가 없습니다.';
   return suggText();

@@ -47,7 +47,7 @@ function only(f, prefix) { const out = {}; Object.keys(f).sort().forEach((k) => 
 async function saved(p) { await p.waitForFunction(() => document.querySelector('#qb [data-k=save]').textContent === '저장'); }
 async function exported(p, T) {
   const dl = p.waitForEvent('download');
-  await p.click(T.btn('내보내기'));
+  await T.cmd(p, '내보내기: 정의 트리 (정의_트리.md)');
   return fs.readFileSync(await (await dl).path(), 'utf8');
 }
 async function importTree(p, T, name, text) {
@@ -136,7 +136,7 @@ module.exports = {
     // 여러 파일 내보내기
     const now = await exported(p, T);
     const dl = p.waitForEvent('download');
-    await T.cmd(p, '내보내기: 여러 파일');
+    await p.click(T.btn('내보내기'));
     const zip = await (await dl).path();
     const listed = JSON.parse(execFileSync('python3', ['-c', 'import zipfile,sys,json; z=zipfile.ZipFile(sys.argv[1]); assert z.testzip() is None; print(json.dumps({n: z.read(n).decode("utf-8") for n in z.namelist()}))', zip], { encoding: 'utf8' }));
     const wantNow = pySplit(now);
@@ -184,5 +184,36 @@ module.exports = {
     T.ok('새 정의 트리 단추가 화면 안에 놓임', foot.length === 1 && foot[0][1] <= 391, foot);
     await T.shot(p, 'multi_03_narrow');
     await T.done(p, '좁은 화면의 여러 파일 저장');
+  },
+  async '정의 골라 건네기와 정의 읽기'(browser, T) {
+    // 2만 자를 넘는 정의 트리: 가지 40개에 잎이 둘씩
+    const long = '긴 정의 문장을 채우는 글 '.repeat(12).trim();
+    const defs = [[1, '큰 가게', ['- [가지 1](#가지-1)부터 가지 40까지 있는 가게']]];
+    for (let i = 1; i <= 40; i++) {
+      defs.push([2, '가지 ' + i, ['- [큰 가게](#큰-가게)의 가지', '- ' + long, '- 이웃은 [가지 ' + (i % 40 + 1) + '](#가지-' + (i % 40 + 1) + ')']]);
+      defs.push([3, '잎 ' + i + '-1', ['- ' + long]], [3, '잎 ' + i + '-2', ['- ' + long]]);
+    }
+    const p = await T.open(browser, { work: { kind: 'qna-builder', turns: [], defs, mats: [], cands: [], outs: [] } });
+    await T.say(p, '가지 7을 살펴봐 줘');
+    const input = String(T.reqs('가지 7을 살펴봐 줘')[0].body.messages[0].content);
+    const sec = input.split('\n===정의 트리===\n')[1].split('\n\n===고유어 후보===')[0];
+    const lines = sec.split('\n');
+    T.eq('2만 자를 넘으면 첫 줄에 알리는 글', lines[0], '정의 트리가 길어 정의 이름 목록과 고른 정의만 적습니다. 다른 정의는 read_definitions 도구로 읽습니다.');
+    T.eq('정의 이름 목록은 모든 정의의 정의 이름 줄', [lines[2], lines.slice(3, 124).filter((l) => /^#{1,3} /.test(l)).length, lines[3], lines[4], lines[5]], ['정의 이름 목록 (정의 121개)', 121, '# 큰 가게', '## 가지 1', '### 잎 1-1']);
+    const picked = sec.split('\n고른 정의 (정의 ')[1];
+    T.eq('고른 정의: 최상위 정의, 말에 든 정의와 그 위, 아래, 링크',
+      [picked.split('\n')[0], picked.split('\n').filter((l) => /^#{1,3} /.test(l))],
+      ['5개)', ['# 큰 가게', '## 가지 7', '### 잎 7-1', '### 잎 7-2', '## 가지 8']]);
+    T.ok('고른 정의는 정의 문장까지, 고르지 않은 정의의 정의 문장은 없음', picked.includes('## 가지 7\n- [큰 가게](#큰-가게)의 가지\n- ' + long) && !picked.includes('### 잎 9-1'));
+    await p.click('#qb [data-k=row-20]');
+    T.eq('고른 정의의 이름 아래와 목록 줄의 풀이에 정의 모양 파일의 경로', [await T.text(p, '#qb [data-k=path]'), await p.getAttribute('#qb [data-k=row-20]', 'title'), await p.getAttribute('#qb [data-k=row-19]', 'title'), await p.getAttribute('#qb [data-k=row-0]', 'title')],
+      ['정의_트리/가지_7/잎_7-1.md', '잎 7-1\n정의_트리/가지_7/잎_7-1.md', '가지 7\n정의_트리/가지_7/README.md', '큰 가게\n정의_트리/README.md']);
+    T.ok('LLM 입력의 정의 트리 구역이 정의 트리 글보다 짧음', sec.length < 4000, sec.length);
+    T.ok('정의 읽기 행동의 도구를 전달', T.toolNames(T.reqs('가지 7을 살펴봐 줘')[0]).includes('read_definitions'));
+    T.eq('정의 읽기 행동의 도구', T.tool('read_definitions', T.reqs('가지 7을 살펴봐 줘')[0]), { name: 'read_definitions', description: '정의 트리에서 그 이름의 정의를 정의 문장까지 읽는다', parameters: { type: 'object', properties: { names: { type: 'string', description: '읽을 정의 이름. 여럿이면 쉼표로 나눔' } }, required: ['names'] } });
+    await T.say(p, '도구로: read_definitions {"names":"잎 9-1, 없는 정의\\n## 큰 가게"} ;; read_definitions {"names":" , "}');
+    T.eq('정의 읽기의 결과', T.results(), ['### 잎 9-1\n- ' + long + '\n\n「없는 정의」이라는 정의가 없습니다.\n\n# 큰 가게\n- [가지 1](#가지-1)부터 가지 40까지 있는 가게', '정의 이름이 없습니다. names에 읽을 정의 이름을 쉼표로 나누어 적어 주세요.']);
+    T.eq('읽은 글을 사용자의 자료에 넣지 않음', (await T.work(p)).mats, []);
+    await T.done(p, '정의 골라 건네기와 정의 읽기');
   }
 };

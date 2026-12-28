@@ -148,7 +148,7 @@ module.exports = {
     await p.click('#qb [data-k=restart]');
     T.eq('문답 새로 시작으로 옮김', [await label('reset'), await label('restart')], ['새로 시작', '한 번 더 누르면 비웁니다']);
     await p.click('#qb [data-k=exp]');
-    T.eq('다른 단추를 누르면 그 단추의 일을 하고 처음 글', [await label('restart'), await T.dlName(p)], ['문답 새로 시작', '정의_트리.md']);
+    T.eq('다른 단추를 누르면 그 단추의 일을 하고 처음 글', [await label('restart'), await T.dlName(p)], ['문답 새로 시작', '정의_트리.zip']);
     await T.pick(p, 1); await p.click('#qb [data-k=d-del]');
     T.eq('정의 삭제 한 번 누름', await label('d-del'), '한 번 더 누르면 지웁니다');
     await p.keyboard.press('Escape');

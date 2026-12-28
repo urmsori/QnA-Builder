@@ -34,9 +34,10 @@ function mfDef(level, name) { return { level: level, name: name, body: [], child
 
 // 정의 트리 나누기: 정의 트리 글 → { 정의_트리 디렉토리에서 본 경로: 글 }
 function mfSplit(text) {
-  var top = null, stack = [], cur = null;
+  var top = null, stack = [], cur = null, fence = false;
   String(text).split('\n').forEach(function (line) {
-    var m = MF_HEAD.exec(line);
+    var bar = /^\s*```/.test(line), m = fence || bar ? null : MF_HEAD.exec(line);
+    if (bar) fence = !fence;
     if (!m) {
       if (!cur) { if (line.trim()) throw mfStop('첫 정의 이름 줄 앞에 글이 있습니다: ' + line); return; }
       cur.body.push(line); return;
@@ -103,9 +104,10 @@ function mfMerge(files) {
   function readFile(path, level) {
     var lines = files[path].replace(/^\uFEFF/, '').replace(/\r\n/g, '\n').split('\n');
     if (lines.length && lines[lines.length - 1] === '') lines.pop();
-    var first = null, base = 0, stack = [], cur = null;
+    var first = null, base = 0, stack = [], cur = null, fence = false;
     lines.forEach(function (line) {
-      var m = MF_HEAD.exec(line);
+      var bar = /^\s*```/.test(line), m = fence || bar ? null : MF_HEAD.exec(line);
+      if (bar) fence = !fence;
       if (!m) {
         if (!cur) { if (line.trim()) notes.push(path + ': 정의 이름 줄 앞의 글을 건너뜀'); return; }
         cur.body.push(line); return;

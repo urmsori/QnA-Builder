@@ -124,6 +124,7 @@
 #qb .qb-nameb .qb-num{font-weight:400; font-size:.86em}
 #qb.qb-edit .qb-def.qb-recent button.qb-nameb{color:var(--acc)}
 #qb.qb-edit .qb-def.qb-sel > .qb-name button.qb-nameb{background:var(--acc-bg)}
+#qb .qb-path{font-size:11px; color:var(--dim); padding:0 0 2px 2px; overflow-wrap:anywhere}
 #qb .qb-acts{display:flex; flex-wrap:wrap; gap:5px; align-items:center; padding:5px 0 1px}
 #qb .qb-acts button{font-size:12px; padding:1px 8px}
 #qb .qb-acts .qb-lab{font-size:12px; color:var(--dim); margin-right:2px}

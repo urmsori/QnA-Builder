@@ -40,7 +40,7 @@ module.exports = {
     T.eq('다시 열어도 문답 빌더 작업을 유지', [await T.count(p, '#qb .qb-msg'), await T.count(p, '#qb .qb-def'), await T.text(p, '#qb .qb-matn'), await T.text(p, '#qb [data-k=btab-cands]'), await T.text(p, '#qb [data-k=tab-outs]')], [2, 3, '사용자의 자료 1', '고유어 후보 1', '빌드 산출물 1']);
     // 내보내기
     let dl = p.waitForEvent('download');
-    await p.click(T.btn('내보내기'));
+    await T.cmd(p, '내보내기: 정의 트리 (정의_트리.md)');
     let d = await dl;
     const treeText = '# 빵집 예약\n- 손님이 [예약 주문](#예약-주문)을 미리 넣는 일\n- 점원이 예약 접수로 주문을 확인\n- 손님이 없는 정의로 가는 [죽은 말](#없는-정의)을 확인\n\n## 예약 주문\n- 손님이 받을 날과 빵을 적은 주문\n- 빵집 예약의 시작\n\n## 예약 접수\n- 점원이 예약 주문을 확인하는 일\n';
     T.eq('정의 트리 글을 정의_트리.md로', [await T.dlName(p), fs.readFileSync(await d.path(), 'utf8')], ['정의_트리.md', treeText]);

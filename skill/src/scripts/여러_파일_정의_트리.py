@@ -77,9 +77,11 @@ def walk(top):
 
 def parse_tree(text):
     """md 파일 하나의 정의 트리를 읽어 최상위 정의를 돌려준다."""
-    top, stack, current = None, [], None
+    top, stack, current, fence = None, [], None, False
     for line in text.split("\n"):
-        m = HEAD.match(line)
+        bar = line.lstrip().startswith("```")
+        m = None if fence or bar else HEAD.match(line)   # 코드 블록 안의 # 줄은 정의 이름 줄이 아니다
+        fence = fence != bar
         if not m:
             if current is None:
                 if line.strip():
@@ -205,9 +207,11 @@ def read_file(directory, path, level, notes):
         lines = f.read().replace("\r\n", "\n").split("\n")
     if lines and lines[-1] == "":
         lines.pop()   # 파일 끝의 줄바꿈
-    first, base, stack, current = None, 0, [], None
+    first, base, stack, current, fence = None, 0, [], None, False
     for line in lines:
-        m = HEAD.match(line)
+        bar = line.lstrip().startswith("```")
+        m = None if fence or bar else HEAD.match(line)
+        fence = fence != bar
         if not m:
             if current is None:
                 if line.strip():

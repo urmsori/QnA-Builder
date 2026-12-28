@@ -286,7 +286,7 @@ function renderLeft() {
   if (!CL.inside) E.files.appendChild(B(U.armed.savedel ? '한 번 더 누르면 파일 ' + U.staleN + '개를 지우고 저장' : U.saving ? '저장 중' : U.dirty && defs.length ? '저장 ●' : '저장', saveUnit, { k: 'save', cls: U.armed.savedel ? 'qb-armed' : null, disabled: !defs.length || !saveFeature() || U.busy || U.io }));
   E.files.appendChild(B(U.armed.imp ? '한 번 더 누르면 지금 것을 바꿉니다' : '가져오기', importBtn, { k: 'imp', cls: U.armed.imp ? 'qb-armed' : null, disabled: U.busy }));
   if (U.tab !== 'outs') {
-    E.files.appendChild(B('내보내기', exportTree, { k: 'exp', disabled: !defs.length }));
+    E.files.appendChild(B('내보내기', CL.inside ? exportTree : exportMany, { k: 'exp', disabled: !defs.length }));
     E.files.appendChild(B(U.copyMsg || '복사', copyTree, { k: 'copy', disabled: !defs.length }));
   }
   E.files.appendChild(B(U.armed.reset ? '한 번 더 누르면 지웁니다' : '새로 시작', resetBtn, { k: 'reset', cls: U.armed.reset ? 'qb-armed' : null, disabled: U.busy }));
@@ -301,14 +301,14 @@ function renderLeft() {
     E.listhead.appendChild(B('모두 열기', function () { U.closed = {}; renderLeft(); }, { k: 'openall' }));
     E.listhead.appendChild(B('모두 닫기', function () { W.defs.forEach(function (d, i) { if (hasKids(W.defs, i)) U.closed[d.name] = 1; }); renderLeft(); }, { k: 'closeall' }));
   }
-  var nums = numbersOf(defs), warn = {}, hideBelow = 0;
+  var nums = numbersOf(defs), paths = defPaths(defs), warn = {}, hideBelow = 0;
   U.sugg.forEach(function (s) { warn[s.name] = 1; });
   defs.forEach(function (d, i) {
     if (hideBelow && d.level > hideBelow) return;
     hideBelow = 0;
     var kids = hasKids(defs, i), shut = kids && U.closed[d.name];
     if (shut) hideBelow = d.level;
-    var row = el('div', { cls: 'qb-row' + (U.sel === d.name ? ' qb-cur' : ''), role: 'treeitem', tabindex: U.sel === d.name ? '0' : '-1', 'data-k': 'row-' + i, 'aria-level': String(d.level), 'aria-expanded': kids ? String(!shut) : null, 'aria-selected': String(U.sel === d.name), title: d.name,
+    var row = el('div', { cls: 'qb-row' + (U.sel === d.name ? ' qb-cur' : ''), role: 'treeitem', tabindex: U.sel === d.name ? '0' : '-1', 'data-k': 'row-' + i, 'aria-level': String(d.level), 'aria-expanded': kids ? String(!shut) : null, 'aria-selected': String(U.sel === d.name), title: d.name + '\n' + MF_DIR + '/' + paths[i],
       style: 'padding-left:' + (4 + (d.level - 1) * (U.narrow ? 10 : 14)) + 'px' });
     if (kids) row.appendChild(el('button', { type: 'button', cls: 'qb-tri', tabindex: '-1', 'aria-label': shut ? '아래 정의 열기' : '아래 정의 닫기', text: shut ? '▶' : '▼', onclick: function (e) { e.stopPropagation(); toggleClosed(d.name); } }));
     else row.appendChild(el('span', { cls: 'qb-notri' }));
@@ -462,6 +462,7 @@ function renderBody(force) {
       nb.addEventListener('click', function (e) { nameClick(i, e); });
       box.appendChild(el('div', { cls: 'qb-name', role: 'heading', 'aria-level': String(d.level) }, nb));
     }
+    if (sel) box.appendChild(el('div', { cls: 'qb-path', 'data-k': 'path', text: MF_DIR + '/' + defPaths(defs)[i] }));
     if (U.edit && sel) {
       var nc = W.cands.filter(function (c) { return c[1] === d.name; }).length;
       box.appendChild(el('div', { cls: 'qb-acts' },

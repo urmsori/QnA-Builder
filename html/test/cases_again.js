@@ -84,7 +84,7 @@ module.exports = {
     T.eq('같은 파일 이름의 빌드 산출물이 이미 같은 내용이면', [T.results(), (await T.work(p)).outs], [['빌드 산출물 「같은.txt」을 받았습니다 (6자).', SAMEOUT.replace('파일 이름', '같은.txt'), '빌드 산출물 「같은.txt」을 받았습니다 (6자).'], [['같은.txt', '다른 내용\n']]]);
     await T.done(p, '틀린 호출의 결과 글');
 
-    // 조금씩 받기를 끈 화면: 답의 choices[0].finish_reason
+    // 스트리밍을 끈 화면: 답의 choices[0].finish_reason
     p = await T.open(browser, { work: T.TREE, cfg: { stream: false } });
     play(A('', [good('한 번에 하나'), call('write_definitions', '{"definitions":[{"name":"한 번에 둘"')], { finish: 'length' }), A('긴 말이 끊김', null, { finish: 'length' }));
     await T.say(p, '한 번에 받은 끊긴 호출');
@@ -162,7 +162,7 @@ module.exports = {
     await send(p, '진행 표시');
     await p.waitForFunction(() => { const e = document.querySelector('#qb .qb-wait'); return e && /다시 보내고/.test(e.textContent); }, null, { timeout: 5000 });
     T.ok('다시 보내는 동안의 진행 표시', /^다시 보내고 있습니다 … \d+초$/.test(await T.text(p, '#qb .qb-wait')), await T.text(p, '#qb .qb-wait'));
-    T.eq('다시 보내는 동안 다시 받기 단추는 숨김', await T.count(p, '#qb [data-k=redo]'), 0);
+    T.eq('다시 보내는 동안 다시 받기 버튼은 숨김', await T.count(p, '#qb [data-k=redo]'), 0);
     await T.idle(p);
     T.eq('답을 다 받으면 진행 표시를 제거', [await T.count(p, '#qb .qb-wait'), (await turns(p)).pop()], [0, 'builder: 늦게 온 답']);
     play({ wait: 700, answer: { content: '처음 보낸 요청의 답' } });
@@ -207,12 +207,12 @@ module.exports = {
     T.eq('틀린 호출의 결과를 돌려준 때에도 여덟 번까지만 다시 질문', [S.llm.length - n, (await T.notes(p)).pop(), (await T.errs(p)).pop()], [8, '행동을 여덟 번 되풀이해 멈췄습니다.', EMPTY]);
     await T.done(p, '요청 다시 보내기');
 
-    // 조금씩 받기를 끈 화면
+    // 스트리밍을 끈 화면
     p = await T.open(browser, { work: T.TREE, cfg: { stream: false } });
     play({ raw: '' }, A('한 번에 다시 받은 답'));
     n = S.llm.length;
     await T.say(p, '한 번에 받기');
-    T.eq('조금씩 받기를 끈 화면도 다시 보냄', [S.llm.length - n, (await turns(p)).pop()], [2, 'builder: 한 번에 다시 받은 답']);
+    T.eq('스트리밍을 끈 화면도 다시 보냄', [S.llm.length - n, (await turns(p)).pop()], [2, 'builder: 한 번에 다시 받은 답']);
     await T.done(p, '한 번에 받는 화면의 요청 다시 보내기');
 
     // Claude 안 화면: 묻는 자리의 호출 하나를 같은 LLM 입력으로 통째로 다시
@@ -265,7 +265,7 @@ module.exports = {
     await p.evaluate(() => { window.__plan = [{ exec: [['write_definitions', { definitions: [{ name: '버릴 정의', sentences: ['버릴 정의 문장'] }] }]], text: '버릴 답' }, { text: '새로 받은 답' }]; window.__calls = []; });
     const before = (await T.work(p)).defs;
     await T.say(p, 'Claude: 다시 받기');
-    T.eq('Claude 안 화면: 차례가 끝나면 다시 받기 단추', [await T.count(p, '#qb [data-k=redo]'), (await T.work(p)).defs.length - before.length], [1, 1]);
+    T.eq('Claude 안 화면: 차례가 끝나면 다시 받기 버튼', [await T.count(p, '#qb [data-k=redo]'), (await T.work(p)).defs.length - before.length], [1, 1]);
     await p.click('#qb [data-k=redo]'); await T.idle(p);
     const cw = await T.work(p), cc = await p.evaluate(() => window.__calls);
     T.eq('Claude 안 화면의 다시 받기: 정의 트리를 답을 받기 전으로, 같은 말을 한 번만 남겨 다시', [cw.defs, cw.turns.slice(-2).map((t) => t.text), cw.turns.filter((t) => t.text === 'Claude: 다시 받기').length, cc.length, T.section(cc[1].input, '사용자의 말')],
@@ -289,7 +289,7 @@ module.exports = {
       await p.keyboard.press('Escape');
       return r;
     };
-    // 단추가 다른 것과 겹치지 않는지: 문답 칸 안에 있고 문답 칸의 다른 줄, 말 적는 칸과 겹치지 않는다
+    // 버튼이 다른 것과 겹치지 않는지: 문답 칸 안에 있고 문답 칸의 다른 줄, 말 적는 칸과 겹치지 않는다
     const place = (p) => p.evaluate(() => {
       const b = document.querySelector('#qb [data-k=redo]'), log = document.querySelector('#qb .qb-log');
       if (!b) return null;
@@ -301,7 +301,7 @@ module.exports = {
     const GOOD = { last: true, left: true, inside: true, overlap: 0, below: true, size: true };
 
     let p = await T.open(browser, { work: T.TREE, edit: true });
-    T.eq('마지막 차례의 기록이 없으면 단추를 숨김', await has(p), 0);
+    T.eq('마지막 차례의 기록이 없으면 버튼을 숨김', await has(p), 0);
     T.eq('명령 찾기: 기록이 없으면 누를 수 없는 모습과 까닭', await cmdRow(p), [CMD, true, 'true', WHY]);
     let n = S.llm.length;
     await T.cmd(p, CMD);
@@ -315,11 +315,11 @@ module.exports = {
     play(all(), { wait: 500, answer: { content: '버릴 답의 뒷말' } });
     await p.fill('#qb .qb-say', '모두 바꿔 줘'); await p.press('#qb .qb-say', 'Enter');
     await p.waitForSelector('#qb .qb-send.qb-stop');
-    T.eq('LLM의 답을 기다리는 동안 단추를 숨김', await has(p), 0);
+    T.eq('LLM의 답을 기다리는 동안 버튼을 숨김', await has(p), 0);
     await T.idle(p);
     let w = await T.work(p);
     T.eq('그 차례에 바뀐 것', [w.defs.map((d) => d[1]), w.cands, w.outs, w.mats.map((m) => m[0]), w.turns.slice(-2).map((t) => t.text)], [['빵집 예약', '예약 주문', '버릴 정의'], [['받을 날', '예약 주문']], [['버릴.txt', '버릴 내용\n']], ['http://localhost:8820/doc.txt'], ['모두 바꿔 줘', '버릴 답\n\n버릴 답의 뒷말']]);
-    T.eq('차례가 끝나면 문답의 마지막 말 아래에 왼쪽에 붙은 단추, 다른 것과 겹치지 않음', [await T.texts(p, redo), await place(p)], [['다시 받기'], GOOD]);
+    T.eq('차례가 끝나면 문답의 마지막 말 아래에 왼쪽에 붙은 버튼, 다른 것과 겹치지 않음', [await T.texts(p, redo), await place(p)], [['다시 받기'], GOOD]);
     T.eq('마우스를 올리면 뜨는 글', await p.getAttribute(redo, 'title'), TIP);
     T.eq('명령 찾기: 기록이 있으면 누를 수 있는 모습', await cmdRow(p), [CMD, false, null, null]);
     T.eq('마지막 차례의 기록은 브라우저 보관에서 제외', [Object.keys(w).sort(), JSON.stringify(w).includes('"last"')], [['cands', 'defs', 'dirty', 'kind', 'mats', 'outs', 'turns', 'undo', 'unit', 'wrap'], false]);
@@ -329,7 +329,7 @@ module.exports = {
     n = S.llm.length;
     await p.click(redo);
     await p.waitForSelector('#qb .qb-send.qb-stop');
-    T.eq('누르면 곧바로 복구하고 알림 글, 기다리는 동안 단추를 숨김', [(await T.notes(p)).pop(), await has(p), await T.texts(p, '#qb .qb-msg.qb-user').then((a) => a.filter((x) => x === '모두 바꿔 줘').length)], [NOTE, 0, 1]);
+    T.eq('누르면 곧바로 복구하고 알림 글, 기다리는 동안 버튼을 숨김', [(await T.notes(p)).pop(), await has(p), await T.texts(p, '#qb .qb-msg.qb-user').then((a) => a.filter((x) => x === '모두 바꿔 줘').length)], [NOTE, 0, 1]);
     await T.idle(p);
     w = await T.work(p);
     T.eq('문답 빌더 작업 전체가 답을 받기 전으로: 정의 트리, 고유어 후보, 빌드 산출물, 화면 행동으로 읽어 넣은 사용자의 자료', [w.defs, w.cands, w.outs, w.mats], [before.defs, before.cands, before.outs, before.mats]);
@@ -356,7 +356,7 @@ module.exports = {
     T.eq('한 번 더 되돌리면 그 차례를 보내기 전', [(await T.notes(p)).pop(), (await T.work(p)).defs], ['되돌렸습니다: 모두 바꿔 줘', before.defs]);
 
     // 기록이 사라지는 때
-    const turn = async (name) => { await T.say(p, '기록을 남길 말 (' + name + ')'); T.eq(name + ' 앞: 단추가 있음', await has(p), 1); };
+    const turn = async (name) => { await T.say(p, '기록을 남길 말 (' + name + ')'); T.eq(name + ' 앞: 버튼이 있음', await has(p), 1); };
     const gone = async (name) => T.eq(name + ': 마지막 차례의 기록을 삭제', [await has(p), (await cmdRow(p))[3]], [0, WHY]);
     await turn('직접 고치기');
     await p.click('#qb [data-k=tab-tree]');
@@ -402,7 +402,7 @@ module.exports = {
     p = await T.open(browser, { work: T.TREE });
     play({ status: 400, text: '거절' });
     await T.say(p, '오류로 끝날 말');
-    T.eq('오류 알림으로 끝난 차례에도 단추', [await has(p), (await T.errs(p)).length, await place(p)], [1, 1, GOOD]);
+    T.eq('오류 알림으로 끝난 차례에도 버튼', [await has(p), (await T.errs(p)).length, await place(p)], [1, 1, GOOD]);
     await p.click(redo); await T.idle(p);
     w = await T.work(p);
     T.eq('오류로 끝난 차례를 다시 받기: 같은 말은 한 번, 그 차례의 오류 알림도 빠짐', [w.turns.slice(2).map((t) => t.who + ': ' + t.text), (await T.errs(p)).length, (await T.notes(p)).pop()], [['user: 오류로 끝날 말', 'builder: 알겠습니다. 말씀하신 것은 「오류로 끝날 말」입니다.'], 0, NOTE]);
@@ -410,11 +410,11 @@ module.exports = {
     await p.fill('#qb .qb-say', '멈출 말'); await p.press('#qb .qb-say', 'Enter');
     await p.waitForSelector('#qb .qb-send.qb-stop'); await p.waitForTimeout(200);
     await p.click('#qb .qb-send'); await T.idle(p);
-    T.eq('멈추기로 끝난 차례에도 단추', [await has(p), (await T.notes(p)).pop()], [1, '멈췄습니다.']);
+    T.eq('멈추기로 끝난 차례에도 버튼', [await has(p), (await T.notes(p)).pop()], [1, '멈췄습니다.']);
     await p.click(redo); await T.idle(p);
     T.eq('멈춘 차례를 다시 받기', (await turns(p)).slice(-2), ['user: 멈출 말', 'builder: 알겠습니다. 말씀하신 것은 「멈출 말」입니다.']);
 
-    // 문답 빌더에게 시키는 말이 보낸 말의 차례: 정의 트리 점검 도구의 제안 구역
+    // 문답 빌더에게 시키는 말이 보낸 말의 차례: 정의 트리 점검 도구의 제안 섹션
     play(A('고쳤습니다.', [call('write_definitions', { definitions: [{ name: '빵집 예약', sentences: ['손님이 [예약 주문](#예약-주문)을 미리 넣는 일'] }] })]), A(''), A(''));
     const tab0 = await T.text(p, '#qb [data-k=btab-check]');
     await p.click('#qb [data-k=hand]'); await T.idle(p);
@@ -423,10 +423,10 @@ module.exports = {
     const sugg0 = T.section(String(T.reqs(handed)[0].body.messages[0].content), '정의 트리 점검 도구의 제안');
     n = S.llm.length;
     await p.click(redo); await T.idle(p);
-    T.eq('단추가 보낸 말의 차례: 복구한 정의 트리의 점검 제안을 제안 구역에 다시 기록', [sugg0 !== '(없음)' && tab0 !== tab1 && await T.text(p, '#qb [data-k=btab-check]') === tab0, T.section(String(S.llm[n].body.messages[0].content), '정의 트리 점검 도구의 제안') === sugg0, T.said(), (await T.work(p)).turns.filter((t) => t.text === handed).length, (await T.work(p)).defs[0][2].length], [true, true, handed, 1, 3]);
+    T.eq('버튼이 보낸 말의 차례: 복구한 정의 트리의 점검 제안을 제안 섹션에 다시 기록', [sugg0 !== '(없음)' && tab0 !== tab1 && await T.text(p, '#qb [data-k=btab-check]') === tab0, T.section(String(S.llm[n].body.messages[0].content), '정의 트리 점검 도구의 제안') === sugg0, T.said(), (await T.work(p)).turns.filter((t) => t.text === handed).length, (await T.work(p)).defs[0][2].length], [true, true, handed, 1, 3]);
     // 명령 찾기의 명령이 보낸 말의 차례
     await T.cmd(p, '제안 요청'); await T.idle(p);
-    T.eq('명령이 보낸 말의 차례에도 단추', [await has(p), T.said()], [1, '제안해 줘']);
+    T.eq('명령이 보낸 말의 차례에도 버튼', [await has(p), T.said()], [1, '제안해 줘']);
     n = S.llm.length;
     await p.click(redo); await T.idle(p);
     T.eq('명령이 보낸 말의 차례를 다시 받기', [S.llm.length - n, T.said(), (await T.work(p)).turns.filter((t) => t.text === '제안해 줘').length], [1, '제안해 줘', 1]);
@@ -439,7 +439,7 @@ module.exports = {
     await p.waitForFunction(() => document.querySelectorAll('#qb .qb-chip').length === 1);
     await T.idle(p);
     const attached = '사용자의 자료 「메모.txt」를 건넵니다.';
-    T.eq('자료 붙이기가 보낸 말의 차례에도 단추', [await has(p), (await T.work(p)).defs.map((d) => d[1]).includes('자료에서 온 정의')], [1, true]);
+    T.eq('자료 붙이기가 보낸 말의 차례에도 버튼', [await has(p), (await T.work(p)).defs.map((d) => d[1]).includes('자료에서 온 정의')], [1, true]);
     await p.click(redo); await T.idle(p);
     w = await T.work(p);
     T.eq('자료 붙이기의 차례를 다시 받기: 붙인 파일은 남고 그 차례에 바뀐 정의 트리는 돌아감, 같은 말은 한 번', [w.mats, w.defs.map((d) => d[1]).includes('자료에서 온 정의'), w.turns.filter((t) => t.text === attached).length, T.said(), T.section(T.lastInput(), '사용자의 자료').includes('예약은 전화로 받는다')], [[['메모.txt', '예약은 전화로 받는다\n']], false, 1, attached, true]);
@@ -448,7 +448,7 @@ module.exports = {
     // 좁은 화면
     p = await T.open(browser, { work: T.TREE, viewport: { width: 390, height: 780 }, touch: true });
     await p.fill('#qb .qb-say', '좁은 화면에서 정리해 줘'); await p.click('#qb .qb-send'); await T.idle(p);
-    T.eq('좁은 화면: 단추가 문답 칸 안에서 다른 것과 겹치지 않음', [await has(p), await place(p)], [1, GOOD]);
+    T.eq('좁은 화면: 버튼이 문답 칸 안에서 다른 것과 겹치지 않음', [await has(p), await place(p)], [1, GOOD]);
     await T.shot(p, '다시받기-좁은-화면');
     play(A('긴 답입니다. '.repeat(60)));
     await p.click(redo); await T.idle(p);

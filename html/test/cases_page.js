@@ -12,8 +12,8 @@ module.exports = {
     T.eq('주소 칸에 초점', await p.evaluate(() => document.activeElement.getAttribute('placeholder')), 'http://llm.example/v1');
     const labels = await T.texts(p, '#qb .qb-setwin .qb-f > span');
     T.eq('입력 칸의 이름', labels, ['주소 (OpenAI 호환 형식)', '모델', '키 (없으면 비움)', '추론 (reasoning_effort)', 'temperature', 'top_p', 'max_tokens', '그 밖의 값 (JSON. 요청에 그대로 합침)', 'mcp.json (VSCode 형식. 붙여 넣고 적용을 누르면 위 목록이 바뀜)']);
-    T.eq('고르는 칸', await T.texts(p, '#qb .qb-setwin .qb-chk span'), ['키와 MCP 토큰을 이 브라우저에 기억', '답을 조금씩 받기 (stream)']);
-    T.eq('조금씩 받기는 처음에 켜짐', await p.$$eval('#qb .qb-setwin input[type=checkbox]', (a) => a.map((c) => c.checked)), [false, true]);
+    T.eq('고르는 칸', await T.texts(p, '#qb .qb-setwin .qb-chk span'), ['키와 MCP 토큰을 이 브라우저에 기억', '답을 스트리밍 (stream)']);
+    T.eq('스트리밍은 처음에 켜짐', await p.$$eval('#qb .qb-setwin input[type=checkbox]', (a) => a.map((c) => c.checked)), [false, true]);
     T.eq('묶음의 제목', await T.texts(p, '#qb .qb-setwin .qb-sec'), ['LLM에 함께 보내는 값 (비우면 보내지 않음)', 'MCP']);
     T.eq('보기 글', await p.$$eval('#qb .qb-setwin .qb-grid input', (a) => a.map((c) => c.placeholder)), ['보내지 않음', '보내지 않음', '보내지 않음', '보내지 않음']);
     T.eq('그 밖의 값의 보기 글', await p.getAttribute('#qb .qb-setwin textarea', 'placeholder'), '{"chat_template_kwargs": {"enable_thinking": false}}');
@@ -34,15 +34,15 @@ module.exports = {
     T.eq('말 적는 칸의 안내', await p.getAttribute('#qb .qb-say', 'placeholder'), '질문에 답하거나 할 일을 말하세요');
     T.eq('말 적는 칸의 이름', await p.getAttribute('#qb .qb-say', 'aria-label'), '문답 빌더에게 할 말');
     T.eq('빠른 말', await T.texts(p, '#qb .qb-quick button'), ['제안해 줘', '고유어를 뽑아봐', '점검해봐', '다음 정의 트리 레벨로', '빠진 내용을 물어봐']);
-    T.eq('파일 단추의 차례', await T.texts(p, '#qb .qb-files button'), ['저장', '가져오기', '내보내기', '복사', '새로 시작']);
-    T.eq('정의가 없으면 누를 수 없는 단추', await p.$$eval('#qb .qb-files button', (a) => a.map((b) => b.disabled)), [true, false, true, true, false]);
+    T.eq('파일 버튼의 차례', await T.texts(p, '#qb .qb-files button'), ['저장', '가져오기', '내보내기', '복사', '새로 시작']);
+    T.eq('정의가 없으면 누를 수 없는 버튼', await p.$$eval('#qb .qb-files button', (a) => a.map((b) => b.disabled)), [true, false, true, true, false]);
     T.eq('가운데 칸의 탭', await T.texts(p, '#qb .qb-center > .qb-tabs .qb-tab'), ['정의 트리', '빌드 산출물 0']);
     T.eq('아래 칸의 탭', await T.texts(p, '#qb .qb-bottom .qb-tab'), ['정의 트리 점검 0', '고유어 후보 0']);
-    T.eq('보기만에서도 되돌리기 단추', await T.texts(p, '#qb .qb-center > .qb-tabs .qb-tools button'), ['되돌리기', '고치기']);
+    T.eq('보기만에서도 되돌리기 버튼', await T.texts(p, '#qb .qb-center > .qb-tabs .qb-tools button'), ['되돌리기', '고치기']);
     T.eq('맨 위 줄', [await T.text(p, '#qb .qb-brand'), await T.texts(p, '#qb .qb-find span')], ['문답 빌더', ['명령 찾기. 예: 고유어 뽑기', 'Ctrl+Shift+P']]);
-    T.eq('칸 단추 띠의 이름', await p.$$eval('#qb .qb-rail button', (a) => a.map((b) => [b.title, b.getAttribute('aria-label')])), [['정의 트리 목록', '정의 트리 목록'], ['문답 빌더의 문답', '문답 빌더의 문답'], ['정의 트리 점검', '정의 트리 점검'], ['사용자의 자료 붙이기', '사용자의 자료 붙이기'], ['LLM과 MCP 설정', 'LLM과 MCP 설정']]);
+    T.eq('칸 버튼 띠의 이름', await p.$$eval('#qb .qb-rail button', (a) => a.map((b) => [b.title, b.getAttribute('aria-label')])), [['정의 트리 목록', '정의 트리 목록'], ['문답 빌더의 문답', '문답 빌더의 문답'], ['정의 트리 점검', '정의 트리 점검'], ['사용자의 자료 붙이기', '사용자의 자료 붙이기'], ['LLM과 MCP 설정', 'LLM과 MCP 설정']]);
     T.eq('칸의 처음 크기', await p.evaluate(() => [document.querySelector('#qb .qb-left').offsetWidth, document.querySelector('#qb .qb-chat').offsetWidth, document.querySelector('#qb .qb-bottom').offsetHeight]), [264, 360, 168]);
-    T.eq('문답 칸의 제목과 단추', [await T.text(p, '#qb .qb-chathead .qb-hd'), await T.text(p, '#qb .qb-chathead button')], ['문답 빌더의 문답', '문답 새로 시작']);
+    T.eq('문답 칸의 제목과 버튼', [await T.text(p, '#qb .qb-chathead .qb-hd'), await T.text(p, '#qb .qb-chathead button')], ['문답 빌더의 문답', '문답 새로 시작']);
     // 주소 없이 보내기
     await p.fill('#qb .qb-say', '안녕');
     await p.press('#qb .qb-say', 'Enter');
@@ -88,7 +88,7 @@ module.exports = {
     T.eq('본문은 22px씩 들임', await p.$$eval('#qb .qb-body .qb-def', (a) => a.map((d) => d.style.paddingLeft)), ['0px', '22px', '22px', '44px']);
     T.eq('목록은 14px씩 들임', await p.$$eval('#qb .qb-list .qb-row', (a) => a.map((d) => d.style.paddingLeft)), ['4px', '18px', '18px', '32px']);
     T.ok('최상위 정의의 정의 이름은 더 큰 글씨', await p.$$eval('#qb .qb-body .qb-nameb', (a) => parseFloat(getComputedStyle(a[0]).fontSize) > parseFloat(getComputedStyle(a[1]).fontSize)));
-    T.eq('정의 이름은 단추이고 제목으로 알림', await p.$$eval('#qb .qb-body .qb-name', (a) => a.map((d) => [d.getAttribute('role'), d.getAttribute('aria-level'), d.firstChild.tagName])), [['heading', '1', 'BUTTON'], ['heading', '2', 'BUTTON'], ['heading', '2', 'BUTTON'], ['heading', '3', 'BUTTON']]);
+    T.eq('정의 이름은 버튼이고 제목으로 알림', await p.$$eval('#qb .qb-body .qb-name', (a) => a.map((d) => [d.getAttribute('role'), d.getAttribute('aria-level'), d.firstChild.tagName])), [['heading', '1', 'BUTTON'], ['heading', '2', 'BUTTON'], ['heading', '2', 'BUTTON'], ['heading', '3', 'BUTTON']]);
     T.eq('h1~h6와 form을 쓰지 않음', await T.count(p, '#qb h1,#qb h2,#qb h3,#qb h4,#qb h5,#qb h6,#qb form'), 0);
     T.eq('정의 링크는 말만', await T.texts(p, '#qb .qb-body .qb-link'), ['예약 주문', '예약 접수']);
     T.ok('정의 링크는 강조 색과 밑줄', await p.$eval('#qb .qb-link', (e) => { const c = getComputedStyle(e); return c.textDecorationLine === 'underline' && c.color === 'rgb(122, 167, 247)'; }));
@@ -97,13 +97,13 @@ module.exports = {
     T.eq('보기만에서는 고유어 후보 표시가 없음', await T.count(p, '#qb .qb-cand'), 0);
     T.eq('오른쪽 위의 최상위 정의 이름', await T.text(p, '#qb .qb-rootname'), '빵집 예약');
     T.has('상태 줄', await T.text(p, '#qb .qb-status'), '정의 4 · 정의 문장 8정의 트리 레벨 3까지 작성점검 제안');
-    T.eq('목록 위의 수와 단추', [await T.text(p, '#qb .qb-listhead .qb-count'), await T.texts(p, '#qb .qb-listhead button')], ['정의 4', ['모두 열기', '모두 닫기']]);
+    T.eq('목록 위의 수와 버튼', [await T.text(p, '#qb .qb-listhead .qb-count'), await T.texts(p, '#qb .qb-listhead button')], ['정의 4', ['모두 열기', '모두 닫기']]);
     T.ok('점검 제안이 있는 줄에 경고 색 점', (await T.count(p, '#qb .qb-list .qb-row .qb-dot')) >= 3);
     // 보기만: 정의 고르기와 링크 이동
     await p.click('#qb [data-k=name-1]');
     await p.mouse.move(700, 700);
     T.has('고른 줄은 정의 이름', await T.text(p, '#qb .qb-status'), '고른 줄은 정의 이름');
-    T.eq('보기만에서는 단추의 줄이 없음', await T.count(p, '#qb .qb-acts'), 0);
+    T.eq('보기만에서는 버튼의 줄이 없음', await T.count(p, '#qb .qb-acts'), 0);
     T.eq('보기만에서는 고른 자리의 바탕색이 없음', await p.$eval('#qb [data-k=name-1]', (e) => getComputedStyle(e).backgroundColor), 'rgba(0, 0, 0, 0)');
     await p.dblclick('#qb [data-k=sent-1-0]');
     T.eq('보기만에서는 두 번 눌러도 고치는 칸이 없음', await T.count(p, '#qb .qb-ed, #qb .qb-nameed'), 0);
@@ -267,7 +267,7 @@ module.exports = {
     T.eq('고유어 후보 표시', await p.$$eval('#qb .qb-cand', (a) => a.map((e) => [e.textContent, e.title])), [['점원', '고유어 후보'], ['받을 날', '고유어 후보'], ['점원', '고유어 후보']]);
     T.eq('고유어 후보 표시는 점선 밑줄', await p.$eval('#qb .qb-cand', (e) => getComputedStyle(e).textDecorationStyle), 'dotted');
     await p.click('#qb [data-k=name-1]');
-    T.eq('후보가 걸린 정의의 단추 글', await T.text(p, '#qb [data-k=a-cand]'), '고유어 뽑기 · 후보 1');
+    T.eq('후보가 걸린 정의의 버튼 글', await T.text(p, '#qb [data-k=a-cand]'), '고유어 뽑기 · 후보 1');
     await p.click(T.btn('이름 고치기')); await p.fill('#qb .qb-nameed', '미리 주문'); await p.keyboard.press('Enter');
     T.eq('고유어 후보에 적힌 정의 이름도 변경', (await T.work(p)).cands[0], ['받을 날', '미리 주문']);
     await p.click(T.btn('정의 삭제')); await p.click('#qb [data-k=d-del]');
@@ -340,7 +340,7 @@ module.exports = {
   },
 
   async '정의 이름을 누른 뒤의 두 번 누름'(browser, T) {
-    // 위 정의의 단추 줄이 사라지며 글이 밀려 올라가, 두 번째 누름이 정의 문장에 닿는 경우
+    // 위 정의의 버튼 줄이 사라지며 글이 밀려 올라가, 두 번째 누름이 정의 문장에 닿는 경우
     const p = await T.open(browser, { work: T.TREE, edit: true });
     await p.click('#qb [data-k=name-0]');
     const box = await (await p.$('#qb [data-k=name-1]')).boundingBox();
@@ -364,10 +364,10 @@ module.exports = {
     await p.click(T.btn('정의 이름 변경'));
     T.eq('정의 이름 변경은 말 적는 칸에 채움', [await p.inputValue('#qb .qb-say'), T.srv.state.llm.length - n, await p.evaluate(() => document.activeElement.className)], ['정의 「예약 주문」의 정의 이름을 「」로 바꿔 줘.', 0, 'qb-say']);
     await p.fill('#qb .qb-say', '');
-    // 전구 단추와 메뉴
+    // 전구 버튼과 메뉴
     await p.click('#qb [data-k=sent-0-0]', { position: { x: 300, y: 8 } });
-    T.eq('전구 단추의 이름', await p.getAttribute('#qb .qb-bulb', 'aria-label'), '이 정의 문장에 할 수 있는 일');
-    T.ok('전구 단추는 정의 문장의 왼쪽', await p.evaluate(() => { const b = document.querySelector('#qb .qb-bulb').getBoundingClientRect(), s = document.querySelector('#qb .qb-sent.qb-sel').getBoundingClientRect(); return b.left - s.left < 10; }));
+    T.eq('전구 버튼의 이름', await p.getAttribute('#qb .qb-bulb', 'aria-label'), '이 정의 문장에 할 수 있는 일');
+    T.ok('전구 버튼은 정의 문장의 왼쪽', await p.evaluate(() => { const b = document.querySelector('#qb .qb-bulb').getBoundingClientRect(), s = document.querySelector('#qb .qb-sent.qb-sel').getBoundingClientRect(); return b.left - s.left < 10; }));
     await p.click('#qb .qb-bulb');
     T.eq('메뉴', await T.texts(p, '#qb .qb-menu button'), ['직접 고치기', '이 정의 문장에서 고유어 뽑기', '정의 문장 재작성', '한 가지씩 둘로 나누기', '다른 정의 아래로 이동', '링크 추가', '정의 문장 삭제']);
     T.ok('메뉴는 그 정의 문장의 아래, 다음 정의 문장의 위', await p.evaluate(() => { const m = document.querySelector('#qb .qb-menu').getBoundingClientRect(), a = document.querySelector('#qb [data-k=sent-0-0]').getBoundingClientRect(), b = document.querySelector('#qb [data-k=sent-0-1]').getBoundingClientRect(); return m.top >= a.bottom - 1 && m.bottom <= b.top + 1; }));
@@ -504,7 +504,7 @@ module.exports = {
     await T.done(p, '용어 풀이');
   },
 
-  async '칸 단추 띠와 칸 나눔 줄'(browser, T) {
+  async '칸 버튼 띠와 칸 나눔 줄'(browser, T) {
     const p = await T.open(browser, { work: T.TREE });
     const size = () => p.evaluate(() => [document.querySelector('#qb .qb-left').offsetWidth, document.querySelector('#qb .qb-chat').offsetWidth, document.querySelector('#qb .qb-bottom').offsetHeight]);
     T.eq('뜨는 글', await p.$$eval('#qb .qb-split', (a) => a.map((s) => s.title)), ['끌어서 너비를 바꿉니다. 두 번 누르면 처음 너비로 돌아갑니다.', '끌어서 높이를 바꿉니다. 두 번 누르면 처음 높이로 돌아갑니다.', '끌어서 너비를 바꿉니다. 두 번 누르면 처음 너비로 돌아갑니다.']);
@@ -530,9 +530,9 @@ module.exports = {
     T.eq('화살표 글쇠로 16px씩', await size(), [280, 376, 184]);
     await p.reload(); await p.waitForSelector('#qb .qb-say');
     T.eq('다시 열어도 바꾼 크기', await size(), [280, 376, 184]);
-    // 칸 단추 띠
+    // 칸 버튼 띠
     const rail = (n) => '#qb .qb-rail button >> nth=' + n;
-    T.eq('열린 칸의 단추는 눌린 모습', await p.$$eval('#qb .qb-rail button', (a) => a.map((b) => b.getAttribute('aria-pressed'))), ['true', 'true', 'true', null, null]);
+    T.eq('열린 칸의 버튼은 눌린 모습', await p.$$eval('#qb .qb-rail button', (a) => a.map((b) => b.getAttribute('aria-pressed'))), ['true', 'true', 'true', null, null]);
     await p.click(rail(0)); await p.click(rail(1)); await p.click(rail(2));
     T.eq('칸을 닫으면 칸 나눔 줄도 숨김', await p.evaluate(() => ['.qb-left', '.qb-chat', '.qb-bottom'].map((s) => document.querySelector('#qb ' + s).hidden).concat(Array.from(document.querySelectorAll('#qb .qb-split')).map((s) => s.hidden))), [true, true, true, true, true, true]);
     await T.shot(p, 'page_07_closed');
@@ -542,8 +542,8 @@ module.exports = {
     T.eq('사용자의 자료 붙이기는 문답 칸을 열고 파일 고르는 창', await p.$eval('#qb .qb-chat', (e) => e.hidden), false);
     await p.click(rail(0)); await p.click(rail(2));
     await p.click(rail(4));
-    T.eq('LLM과 MCP 설정 단추', await T.count(p, '#qb .qb-setwin'), 1);
-    T.ok('LLM과 MCP 설정 단추는 띠의 맨 아래', await p.evaluate(() => { const b = document.querySelectorAll('#qb .qb-rail button'); return b[4].getBoundingClientRect().top - b[3].getBoundingClientRect().bottom > 200; }));
+    T.eq('LLM과 MCP 설정 버튼', await T.count(p, '#qb .qb-setwin'), 1);
+    T.ok('LLM과 MCP 설정 버튼은 띠의 맨 아래', await p.evaluate(() => { const b = document.querySelectorAll('#qb .qb-rail button'); return b[4].getBoundingClientRect().top - b[3].getBoundingClientRect().bottom > 200; }));
     await p.keyboard.press('Escape');
     // Tab 글쇠와 초점 테두리
     await p.focus('#qb .qb-find');
@@ -557,7 +557,7 @@ module.exports = {
 
   async '좁은 화면'(browser, T) {
     const p = await T.open(browser, { work: T.TREE, viewport: { width: 390, height: 780 }, touch: true });
-    T.eq('아래의 단추', await T.texts(p, '#qb .qb-nav button'), ['문답', '정의 트리', '목록', '설정']);
+    T.eq('아래의 버튼', await T.texts(p, '#qb .qb-nav button'), ['문답', '정의 트리', '목록', '설정']);
     const shown = () => p.evaluate(() => ['.qb-chat', '.qb-center', '.qb-left'].filter((s) => !document.querySelector('#qb ' + s).hidden));
     T.eq('처음에 문답 칸', await shown(), ['.qb-chat']);
     T.eq('화면 가득', await p.$eval('#qb .qb-chat', (e) => e.offsetWidth), 390);
@@ -566,20 +566,20 @@ module.exports = {
     T.eq('입력 칸의 글자는 16px', await p.$eval('#qb .qb-say', (e) => getComputedStyle(e).fontSize), '16px');
     T.ok('빠른 말은 한 줄에', await p.$eval('#qb .qb-quick', (e) => getComputedStyle(e).flexWrap === 'nowrap' && e.scrollWidth > e.clientWidth && e.offsetHeight < 50));
     T.ok('누르는 자리를 손가락에 맞게', await p.$$eval('#qb .qb-quick button, #qb .qb-nav button, #qb .qb-send', (a) => a.every((b) => b.offsetHeight >= 36)));
-    T.ok('말 적는 칸과 보내기 단추가 화면 안', await p.evaluate(() => { const r = document.querySelector('#qb .qb-send').getBoundingClientRect(); return r.bottom <= 780 - 50 && r.right <= 390; }));
+    T.ok('말 적는 칸과 보내기 버튼이 화면 안', await p.evaluate(() => { const r = document.querySelector('#qb .qb-send').getBoundingClientRect(); return r.bottom <= 780 - 50 && r.right <= 390; }));
     await T.shot(p, 'narrow_01_chat');
-    // 터치 화면: Enter는 줄바꿈, 보내기 단추로 전달
+    // 터치 화면: Enter는 줄바꿈, 보내기 버튼으로 전달
     await p.fill('#qb .qb-say', '첫 줄'); await p.press('#qb .qb-say', 'Enter');
     await p.keyboard.type('둘째 줄');
     T.eq('Enter는 줄바꿈', [await p.inputValue('#qb .qb-say'), T.srv.state.llm.length], ['첫 줄\n둘째 줄', 0]);
     await p.tap('#qb .qb-send'); await T.idle(p);
-    T.eq('보내기 단추로 전달', T.said(), '첫 줄\n둘째 줄');
+    T.eq('보내기 버튼으로 전달', T.said(), '첫 줄\n둘째 줄');
     // LLM이 정의 트리를 고치면 점
     await p.fill('#qb .qb-say', '생각을 섞어 답해 줘'); await p.tap('#qb .qb-send'); await T.idle(p);
-    T.eq('정의 트리 단추에 점', await T.count(p, '#qb .qb-nav button:has-text("정의 트리") .qb-dot'), 1);
+    T.eq('정의 트리 버튼에 점', await T.count(p, '#qb .qb-nav button:has-text("정의 트리") .qb-dot'), 1);
     await T.shot(p, 'narrow_02_dot');
     await p.tap('#qb .qb-nav button:has-text("목록")');
-    T.eq('목록 단추로 왼쪽 칸', await shown(), ['.qb-left']);
+    T.eq('목록 버튼으로 왼쪽 칸', await shown(), ['.qb-left']);
     T.eq('정의 트리 레벨마다 10px', await p.$$eval('#qb .qb-list .qb-row', (a) => a.map((d) => d.style.paddingLeft)), ['4px', '14px', '14px']);
     await T.shot(p, 'narrow_03_list');
     await p.tap('#qb .qb-list .qb-row >> nth=2');
@@ -593,7 +593,7 @@ module.exports = {
     await p.fill('#qb .qb-cmdin', '정의 이름 변경'); await p.keyboard.press('Enter');
     T.eq('말 적는 칸을 채우는 명령은 문답 칸으로', [await shown(), await p.inputValue('#qb .qb-say')], [['.qb-chat'], '정의 「예약 접수」의 정의 이름을 「」로 바꿔 줘.']);
     await p.tap('#qb .qb-nav button:has-text("설정")');
-    T.eq('설정 단추', await T.count(p, '#qb .qb-setwin'), 1);
+    T.eq('설정 버튼', await T.count(p, '#qb .qb-setwin'), 1);
     await p.tap(T.btn('MCP 추가'));
     T.ok('MCP 목록의 줄: 이름과 삭제 한 줄, 주소 한 줄, 토큰 한 줄', await p.evaluate(() => { const r = (s) => document.querySelector('#qb .qb-mrow ' + s).getBoundingClientRect(); const n = r('.qb-mname'), d = r('.qb-mdel'), u = r('.qb-murl'), t = r('.qb-mtok'); return Math.abs(n.top - d.top) < 6 && u.top >= n.bottom && t.top >= u.bottom && u.width > 300; }));
     await p.$eval('#qb .qb-setwin .qb-winbody', (e) => { e.scrollTop = 500; });

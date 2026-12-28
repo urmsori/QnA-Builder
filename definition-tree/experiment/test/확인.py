@@ -42,21 +42,21 @@ def shape(tree):
     return [(level, name) for level, name, _ in tree.defs]
 
 
-# ================================================================ 실험 답 구역
+# ================================================================ 실험 답 섹션
 def test_section():
     answer = "머리말\n=== 질문 ===  \n  무엇?  \n\n===답변===\n빵\n둘째 줄\n===정의===\n# 가\n- a\n===대기===\n뒤"
-    check("구역: ===와 이름 사이의 빈칸과 줄 끝의 빈칸은 허용", 공통.section(answer, "질문"), "무엇?")
-    check("구역: 다음 === 줄의 앞까지", 공통.section(answer, "답변"), "빵\n둘째 줄")
-    check("구역: 정의", 공통.section(answer, "정의"), "# 가\n- a")
-    check("구역: 이름 줄이 없으면 빈 글", 공통.section(answer, "말"), "")
-    check("구역: 다음 줄이 없으면 끝까지, 앞뒤 빈칸 제거", 공통.section("===말===\n\n 안녕 \n끝\n\n", "말"), "안녕 \n끝")
-    check("구역: 이름 줄은 그 이름만 있는 한 줄", 공통.section("===말=== 덧붙임\n안녕", "말"), "")
-    check("구역: 줄 앞에 다른 글이 있으면 이름 줄이 아님", 공통.section("글 ===말===\n안녕", "말"), "")
+    check("섹션: ===와 이름 사이의 빈칸과 줄 끝의 빈칸은 허용", 공통.section(answer, "질문"), "무엇?")
+    check("섹션: 다음 === 줄의 앞까지", 공통.section(answer, "답변"), "빵\n둘째 줄")
+    check("섹션: 정의", 공통.section(answer, "정의"), "# 가\n- a")
+    check("섹션: 이름 줄이 없으면 빈 글", 공통.section(answer, "말"), "")
+    check("섹션: 다음 줄이 없으면 끝까지, 앞뒤 빈칸 제거", 공통.section("===말===\n\n 안녕 \n끝\n\n", "말"), "안녕 \n끝")
+    check("섹션: 이름 줄은 그 이름만 있는 한 줄", 공통.section("===말=== 덧붙임\n안녕", "말"), "")
+    check("섹션: 줄 앞에 다른 글이 있으면 이름 줄이 아님", 공통.section("글 ===말===\n안녕", "말"), "")
     check("표시 줄: 어느 자리에든 글자가 있으면", 공통.CHECK_MARK in "말 가운데 ===점검=== 있음", True)
     check("표시 줄 글자", (공통.CHECK_MARK, 공통.WAIT_MARK), ("===점검===", "===대기==="))
 
 
-# ================================================================ 실험 정의 트리, 정의 구역 반영
+# ================================================================ 실험 정의 트리, 정의 섹션 반영
 def test_tree():
     tree = tree_of("# 빵집\n- [예약]을 받는 곳\n  - 들여 쓴 문장\n아무 글\n## 예약\n- 미리 하는 주문\n")
     check("트리: 빈 상태의 첫 정의는 최상위 정의", shape(tree), [(1, "빵집"), (2, "예약")])
@@ -163,12 +163,12 @@ def test_scenario():
     check("자료: 함께 건넨 글은 첫 코드 블록을 여닫는 줄과 함께",
           lines[33:], ["## 함께 건넨 글", "```", "○○빵집 메뉴", "소금빵 3,200원 (하루 60개)", "식빵 5,500원 (하루 20개)",
                        "크루아상 4,000원 (하루 30개)", "바게트 4,500원 (하루 15개)", "영업: 월~토 08:00~19:00, 일요일 휴무", "```"])
-    check("자료: 나머지 구역과 첫 구역 위의 글은 제외",
+    check("자료: 나머지 섹션과 첫 섹션 위의 글은 제외",
           any(word in material for word in ("버릇", "측정", "답변자 역할", "스스로 먼저", "옛것", "시나리오 4")), False)
     check("첫 말: 큰따옴표를 뗀 글", 공통.first_words(bakery), "우리 빵집 예약 주문 받는 페이지를 만들고 싶어요.")
 
     fix = 공통.scenario_material(공통.read(os.path.join(SCENARIOS, "문답_빌더_고치기.md")))
-    check("자료: 괄호로 덧붙인 말이 있는 구역, 답하는 버릇 아래 구역이 없는 시나리오",
+    check("자료: 괄호로 덧붙인 말이 있는 섹션, 답하는 버릇 아래 섹션이 없는 시나리오",
           (fix.split("\n")[3], fix.count("\n## "), fix.split("\n")[-1][:2]), ("## 사정", 1, "3."))
 
     small = "# 이름\n위의 글\n## 문답 중간에 주는 자료\n\n코드 블록 없는 글\n둘째 줄\n\n## 답변자의 사정 (덧붙임)\n설명\n1. 하나\n 2. 들여 씀\n10. 열\n"
@@ -176,8 +176,8 @@ def test_scenario():
           공통.scenario_material(small), "## 함께 건넨 글\n코드 블록 없는 글\n둘째 줄\n\n## 사정\n1. 하나\n10. 열")
     two = "## 문답 중간에 주는 자료\n말\n```\n첫\n```\n```\n둘\n```\n"
     check("자료: 첫 코드 블록만", 공통.scenario_material(two), "## 함께 건넨 글\n```\n첫\n```")
-    none = "# 이름\n글뿐\n## 다른 구역\n글\n"
-    check("자료: 뽑은 구역이 없으면 시나리오 전체", 공통.scenario_material(none), none)
+    none = "# 이름\n글뿐\n## 다른 섹션\n글\n"
+    check("자료: 뽑은 섹션이 없으면 시나리오 전체", 공통.scenario_material(none), none)
 
 
 # ================================================================ 실험 프롬프트, 실험 입력 글
@@ -203,20 +203,20 @@ def test_prompt():
           "===말=== 아래에 사용자에게 할 말을 낸다. "
           "정의 트리 점검을 하려면 ===점검=== 줄을 낸다.\n")
     first = "입력으로 문답, 지금의 정의 트리, 정의 트리 점검의 결과를 받는다. "
-    check("붙임 글: 멀티 꼴 작성", 공통.builder_system("대상\n", 공통.MULTI_WRITER_ATTACH).split("---\n")[1],
+    check("붙임 글: 멀티 모드 작성", 공통.builder_system("대상\n", 공통.MULTI_WRITER_ATTACH).split("---\n")[1],
           "너는 문답 빌더이다. 맡은 정의는 정의 트리 작성, 정의 트리 수정.\n" + first +
           "===정의=== 아래에 이번에 작성하거나 수정한 정의만 정의 이름 줄과 그 정의의 정의 문장 전체로 낸다. "
           "삭제할 정의는 정의 이름 줄 아래에 (삭제)를 낸다. 정의 트리 점검을 하려면 ===점검=== 줄을 낸다.\n")
-    check("붙임 글: 멀티 꼴 질문", 공통.builder_system("대상\n", 공통.MULTI_ASKER_ATTACH).split("---\n")[1],
+    check("붙임 글: 멀티 모드 질문", 공통.builder_system("대상\n", 공통.MULTI_ASKER_ATTACH).split("---\n")[1],
           "너는 문답 빌더이다. 맡은 정의는 문답 빌더의 문답.\n" + first +
           "===말=== 아래에 사용자에게 할 말을 낸다. 정의 트리 점검을 하려면 ===점검=== 줄을 낸다.\n")
-    check("붙임 글: 멀티 꼴 점검", 공통.builder_system("대상\n", 공통.MULTI_CHECKER_ATTACH).split("---\n")[1],
+    check("붙임 글: 멀티 모드 점검", 공통.builder_system("대상\n", 공통.MULTI_CHECKER_ATTACH).split("---\n")[1],
           "너는 문답 빌더이다. 맡은 정의는 정의 트리 점검.\n입력으로 정의 트리와 정의 트리 점검 도구의 제안을 받는다. "
           "===점검=== 아래에 정의 트리에 어긋나는 자리를 한 줄에 하나씩 낸다.\n")
     check("답변자 붙임 글", 공통.user_system("시나리오\n"),
           "시나리오\n\n---\n너는 이 글의 답변자이다. 상대가 방금 한 말에 답하는 답변자의 말만 낸다.\n")
-    check("채점 구실의 시스템 프롬프트", 공통.GRADER_SYSTEM, "너는 채점자이다.")
-    check("입력 글: 구역, 빈 줄 하나, (없음), 줄 바꿈으로 종료",
+    check("채점 역할의 시스템 프롬프트", 공통.GRADER_SYSTEM, "너는 채점자이다.")
+    check("입력 글: 섹션, 빈 줄 하나, (없음), 줄 바꿈으로 종료",
           공통.input_text([("문답", "사용자: 말"), ("정의 트리", ""), ("정의 트리 점검 도구의 제안", " \n")]),
           "===문답===\n사용자: 말\n\n===정의 트리===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n")
 
@@ -227,7 +227,7 @@ def test_grade_guide():
     paragraphs = guide.split("\n\n")
     check("채점: 둘째 문단", paragraphs[1], "아래 헤더 그대로 낸다.")
     heads = [line for line in guide.split("\n") if line.startswith("===")]
-    check("채점: 채점 구역의 이름과 순서", heads, ["===%s===" % name for name in
+    check("채점: 채점 섹션의 이름과 순서", heads, ["===%s===" % name for name in
           ("숨은 사정", "바른 수", "나온 수", "지어낸 것", "지어낸 수", "여러 개 물음", "다시 물음", "어려운 말", "관찰")])
     check("채점: 숨은 사정의 한 줄", "\n- 번호 이름 | 문답에서 나옴(몇째 말) 또는 안 나옴 | 정리에: 바름 / 일부 / 없음 / 틀림 | 까닭\n" in guide)
     check("채점: 까닭 넷", all(word in guide for word in ("덜 나옴", "빠뜨림", "어긋남", "틀리게 적음", "`없음`", "`그게 뭐예요?`")))
@@ -267,7 +267,7 @@ class Fake:
         if not os.path.exists(path):
             return []
         calls = [json.loads(line) for line in open(path, encoding="utf-8")]
-        return [c for c in calls if role is None or c["구실"] == role]
+        return [c for c in calls if role is None or c["역할"] == role]
 
     def file(self, name):
         return 공통.read(os.path.join(self.out, name))
@@ -304,9 +304,9 @@ def test_call():
             공통.call("대상 글\n\n---\n너는 문답 빌더이다. 맡은 정의는 문답 빌더.\n", "입력", "haiku", 20)
         finally:
             del os.environ["THINK"]
-        check("호출: THINK가 off여도 사용자 구실의 호출은 그대로", fake.log("사용자")[0]["env"],
+        check("호출: THINK가 off여도 사용자 역할의 호출은 그대로", fake.log("사용자")[0]["env"],
               {"CLAUDE_CODE_EXTRA_BODY": '{"output_config":{"effort":"low"}}'})
-        check("호출: THINK가 off이면 문답 빌더 구실의 추론을 끔", fake.log("문답 빌더")[-1]["env"],
+        check("호출: THINK가 off이면 문답 빌더 역할의 추론을 끔", fake.log("문답 빌더")[-1]["env"],
               {"CLAUDE_CODE_EXTRA_BODY": '{"thinking":{"type":"disabled"}}', "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS": "1"})
         del waited[:]
         try:
@@ -342,7 +342,7 @@ def test_solo():
     check("혼자: 끝까지 실행", (done.returncode, done.stderr.count("실패")), (0, 0))
     calls = fake.log("문답 빌더")
     check("혼자: 대기 표시 줄을 낸 차례에서 정의 트리가 바뀌지 않았으면 종료", len(calls), 4)
-    check("혼자: 문답 빌더 구실의 모델, 시스템 프롬프트", (calls[0]["argv"][-1], calls[0]["system"]), ("sonnet", 공통.builder_system("# 대상 글\n- 문장\n", 공통.SOLO_ATTACH)))
+    check("혼자: 문답 빌더 역할의 모델, 시스템 프롬프트", (calls[0]["argv"][-1], calls[0]["system"]), ("sonnet", 공통.builder_system("# 대상 글\n- 문장\n", 공통.SOLO_ATTACH)))
     material = 공통.scenario_material(공통.read(os.path.join(SCENARIOS, "빵집_예약.md")))
     check("혼자: 첫 입력 글", calls[0]["stdin"], "===사용자의 자료===\n" + material + "\n\n===문답===\n(없음)\n\n===정의 트리===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n")
     tree2 = "# 빵집 예약\n- [예약 주문]을 받는 페이지\n- 한도 존재\n\n## 예약 주문\n- 손님이 하는 주문"
@@ -367,7 +367,7 @@ def test_solo():
           ("점검", 1), ("정의", 4), ("정의 문장", 5), ("프로그램이 놓은 정의", 1), ("이어서 작성", 1)])
     check("혼자: 한글 그대로, 화면에도 출력", ("\\u" in fake.file("결과.json"), done.stdout), (False, fake.file("결과.json")))
     grader = fake.log("채점")[0]
-    check("혼자: 채점 구실", (grader["argv"][-1], grader["system"], grader["stdin"]),
+    check("혼자: 채점 역할", (grader["argv"][-1], grader["system"], grader["stdin"]),
           ("opus", "너는 채점자이다.", 공통.grade_input(공통.read(os.path.join(SCENARIOS, "빵집_예약.md")), fake.file("문답.md")[:-1], fake.file("정의_트리.md")[:-1])))
     check("혼자: 채점.md", fake.file("채점.md"), GRADED + "\n")
     fake.close()
@@ -408,12 +408,12 @@ def test_single():
     check("단일: 첫 입력 글", builder[0]["stdin"], "===문답===\n" + first + "\n\n===정의 트리===\n(없음)\n\n===정의 트리 점검 도구의 제안===\n(없음)\n")
     check("단일: 점검 제안을 다음 차례에 전달", builder[1]["stdin"].startswith(
         "===문답===\n" + first + "\n\n문답 빌더: 결제는 어떻게 하나요?\n\n사용자: 가게에서 내요\n\n===정의 트리===\n# 빵집 예약\n- [결제] 방식 존재\n\n===정의 트리 점검 도구의 제안===\n정의 1, 정의 문장 1"))
-    check("단일: 사용자 구실의 시스템 프롬프트, 모델", (user[0]["system"], user[0]["argv"][-1]), (공통.user_system(scenario), "sonnet"))
-    check("단일: 사용자 구실의 입력 글", user[0]["stdin"],
+    check("단일: 사용자 역할의 시스템 프롬프트, 모델", (user[0]["system"], user[0]["argv"][-1]), (공통.user_system(scenario), "sonnet"))
+    check("단일: 사용자 역할의 입력 글", user[0]["stdin"],
           "===지금까지의 문답===\n답변자: 우리 빵집 예약 주문 받는 페이지를 만들고 싶어요.\n\n===상대가 공유한 정의 트리===\n# 빵집 예약\n- [결제] 방식 존재\n\n===상대가 방금 한 말===\n결제는 어떻게 하나요?\n")
-    check("단일: 사용자 구실의 둘째 입력 글의 문답", user[1]["stdin"].split("\n\n===")[0],
+    check("단일: 사용자 역할의 둘째 입력 글의 문답", user[1]["stdin"].split("\n\n===")[0],
           "===지금까지의 문답===\n답변자: 우리 빵집 예약 주문 받는 페이지를 만들고 싶어요.\n\n상대: 결제는 어떻게 하나요?\n\n답변자: 가게에서 내요")
-    check("단일: 말 구역이 비면 답 전체가 말, 새 정의는 프로그램이 놓은 정의",
+    check("단일: 말 섹션이 비면 답 전체가 말, 새 정의는 프로그램이 놓은 정의",
           (fake.file("문답.md"), fake.file("정의_트리.md")),
           (first + "\n\n문답 빌더: 결제는 어떻게 하나요?\n\n사용자: 가게에서 내요\n\n문답 빌더: ===정의===\n### 결제\n- 가게에서 지불\n\n사용자: 네\n",
            "# 빵집 예약\n- [결제] 방식 존재\n\n## 결제\n- 가게에서 지불\n"))
@@ -422,14 +422,14 @@ def test_single():
           [[("답변", 1), ("정의", 1), ("문장", 1), ("점검", 1)], [("답변", 2), ("정의", 2), ("문장", 2), ("점검", 1)]])
     check("단일: 자람.json의 객체 구성", list(grow[0]), ["답변", "초", "정의", "문장", "점검"])
     result = json.loads(fake.file("결과.json"))
-    check("단일: 결과.json", list(result.items()), [("꼴", "단일"), ("모델", "opus"), ("사용자 모델", "sonnet"), ("바른", "7"), ("나온", "9"), ("지어낸", "0"), ("분", result["분"]),
+    check("단일: 결과.json", list(result.items()), [("모드", "단일"), ("모델", "opus"), ("사용자 모델", "sonnet"), ("바른", "7"), ("나온", "9"), ("지어낸", "0"), ("분", result["분"]),
           ("점검", 1), ("정의", 2), ("문장", 2), ("도구", 공통.check_suggestion(os.path.join(fake.out, "정의_트리.md")).split("\n")[0])])
     check("단일: 도구는 점검 제안의 첫 줄", result["도구"].startswith("정의 2, 정의 문장 2"))
     check("단일: 화면에도 출력", done.stdout, fake.file("결과.json"))
     check("단일: 출력.md", (fake.file("출력.md").startswith("\n######## 답변 1\n===정의===\n"), fake.file("출력.md").split("\n######## 답변 2\n")[1]),
           (True, "===정의===\n### 결제\n- 가게에서 지불\n"))
     grader = fake.log("채점")[0]
-    check("단일: 채점 구실", (grader["argv"][-1], grader["stdin"]), ("sonnet", 공통.grade_input(scenario, fake.file("문답.md")[:-1], fake.file("정의_트리.md")[:-1])))
+    check("단일: 채점 역할", (grader["argv"][-1], grader["stdin"]), ("sonnet", 공통.grade_input(scenario, fake.file("문답.md")[:-1], fake.file("정의_트리.md")[:-1])))
     fake.close()
 
     fake = Fake({"문답 빌더": ["===말===\n질문\n===점검==="], "사용자": ["네"], "채점": [GRADED]})
@@ -463,10 +463,10 @@ def test_multi():
     check("멀티: 시스템 프롬프트", (writer[0]["system"], asker[0]["system"], checker[0]["system"]),
           tuple(공통.builder_system(공통.read(TARGET), a) for a in (공통.MULTI_WRITER_ATTACH, 공통.MULTI_ASKER_ATTACH, 공통.MULTI_CHECKER_ATTACH)))
     check("멀티: 점검하는 LLM의 입력 글", checker[0]["stdin"].startswith("===정의 트리===\n# 빵집\n- 예약 받는 곳\n\n===정의 트리 점검 도구의 제안===\n정의 1, 정의 문장 1"))
-    check("멀티: 점검 구역은 점검이 끝난 뒤 처음 시작하는 차례의 입력 글에", [w["stdin"].split("===정의 트리 점검의 결과===\n")[1] for w in writer],
+    check("멀티: 점검 섹션은 점검이 끝난 뒤 처음 시작하는 차례의 입력 글에", [w["stdin"].split("===정의 트리 점검의 결과===\n")[1] for w in writer],
           ["(없음)\n", "- 어긋난 자리 하나\n", "- 어긋난 자리 하나\n"])
     result = json.loads(fake.file("결과.json"))
-    check("멀티: 점검한 횟수, 점검하는 LLM의 호출", (result["꼴"], result["점검"], len(checker)), ("멀티", 2, 2))
+    check("멀티: 점검한 횟수, 점검하는 LLM의 호출", (result["모드"], result["점검"], len(checker)), ("멀티", 2, 2))
     check("멀티: 문답.md", fake.file("문답.md").split("\n\n")[1::2], ["문답 빌더: 질문1", "문답 빌더: 질문2", "문답 빌더: 질문3"])
     check("멀티: 출력.md", fake.file("출력.md").startswith("\n######## 답변 1 작성\n===정의===\n# 빵집\n- 예약 받는 곳\n===점검===\n\n######## 답변 1 질문\n===말===\n질문1\n\n######## 답변 2 작성\n"))
     fake.close()
@@ -612,7 +612,7 @@ def test_screen_tools():
               ["-p", "--tools", "", "--strict-mcp-config", "--mcp-config", json.dumps(config), "--allowedTools", "mcp__screen",
                "--output-format", "stream-json", "--verbose", "--include-partial-messages",
                "--system-prompt-file", call["system_path"], "--model", "haiku"])
-        check("도구: 표준 입력, 시스템 프롬프트, 환경 변수는 문답 빌더 구실의 실험 LLM 호출과 동일",
+        check("도구: 표준 입력, 시스템 프롬프트, 환경 변수는 문답 빌더 역할의 실험 LLM 호출과 동일",
               (call["stdin"], call["system"], call["env"]), ("첫 입력", "", {"CLAUDE_CODE_EXTRA_BODY": '{"output_config":{"effort":"low"}}'}))
         note = mcp_notes()[0]
         check("MCP: initialize", (note["initialize"][0], note["initialize"][1]["result"]),
@@ -729,7 +729,7 @@ def test_screen():
     check("화면: 끝까지 실행, 결과 폴더가 없으면 생성", (done.returncode, done.stderr.count("실패"), done.stderr.count("오류")), (0, 0, 0))
     calls = fake.log("문답 빌더")
     check("화면: 정의 트리가 바뀌지 않은 차례에서 종료", len(calls), 3)
-    check("화면: 문답 빌더 구실의 모델, 빈 시스템 프롬프트", (calls[0]["argv"][-1], calls[0]["system"]), ("sonnet", ""))
+    check("화면: 문답 빌더 역할의 모델, 빈 시스템 프롬프트", (calls[0]["argv"][-1], calls[0]["system"]), ("sonnet", ""))
     check("화면: 화면이 웹 페이지 파일에 담긴 문답 빌더 프롬프트와 사용자의 자료를 보냄",
           (calls[0]["stdin"].startswith("# 문답 빌더\n"), material in calls[0]["stdin"], "사용자의_자료.md" in calls[0]["stdin"]), (True, True, True))
     check("화면: 사용자의_자료.md", fake.file("사용자의_자료.md"), material + "\n")
@@ -760,7 +760,7 @@ def test_screen():
            ("분", result["분"]), ("차례", 3), ("호출", 5), ("정의", 3), ("정의 문장", 3), ("이어서 작성", 2), ("화면 오류", 0)])
     check("화면: 한글 그대로, 화면에도 출력", ("\\u" in fake.file("결과.json"), done.stdout), (False, fake.file("결과.json")))
     grader = fake.log("채점")[0]
-    check("화면: 채점 구실", (grader["argv"][-1], grader["system"], grader["stdin"]),
+    check("화면: 채점 역할", (grader["argv"][-1], grader["system"], grader["stdin"]),
           ("opus", "너는 채점자이다.", 공통.grade_input(scenario, fake.file("문답.md")[:-1], fake.file("정의_트리.md")[:-1])))
     check("화면: 채점.md", fake.file("채점.md"), GRADED + "\n")
     check("화면: 오류가 없으면 오류.md 없음", os.path.exists(os.path.join(fake.out, "오류.md")), False)
@@ -820,7 +820,7 @@ def test_screen():
     check("화면 작업 읽기: 값이 없으면 turns와 defs는 빈 목록", (화면.read_work(NoPage()), 화면.STORED), ({"turns": [], "defs": []}, "qna-builder-v1"))
 
 
-# ================================================================ 변형 견주기, 정의 트리 모양
+# ================================================================ 변형 비교, 정의 트리 모양
 def test_compare():
     base = tempfile.mkdtemp(prefix="확인_")
     folder = os.path.join(base, "변형")
@@ -840,12 +840,12 @@ def test_compare():
     def run(program, *args):
         return subprocess.run([sys.executable, os.path.join(EXPERIMENT, program)] + list(args), capture_output=True, text=True, encoding="utf-8").stdout
 
-    out = run("변형_견주기.py", "V=" + folder, "없음=" + os.path.join(base, "빈")).split("\n")
-    check("견주기: 머리 줄", out[0], "변형         돌린 수 | 바른 | 지어낸 | 정의 | 문장 | 레벨2 | 레벨3 | 레벨4+ | 레벨3/레벨2 | 레벨2 최대/가운데 | 문장 하나뿐 | 뒤/앞 | 일찍 멈춤")
-    check("견주기: sonnet 줄", out[1], "V sonnet    1 | 10.0 | 1.0 | 3.0 | 6.0 | 2.0 | 3.0 | 0.0 | 1.50 | 1.00 | 1.0 | 2.50 | 1")
-    check("견주기: opus 줄 (결과.json이 없는 폴더는 제외)", out[2], "V opus      1 | 20.0 | 2.0 | 5.0 | 9.0 | 3.0 | 1.0 | 0.0 | 0.33 | 1.33 | 2.0 | 0.33 | 1")
-    check("견주기: 모든 모델 줄", out[3], "V *         2 | 15.0 | 1.5 | 4.0 | 7.5 | 2.7 | 2.0 | 0.0 | 0.75 | 1.17 | 1.5 | 1.42 | 2")
-    check("견주기: 실험이 하나도 없는 줄은 생략", out[4:], [""])
+    out = run("변형_비교.py", "V=" + folder, "없음=" + os.path.join(base, "빈")).split("\n")
+    check("비교: 머리 줄", out[0], "변형         돌린 수 | 바른 | 지어낸 | 정의 | 문장 | 레벨2 | 레벨3 | 레벨4+ | 레벨3/레벨2 | 레벨2 최대/가운데 | 문장 하나뿐 | 뒤/앞 | 일찍 멈춤")
+    check("비교: sonnet 줄", out[1], "V sonnet    1 | 10.0 | 1.0 | 3.0 | 6.0 | 2.0 | 3.0 | 0.0 | 1.50 | 1.00 | 1.0 | 2.50 | 1")
+    check("비교: opus 줄 (결과.json이 없는 폴더는 제외)", out[2], "V opus      1 | 20.0 | 2.0 | 5.0 | 9.0 | 3.0 | 1.0 | 0.0 | 0.33 | 1.33 | 2.0 | 0.33 | 1")
+    check("비교: 모든 모델 줄", out[3], "V *         2 | 15.0 | 1.5 | 4.0 | 7.5 | 2.7 | 2.0 | 0.0 | 0.75 | 1.17 | 1.5 | 1.42 | 2")
+    check("비교: 실험이 하나도 없는 줄은 생략", out[4:], [""])
 
     screen = os.path.join(base, "화면_변형")
 
@@ -858,8 +858,8 @@ def test_compare():
 
     put_screen("sonnet", "1", "# 가\n- a\n\n## 나\n- a\n- b\n\n### 라\n- a\n- b\n- c\n", {"바른": "10", "지어낸": "1"})
     put_screen("sonnet", "2", "# 가\n- a\n", None)
-    out = run("변형_견주기.py", "화면=" + screen).split("\n")
-    check("견주기: 경로의 혼자_정리 자리가 화면_정리인 파일도 탐색 (결과.json이 없는 폴더는 제외)", out[1:],
+    out = run("변형_비교.py", "화면=" + screen).split("\n")
+    check("비교: 경로의 혼자_정리 자리가 화면_정리인 파일도 탐색 (결과.json이 없는 폴더는 제외)", out[1:],
           ["화면 sonnet   1 | 10.0 | 1.0 | 3.0 | 6.0 | 2.0 | 3.0 | 0.0 | 1.50 | 1.00 | 1.0 | 2.50 | 1",
            "화면 *        1 | 10.0 | 1.0 | 3.0 | 6.0 | 2.0 | 3.0 | 0.0 | 1.50 | 1.00 | 1.0 | 2.50 | 1", ""])
     check("모양: 화면_정리 경로는 읽지 않음", run("정의_트리_모양.py", screen).split("\n")[:2], ["== " + screen, " 전체 레벨별 정의당 문장"])

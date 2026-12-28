@@ -1,4 +1,4 @@
-// 프로젝트 파일 보기, 묶음 파일 풀기, 프로젝트 파일 목록, 프로젝트 파일 본문, 파일 링크
+// 프로젝트 파일 보기, 압축 파일 풀기, 프로젝트 파일 목록, 프로젝트 파일 본문, 파일 링크
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
@@ -30,7 +30,7 @@ function zipOf(entries) {
 const LONG = Array.from({ length: 60 }, (_, i) => '- 줄 ' + (i + 1)).join('\n');
 const FILES = [
   ['proj/', '', 0],
-  ['proj/top.md', '# top\n\n처음 문단의 첫 줄\n둘째 줄과 **굵은 말**과 `코드 말`\n\n## 표 구역\n\n| 이름 | 값 |\n|---|---|\n| `a|b` | 1 |\n| [can](m0/can/can_m0.md#frame-size) | 2 |\n\n## link\n\n- [can](m0/can/can_m0.md)\n  - 안쪽 줄 [frame](m0/can/can_m0.md#frame-size)\n- [같은 파일](#표-구역)\n- [없는 파일](m0/none.md)\n- [밖](https://example.com/a)\n1. 첫째\n2. 둘째\n\n```c\n#define A (1)\n[x](y.md) **그대로**\n```\n', 8],
+  ['proj/top.md', '# top\n\n처음 문단의 첫 줄\n둘째 줄과 **굵은 말**과 `코드 말`\n\n## 표 섹션\n\n| 이름 | 값 |\n|---|---|\n| `a|b` | 1 |\n| [can](m0/can/can_m0.md#frame-size) | 2 |\n\n## link\n\n- [can](m0/can/can_m0.md)\n  - 안쪽 줄 [frame](m0/can/can_m0.md#frame-size)\n- [같은 파일](#표-섹션)\n- [없는 파일](m0/none.md)\n- [밖](https://example.com/a)\n1. 첫째\n2. 둘째\n\n```c\n#define A (1)\n[x](y.md) **그대로**\n```\n', 8],
   ['proj/m0/can/can_m0.md', '# can\n\n## purpose\n\n' + LONG + '\n\n## Frame Size!\n\n- 여덟 바이트\n- [위로](../../top.md)\n\n## purpose\n\n- 둘째 purpose\n' + LONG + '\n', 8],
   ['proj/m0/uart/uart_m0.md', '# uart\n\n- [can의 둘째 purpose](../can/can_m0.md#purpose-1)\n', 0],
   ['proj/m0/그림.png', Buffer.from([0x89, 0x50, 0, 0, 1]), 0],
@@ -55,13 +55,13 @@ module.exports = {
     T.eq('연 뒤의 알림 글', (await T.notes(p)).pop(), '프로젝트 모양 파일 3개를 열었습니다. 이 화면에서는 읽기만 가능합니다.');
     T.eq('가운데 칸의 탭', await T.texts(p, '#qb .qb-center > .qb-tabs .qb-tab'), ['정의 트리', '빌드 산출물 0', '프로젝트 파일 3']);
     T.eq('프로젝트 파일 탭이 열림', await p.getAttribute('#qb [data-k=tab-files]', 'aria-selected'), 'true');
-    T.eq('목록 위의 제목과 수와 단추', await T.texts(p, '#qb .qb-listhead > *'), ['프로젝트 파일', '파일 3', '모두 열기', '모두 닫기']);
+    T.eq('목록 위의 제목과 수와 버튼', await T.texts(p, '#qb .qb-listhead > *'), ['프로젝트 파일', '파일 3', '모두 열기', '모두 닫기']);
     T.eq('파일 먼저, 디렉토리 다음, 처음에는 모두 열림', await rows(p), ['▼proj@1', 'top.md@2', '▼m0@2', '▼can@3', 'can_m0.md@4', '▼uart@3', 'uart_m0.md@4']);
     T.eq('처음 고르는 파일은 경로가 가장 얕은 파일', [await cur(p), await T.text(p, '#qb .qb-list .qb-cur')], ['proj/top.md', 'top.md']);
-    T.eq('보기만 알림과 닫기 단추', [await T.text(p, '#qb .qb-pfonly'), await T.text(p, '#qb [data-k=pfclose]')], ['프로젝트 모양 파일은 이 화면에서 읽기만 가능합니다.', '프로젝트 파일 닫기']);
+    T.eq('보기만 알림과 닫기 버튼', [await T.text(p, '#qb .qb-pfonly'), await T.text(p, '#qb [data-k=pfclose]')], ['프로젝트 모양 파일은 이 화면에서 읽기만 가능합니다.', '프로젝트 파일 닫기']);
     T.eq('마우스를 올리면 경로 전체', await p.getAttribute('#qb [data-k="pf-proj/m0/can/can_m0.md"]', 'title'), 'proj/m0/can/can_m0.md');
     // 본문
-    T.eq('제목', await p.$$eval('#qb .qb-pfdoc .qb-h', (a) => a.map((h) => h.getAttribute('aria-level') + ' ' + h.textContent + ' #' + h.getAttribute('data-slug'))), ['1 top #top', '2 표 구역 #표-구역', '2 link #link']);
+    T.eq('제목', await p.$$eval('#qb .qb-pfdoc .qb-h', (a) => a.map((h) => h.getAttribute('aria-level') + ' ' + h.textContent + ' #' + h.getAttribute('data-slug'))), ['1 top #top', '2 표 섹션 #표-섹션', '2 link #link']);
     T.eq('문단은 이어진 줄을 하나로, 굵은 글씨와 코드 글씨', [await T.text(p, '#qb .qb-pfdoc .qb-p'), await T.text(p, '#qb .qb-pfdoc .qb-p b'), await T.text(p, '#qb .qb-pfdoc .qb-p .qb-code')], ['처음 문단의 첫 줄 둘째 줄과 굵은 말과 코드 말', '굵은 말', '코드 말']);
     T.eq('표', [await T.texts(p, '#qb .qb-table th'), await T.texts(p, '#qb .qb-table td')], [['이름', '값'], ['a|b', '1', 'can', '2']]);
     T.eq('목록은 들여 쓴 깊이대로', await p.$$eval('#qb .qb-pfdoc .qb-li', (a) => a.map((l) => l.style.marginLeft + ' ' + l.textContent)), ['0px can', '18px 안쪽 줄 frame', '0px 같은 파일', '0px 없는 파일', '0px 밖', '0px 1.첫째', '0px 2.둘째']);
@@ -133,7 +133,7 @@ module.exports = {
     await T.done(p, '프로젝트 파일 보기');
   },
 
-  async '묶음 파일 풀기의 오류와 정의 모양 디렉토리와 끌어다 놓기와 폴더'(browser, T) {
+  async '압축 파일 풀기의 오류와 정의 모양 디렉토리와 끌어다 놓기와 폴더'(browser, T) {
     const p = await T.open(browser);
     await give(p, T, 'bad.zip', Buffer.from('zip이 아닌 글'));
     T.eq('zip 파일의 모양이 아님', (await T.errs(p)).pop(), 'zip 파일을 읽지 못했습니다. zip 파일의 모양이 아닙니다.');
@@ -155,7 +155,7 @@ module.exports = {
     T.eq('받은 파일이 있는 동안의 명령', (await T.texts(p, '#qb .qb-cmd')).pop(), '프로젝트 파일 보기: 닫기');
     await p.keyboard.press('Escape');
     await p.click('#qb [data-k=pfclose]');
-    T.eq('닫기 단추', await T.count(p, '#qb [data-k=tab-files]'), 0);
+    T.eq('닫기 버튼', await T.count(p, '#qb [data-k=tab-files]'), 0);
     // 가운데 칸에 끌어다 놓기
     await p.evaluate((bytes) => {
       const dt = new DataTransfer();
@@ -192,7 +192,7 @@ module.exports = {
     await give(p, T, 'r.zip', zipOf([['r/README.md', '# 읽기\n- 그냥 글\n', 0], ['r/a.md', '# a\n', 0]]));
     await p.waitForSelector('#qb [data-k=tab-files]');
     T.eq('README.md가 아래 정의 목록으로 끝나지 않으면 프로젝트 모양 파일', [await T.text(p, '#qb [data-k=tab-files]'), await cur(p), (await T.work(p)).defs.length], ['프로젝트 파일 2', 'r/README.md', 2]);
-    await T.done(p, '묶음 파일 풀기');
+    await T.done(p, '압축 파일 풀기');
   },
 
   async 'Confluence HTML Macro 파일과 좁은 화면의 프로젝트 파일 보기'(browser, T) {

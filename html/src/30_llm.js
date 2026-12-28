@@ -1,4 +1,4 @@
-// ---------- LLM 연결: 설정, LLM 요청, 조금씩 받기, MCP 연결, 화면의 도구, 화면 행동, 보내기 ----------
+// ---------- LLM 연결: 설정, LLM 요청, 스트리밍, MCP 연결, 화면의 도구, 화면 행동, 보내기 ----------
 var CFG = { url: '', model: '', key: '', remember: false, stream: true, effort: '', temperature: '', top_p: '', max_tokens: '', extra: '', mcp: [] };
 var MCP = { sig: null, servers: [], status: '' };
 // inside: Claude 안 화면의 보내기인지, calls: 이 보내기에서 execute가 불린 횟수, done: 이 보내기에서 수행한 도구 호출의 수,

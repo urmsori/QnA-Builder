@@ -20,7 +20,7 @@ function bigTree(T) {
 module.exports = {
   async '폴더를 열지 않고 저장'(browser, T) {
     const p = await T.open(browser, { work: T.TREE, init: fakePicker });
-    T.eq('폴더를 열지 않아도 저장 단추를 누를 수 있음', [await T.text(p, '#qb .qb-savetitle'), await p.$eval('#qb [data-k=save]', (b) => b.disabled)], ['폴더를 열지 않음', false]);
+    T.eq('폴더를 열지 않아도 저장 버튼을 누를 수 있음', [await T.text(p, '#qb .qb-savetitle'), await p.$eval('#qb [data-k=save]', (b) => b.disabled)], ['폴더를 열지 않음', false]);
     // 사용자가 폴더를 고르는 창을 닫음
     await p.evaluate(() => { window.__pickFail = 'AbortError'; });
     await p.keyboard.press('Control+s'); await p.waitForTimeout(150);
@@ -35,7 +35,7 @@ module.exports = {
     await T.done(p, '폴더를 열지 않고 저장');
     const q = await T.open(browser, { work: T.TREE, init: () => { delete window.showDirectoryPicker; } });
     await q.keyboard.press('Control+Shift+P');
-    T.eq('정의 트리 저장이 없는 화면의 저장 단추와 명령', [await q.$eval('#qb [data-k=save]', (b) => b.disabled), (await T.texts(q, '#qb .qb-cmd > span:first-child')).includes('저장 (Ctrl+S)')], [true, false]);
+    T.eq('정의 트리 저장이 없는 화면의 저장 버튼과 명령', [await q.$eval('#qb [data-k=save]', (b) => b.disabled), (await T.texts(q, '#qb .qb-cmd > span:first-child')).includes('저장 (Ctrl+S)')], [true, false]);
     await T.done(q, '정의 트리 저장이 없는 화면');
   },
 
@@ -80,7 +80,7 @@ module.exports = {
     await T.idle(p);
     T.eq('답을 다 받은 뒤에도 말 적는 칸', await active(p), 'qb-say');
     await p.click('#qb [data-k="q-제안해 줘"]'); await T.idle(p);
-    T.eq('누른 단추가 답을 기다리는 동안 꺼져 초점을 잃으면 말 적는 칸', await active(p), 'qb-say');
+    T.eq('누른 버튼이 답을 기다리는 동안 꺼져 초점을 잃으면 말 적는 칸', await active(p), 'qb-say');
     // Esc로 멈추기
     await p.fill('#qb .qb-say', '느리게 답해 줘'); await p.press('#qb .qb-say', 'Enter');
     await p.waitForFunction(() => document.querySelector('#qb .qb-send').textContent === '멈추기');
@@ -144,11 +144,11 @@ module.exports = {
     await p.click('#qb .qb-brand');
     T.eq('다른 자리를 누르면 처음 글', await label('imp'), '가져오기');
     await p.click('#qb [data-k=imp]'); await p.click('#qb [data-k=reset]');
-    T.eq('한 번에 단추 하나만', [await label('imp'), await label('reset')], ['가져오기', '한 번 더 누르면 지웁니다']);
+    T.eq('한 번에 버튼 하나만', [await label('imp'), await label('reset')], ['가져오기', '한 번 더 누르면 지웁니다']);
     await p.click('#qb [data-k=restart]');
     T.eq('문답 새로 시작으로 옮김', [await label('reset'), await label('restart')], ['새로 시작', '한 번 더 누르면 비웁니다']);
     await p.click('#qb [data-k=exp]');
-    T.eq('다른 단추를 누르면 그 단추의 일을 하고 처음 글', [await label('restart'), await T.dlName(p)], ['문답 새로 시작', '정의_트리.zip']);
+    T.eq('다른 버튼을 누르면 그 버튼의 일을 하고 처음 글', [await label('restart'), await T.dlName(p)], ['문답 새로 시작', '정의_트리.zip']);
     await T.pick(p, 1); await p.click('#qb [data-k=d-del]');
     T.eq('정의 삭제 한 번 누름', await label('d-del'), '한 번 더 누르면 지웁니다');
     await p.keyboard.press('Escape');
@@ -183,7 +183,7 @@ module.exports = {
     }, long);
     await p.click('#qb [data-k=sg-0]');
     const g = await geo(p, true);
-    T.eq('가운데 칸이 320px일 때 아래 칸의 탭과 단추', [g.center, g.overlap, g.inside, g.wrapped], [320, 0, true, true]);
+    T.eq('가운데 칸이 320px일 때 아래 칸의 탭과 버튼', [g.center, g.overlap, g.inside, g.wrapped], [320, 0, true, true]);
     T.ok('목록 위의 줄이 왼쪽 칸 안에', g.headInside, g);
     T.ok('한 줄에 들지 않는 점검 제안은 제안의 이름을 다음 줄로', g.nameWide && g.kindBelow, g);
     await T.shot(p, 'ux_03_min_center');
@@ -191,17 +191,17 @@ module.exports = {
     // 넓은 칸에서는 한 줄
     const w = await T.open(browser, { work: bigTree(T) });
     const gw = await geo(w);
-    T.eq('넓은 칸에서는 탭과 단추가 한 줄, 점검 제안도 한 줄', [gw.overlap, gw.wrapped, gw.kindBelow, await w.$eval('#qb .qb-bottom .qb-tabs', (e) => e.offsetHeight)], [0, false, false, 32]);
+    T.eq('넓은 칸에서는 탭과 버튼이 한 줄, 점검 제안도 한 줄', [gw.overlap, gw.wrapped, gw.kindBelow, await w.$eval('#qb .qb-bottom .qb-tabs', (e) => e.offsetHeight)], [0, false, false, 32]);
     await T.done(w, '넓은 칸');
     // 좁은 화면
     const n = await T.open(browser, { work: bigTree(T), viewport: { width: 390, height: 780 }, touch: true });
     await n.tap('#qb [data-k="nav-정의 트리"]');
     const gn = await geo(n);
-    T.eq('좁은 화면: 탭 한 줄과 단추 한 줄, 화면 안', [gn.overlap, gn.inside, gn.wrapped, gn.kindBelow], [0, true, true, true]);
-    T.eq('좁은 화면: 링크 걸기 단추가 화면 안', await n.$eval('#qb [data-k=link]', (b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= 390; }), true);
+    T.eq('좁은 화면: 탭 한 줄과 버튼 한 줄, 화면 안', [gn.overlap, gn.inside, gn.wrapped, gn.kindBelow], [0, true, true, true]);
+    T.eq('좁은 화면: 링크 걸기 버튼이 화면 안', await n.$eval('#qb [data-k=link]', (b) => { const r = b.getBoundingClientRect(); return r.left >= 0 && r.right <= 390; }), true);
     await T.shot(n, 'ux_04_narrow_check');
     await n.tap('#qb [data-k=btab-cands]');
-    T.eq('좁은 화면의 고유어 후보 탭은 단추가 없는 한 줄', await T.count(n, '#qb .qb-bottom .qb-tools'), 0);
+    T.eq('좁은 화면의 고유어 후보 탭은 버튼이 없는 한 줄', await T.count(n, '#qb .qb-bottom .qb-tools'), 0);
     await T.done(n, '좁은 화면의 줄');
   }
 };

@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """문답 정리 프로그램.
 
-문답 빌더가 된 LLM이 사용자 구실을 하는 다른 LLM과 문답하며 정의 트리를 작성하는 실험을 한 번 진행한다.
+문답 빌더가 된 LLM이 사용자 역할을 하는 다른 LLM과 문답하며 정의 트리를 작성하는 실험을 한 번 진행한다.
 
     python3 문답_정리.py <단일|멀티> <실험 시나리오> <실험 결과 폴더> [답변 상한] [모델]
 
 환경 변수 NOTE는 실험 대상 글의 경로이다. 없으면 definition-tree/qna-builder/정의_트리를 쓴다.
-환경 변수 USER_MODEL은 사용자 구실의 모델이다. 없으면 sonnet을 쓴다.
+환경 변수 USER_MODEL은 사용자 역할의 모델이다. 없으면 sonnet을 쓴다.
 """
 import os
 import sys
@@ -58,9 +58,9 @@ def main(argv):
     공통.write(at("출력.md"), "")
     save()
     pool = ThreadPoolExecutor(max_workers=3)
-    suggestion = ""      # 단일 꼴: 바로 다음 문답 정리 차례에만 주는 실험 점검 제안
-    checked = ""         # 멀티 꼴: 다음에 시작하는 문답 정리 차례에 한 번만 주는 점검 구역
-    checker = None       # 멀티 꼴: 일하고 있는 점검하는 LLM
+    suggestion = ""      # 단일 모드: 바로 다음 문답 정리 차례에만 주는 실험 점검 제안
+    checked = ""         # 멀티 모드: 다음에 시작하는 문답 정리 차례에 한 번만 주는 점검 섹션
+    checker = None       # 멀티 모드: 일하고 있는 점검하는 LLM
 
     def collect():
         nonlocal checker, checked
@@ -136,7 +136,7 @@ def main(argv):
     공통.write(at("채점.md"), graded + "\n")
     tool = 공통.check_suggestion(at("정의_트리.md")) if tree.defs else ""
     result = {
-        "꼴": shape,
+        "모드": shape,
         "모델": builder_model,
         "사용자 모델": user_model,
         "바른": 공통.section(graded, "바른 수"),
@@ -153,7 +153,7 @@ def main(argv):
 
 
 def as_answerer(said):
-    """사용자 구실에게 주는 문답의 말. 사용자:를 답변자:로, 문답 빌더:를 상대:로 바꾼다."""
+    """사용자 역할에게 주는 문답의 말. 사용자:를 답변자:로, 문답 빌더:를 상대:로 바꾼다."""
     if said.startswith("사용자:"):
         return "답변자:" + said[len("사용자:"):]
     if said.startswith("문답 빌더:"):

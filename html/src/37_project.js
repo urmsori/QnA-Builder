@@ -1,9 +1,9 @@
-// ---------- 프로젝트 파일 보기: 묶음 파일 풀기, 프로젝트 파일 목록, 프로젝트 파일 본문, 파일 링크 ----------
+// ---------- 프로젝트 파일 보기: 압축 파일 풀기, 프로젝트 파일 목록, 프로젝트 파일 본문, 파일 링크 ----------
 var PV = { files: null, order: [], cur: '', closed: {} };
 var PV_KEY = CONF ? 'project-files:' + CF.pageId : 'project-files';
 var PV_ONLY = '프로젝트 모양 파일은 이 화면에서 읽기만 가능합니다.';
 
-// 묶음 파일 풀기: zip 파일의 바이트 → [[경로, Uint8Array]]. want(경로)가 참인 파일만 꺼낸다
+// 압축 파일 풀기: zip 파일의 바이트 → [[경로, Uint8Array]]. want(경로)가 참인 파일만 꺼낸다
 async function unzip(buf, want) {
   var b = new Uint8Array(buf), v = new DataView(b.buffer, b.byteOffset, b.byteLength), dec = new TextDecoder('utf-8');
   function stop(msg) { var e = new Error(msg); e.zip = msg; return e; }

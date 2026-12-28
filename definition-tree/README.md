@@ -27,3 +27,8 @@ pip install kiwipiepy
 ```bash
 python3 skill/src/scripts/정의_이름_쓰임_점검.py definition-tree/qna-builder/정의_트리
 ```
+
+## 정의 트리 문장의 근거
+
+- `정의 트리 작성`과 `정의 트리에 어긋나는 정의 트리`에 있는, 한 가지 일이 바로 아래 두 정의에 걸치는지 확인하는 문장은 모듈 사이의 결합도와 모듈 안의 응집도를 근거로 합니다. W. P. Stevens, G. J. Myers, L. L. Constantine, "Structured design", IBM Systems Journal 13(2), 1974, doi 10.1147/sj.132.0115.
+- `시험 제작`은 관점 기반 읽기를 근거로 합니다. V. R. Basili 외, "The empirical investigation of perspective-based reading", Empirical Software Engineering 1, 1996, doi 10.1007/BF00368702.

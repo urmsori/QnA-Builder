@@ -7,7 +7,7 @@
 - 화면이 `messages`의 첫 글로 `role`이 `user`이고 `content`가 [LLM 입력](../LLM과_주고받는_글/LLM_입력/README.md) 전체인 글을 기록
 - 모델 이름이 있으면 화면이 `model`을 기록
 - 화면이 `tools`에 [화면의 도구](../문답_빌더_화면/화면의_도구/README.md)를 기록
-- [조금씩 받기](../문답_빌더_화면/문답_진행/조금씩_받기.md)를 켰으면 화면이 `stream`을 `true`로 기록
+- [스트리밍](../문답_빌더_화면/문답_진행/스트리밍.md)을 켰으면 화면이 `stream`을 `true`로 기록
 - 화면이 [LLM에 함께 보내는 값](LLM과_MCP_설정/LLM_설정/LLM에_함께_보내는_값.md)을 맨 뒤에 합쳐 기록
 - 화면이 답의 `choices[0].message`를 [LLM 답](../LLM과_주고받는_글/LLM_답.md)으로 사용
 - 화면이 `message`의 `content`를 LLM이 사용자에게 한 말로 사용

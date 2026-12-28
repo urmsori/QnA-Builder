@@ -161,7 +161,7 @@ module.exports = {
     T.eq('폴더를 읽고 쓰도록 고름', await p.evaluate(() => window.__pickOpt), { mode: 'readwrite' });
     T.eq('폴더를 연 뒤', [await T.text(p, '#qb .qb-savetitle'), await T.text(p, '#qb [data-k=folder]'), await T.texts(p, '#qb .qb-savelist button'), await T.text(p, '#qb [data-k=newtree]')], ['폴더 작업', '다른 폴더 열기', ['가나다', '스킬이_쓴_것'], '새 정의 트리']);
     T.ok('저장 목록의 높이는 왼쪽 칸의 38%까지', await p.$eval('#qb .qb-saves', (e) => getComputedStyle(e).maxHeight === '38%'));
-    T.eq('저장 단추', [await T.text(p, '#qb [data-k=save]'), await p.$eval('#qb [data-k=save]', (b) => b.disabled)], ['저장', false]);
+    T.eq('저장 버튼', [await T.text(p, '#qb [data-k=save]'), await p.$eval('#qb [data-k=save]', (b) => b.disabled)], ['저장', false]);
     await T.shot(p, 'save_01_folder');
     await p.keyboard.press('Control+Shift+P');
     const names = await T.texts(p, '#qb .qb-cmd > span:first-child');

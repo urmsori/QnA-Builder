@@ -23,7 +23,7 @@ function ok(name, cond, detail) {
 function eq(name, got, want) { ok(name, JSON.stringify(got) === JSON.stringify(want), '받은 값 ' + JSON.stringify(got) + ' / 바란 값 ' + JSON.stringify(want)); }
 function has(name, text, part) { ok(name, typeof text === 'string' && text.includes(part), '받은 글 ' + JSON.stringify(text) + ' / 들어 있어야 할 글 ' + JSON.stringify(part)); }
 
-// 마지막 구역을 본다 (프롬프트에도 구역 줄의 보기가 있다)
+// 마지막 섹션을 본다 (프롬프트에도 섹션 줄의 보기가 있다)
 function section(input, name) {
   const mark = '===' + name + '===\n', at = input.lastIndexOf(mark);
   if (at < 0) return null;

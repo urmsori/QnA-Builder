@@ -42,7 +42,7 @@ function web(req, res) {
 
 // ---------- 8821: LLM ----------
 function sectionOf(input, name) {
-  // 프롬프트에도 구역 줄의 보기가 있으므로 마지막에 나온 구역을 본다
+  // 프롬프트에도 섹션 줄의 보기가 있으므로 마지막에 나온 섹션을 본다
   const mark = '===' + name + '===\n';
   const at = input.lastIndexOf(mark);
   if (at < 0) return '';
@@ -102,9 +102,9 @@ function answerFor(input, messages) {
   if (said.includes('옮겨')) return hasTool ? done() : { content: '', tool_calls: [call('write_definitions', { definitions: [{ name: '예약 주문', parent: '예약 접수' }] })] };
   if (said.includes('지워')) return hasTool ? done() : { content: '지웠습니다.', tool_calls: [call('write_definitions', { definitions: [{ name: '예약 접수', delete: true }, { name: '빵집 예약', delete: true }] })] };
   if (said.includes('정의로 세워')) return hasTool ? done() : { content: '정의로 세웠습니다.', tool_calls: [call('write_definitions', { definitions: [{ name: '받을 날', parent: '예약 주문', sentences: ['손님이 빵을 받으러 오는 날'] }] })] };
-  if (said.includes('구역 없이')) return done('구역 줄 없이 답합니다. [정의 트리](#정의-트리)를 보세요.');
-  // 도구 호출 없이 글에 구역 줄을 넣은 답
-  if (said.includes('구역으로 답해')) return done('<think>구역으로 답하자</think>===말===\n구역으로 답합니다.\n=== 정의 ===\n## 구역 정의\n* 구역으로 온 정의 문장\n- 손님이 구역 낱말을 확인\n===고유어 후보===\n구역 낱말 | 구역 정의\n===행동===\n정의 트리 점검\nURL 읽기 | http://localhost:8820/doc.txt\n===말===\n둘째 말입니다.\n===빌드 산출물===\n구역.txt\n구역으로 온 내용\n');
+  if (said.includes('섹션 없이')) return done('섹션 줄 없이 답합니다. [정의 트리](#정의-트리)를 보세요.');
+  // 도구 호출 없이 글에 섹션 줄을 넣은 답
+  if (said.includes('섹션으로 답해')) return done('<think>섹션으로 답하자</think>===말===\n섹션으로 답합니다.\n=== 정의 ===\n## 섹션 정의\n* 섹션으로 온 정의 문장\n- 손님이 섹션 낱말을 확인\n===고유어 후보===\n섹션 낱말 | 섹션 정의\n===행동===\n정의 트리 점검\nURL 읽기 | http://localhost:8820/doc.txt\n===말===\n둘째 말입니다.\n===빌드 산출물===\n섹션.txt\n섹션으로 온 내용\n');
   if (said.includes('느리게')) return { content: '천천히 답하는 중입니다. 이 말은 길게 이어집니다. 하나 둘 셋 넷 다섯 여섯 일곱 여덟 아홉 열.', tool_calls: [call('write_definitions', { definitions: [{ name: '느린 정의', parent: '빵집 예약', sentences: ['천천히 온 정의 문장'] }] })], slow: 120 };
   if (said.includes('점검')) return done('받은 제안: ' + sectionOf(input, '정의 트리 점검 도구의 제안').split('\n')[0]);
   return done('알겠습니다. 말씀하신 것은 「' + said.slice(0, 40) + '」입니다.');

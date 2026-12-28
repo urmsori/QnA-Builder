@@ -1,8 +1,8 @@
 # MCP 설정
 - 사용자가 [Claude 밖 화면](../../Claude_밖_화면.md)이 붙을 MCP를 적는 [LLM과 MCP 설정](../README.md)의 부분
 - 화면이 제목 `MCP` 아래에 [MCP 목록](MCP_목록.md)을 표시
-- 화면이 [MCP 목록](MCP_목록.md) 아래에 `MCP 추가` 단추와 `mcp.json 파일 열기` 단추를 배치
-- 화면이 그 아래에 [mcp.json 형식](mcp.json_형식.md)의 글을 적는 칸과 `mcp.json 적용` 단추를 배치
+- 화면이 [MCP 목록](MCP_목록.md) 아래에 `MCP 추가` 버튼과 `mcp.json 파일 열기` 버튼을 배치
+- 화면이 그 아래에 [mcp.json 형식](mcp.json_형식.md)의 글을 적는 칸과 `mcp.json 적용` 버튼을 배치
 - 칸의 제목은 `mcp.json (VSCode 형식. 붙여 넣고 적용을 누르면 위 목록이 바뀜)`
 - 사용자가 `mcp.json 적용`을 누르면 화면이 [MCP 목록](MCP_목록.md)을 칸의 내용으로 교체
 - 사용자가 `mcp.json 파일 열기`로 파일을 고르면 화면이 파일의 내용을 칸에 넣고 적용

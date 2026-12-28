@@ -31,7 +31,7 @@ function saveFeature() { return !CL.inside && (CONF ? !!CF.pageId : FS.can); }
 function showNote(text) { U.log.push({ k: 'note', text: text }); renderLog(); }
 function showErr(text) { U.log.push({ k: 'err', text: text }); renderLog(); if (U.narrow && U.npane !== 'chat' && !E.veil) { /* 오류 알림은 문답 칸에 남는다 */ } }
 
-// 두 번 눌러야 하는 단추
+// 두 번 눌러야 하는 버튼
 var ARM_NOW = false;
 function arm(key, fn) {
   if (U.armed[key]) { clearTimeout(U.armed[key]); delete U.armed[key]; fn(); return; }
@@ -41,7 +41,7 @@ function arm(key, fn) {
   renderAll();
 }
 function disarm(key) { if (U.armed[key]) { clearTimeout(U.armed[key]); delete U.armed[key]; } }
-// 한 번 더 누르라는 글로 바뀐 단추를 처음 글로 돌린다. 돌린 것이 있었는지를 돌려준다
+// 한 번 더 누르라는 글로 바뀐 버튼을 처음 글로 돌린다. 돌린 것이 있었는지를 돌려준다
 function disarmAll() {
   var ks = Object.keys(U.armed);
   ks.forEach(disarm);
@@ -68,7 +68,7 @@ function mount() {
   clear(BOX);
   BOX.appendChild(el('style', { text: QB_CSS }));
   E.top = el('div', { cls: 'qb-top' });
-  E.rail = el('div', { cls: 'qb-rail', role: 'toolbar', 'aria-label': '칸 단추' });
+  E.rail = el('div', { cls: 'qb-rail', role: 'toolbar', 'aria-label': '칸 버튼' });
   E.saves = el('div', { cls: 'qb-saves' });
   E.files = el('div', { cls: 'qb-files' });
   E.listhead = el('div', { cls: 'qb-listhead' });
@@ -282,7 +282,7 @@ function renderLeft() {
       E.saves.appendChild(foot);
     }
   }
-  // 파일 단추를 모은 줄
+  // 파일 버튼을 모은 줄
   if (!CL.inside) E.files.appendChild(B(U.armed.savedel ? '한 번 더 누르면 파일 ' + U.staleN + '개를 지우고 저장' : U.saving ? '저장 중' : U.dirty && defs.length ? '저장 ●' : '저장', saveUnit, { k: 'save', cls: U.armed.savedel ? 'qb-armed' : null, disabled: !defs.length || !saveFeature() || U.busy || U.io }));
   E.files.appendChild(B(U.armed.imp ? '한 번 더 누르면 지금 것을 바꿉니다' : '가져오기', importBtn, { k: 'imp', cls: U.armed.imp ? 'qb-armed' : null, disabled: U.busy }));
   if (U.tab !== 'outs') {
@@ -541,7 +541,7 @@ function fillSent(li, text, addrs, candRe) {
     if (last < s.length) li.appendChild(doc.createTextNode(s.slice(last)));
   });
 }
-// 한 번 누르면 단추의 줄이 생기거나 사라져 글이 밀린다. 두 번 누름의 둘째 누름이 다른 자리에 닿아도
+// 한 번 누르면 버튼의 줄이 생기거나 사라져 글이 밀린다. 두 번 누름의 둘째 누름이 다른 자리에 닿아도
 // 0.7초 안이면 첫 누름이 닿은 정의 이름이나 정의 문장을 두 번 누른 것으로 본다.
 function bodyDouble(e) {
   if (e.detail < 2 || !lastPick || now() - lastPick.at > 700) return;

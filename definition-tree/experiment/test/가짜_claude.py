@@ -2,7 +2,7 @@
 """확인에 쓰는 가짜 claude 명령. LLM을 부르지 않는다.
 
 받은 인자, 실행한 폴더, 환경 변수, 시스템 프롬프트, 표준 입력을 $FAKE_DIR/log.jsonl에 적고,
-$FAKE_DIR/<구실>.json에 적힌 답을 차례대로 낸다. 답이 모자라면 마지막 답을 되풀이한다.
+$FAKE_DIR/<역할>.json에 적힌 답을 차례대로 낸다. 답이 모자라면 마지막 답을 되풀이한다.
 답은 글이거나 {"out": 글, "exit": 종료 값, "sleep": 초}이다.
 
 --mcp-config가 있으면 이어 도는 claude 호출을 흉내 낸다. 그 MCP에 붙어 도구의 목록을 받고 답을 stream-json 모양으로 낸다.
@@ -43,7 +43,7 @@ WATCHED = ("CLAUDE_CODE_USER_EMAIL", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_REMO
            "CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS")
 keys = [k for k in WATCHED if k in os.environ]
 with open(os.path.join(folder, "log.jsonl"), "a", encoding="utf-8") as f:
-    f.write(json.dumps({"구실": role, "번호": n + 1, "argv": argv, "cwd": os.getcwd(), "system_path": system_path,
+    f.write(json.dumps({"역할": role, "번호": n + 1, "argv": argv, "cwd": os.getcwd(), "system_path": system_path,
                         "system": system, "stdin": stdin, "env": {k: os.environ[k] for k in keys}},
                        ensure_ascii=False) + "\n")
 

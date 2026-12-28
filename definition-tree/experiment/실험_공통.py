@@ -1,6 +1,6 @@
 """실험 프로그램이 함께 쓰는 부분.
 
-실험 LLM 호출, 실험 프롬프트, 실험 입력 글, 실험 답 구역, 실험 정의 트리, 정의 구역 반영,
+실험 LLM 호출, 실험 프롬프트, 실험 입력 글, 실험 답 섹션, 실험 정의 트리, 정의 섹션 반영,
 실험 점검 제안, 시나리오 자료, 시나리오 첫 말, 채점, 정의와 정의 문장 세기를 담는다.
 Python에 딸린 기능만 쓴다.
 """
@@ -120,7 +120,7 @@ def user_system(scenario_text):
 
 
 def input_text(sections):
-    """실험 입력 글. sections는 (구역 이름, 내용)의 목록."""
+    """실험 입력 글. sections는 (섹션 이름, 내용)의 목록."""
     parts = []
     for name, content in sections:
         parts.append("===%s===\n%s" % (name, content if content.strip() else EMPTY))
@@ -146,7 +146,7 @@ def _system_file(system):
 
 
 def think_off(system):
-    """환경 변수 THINK가 off이면 문답 빌더 구실의 호출의 추론을 끈다."""
+    """환경 변수 THINK가 off이면 문답 빌더 역할의 호출의 추론을 끈다."""
     return (os.environ.get("THINK") == "off" and system != GRADER_SYSTEM
             and not system.endswith("---\n" + USER_ATTACH + "\n"))
 
@@ -192,7 +192,7 @@ def _text(value):
 # ---------------------------------------------------------------- 실험 LLM 답
 
 def section(answer, name):
-    """실험 답 구역의 내용. 구역 이름 줄이 없으면 빈 글."""
+    """실험 답 섹션의 내용. 섹션 이름 줄이 없으면 빈 글."""
     head = re.compile(r"^===\s*" + re.escape(name) + r"\s*===\s*$")
     lines = answer.split("\n")
     for i, line in enumerate(lines):
@@ -247,7 +247,7 @@ class Tree:
 
 
 def read_definition_section(text, solo):
-    """정의 구역의 줄을 읽는다. 항목은 [#의 수(이름만 낸 줄은 0), 정의 이름, 정의 문장들, 삭제 표시]."""
+    """정의 섹션의 줄을 읽는다. 항목은 [#의 수(이름만 낸 줄은 0), 정의 이름, 정의 문장들, 삭제 표시]."""
     lines = text.split("\n")
     name_only = not any(NAME_LINE.match(line) for line in lines)
     entries = []
@@ -279,7 +279,7 @@ def placed_parent(tree, name):
 
 
 def apply_definitions(tree, text, solo):
-    """정의 구역 반영. 프로그램이 놓은 정의의 수를 돌려준다. solo는 혼자 정리 프로그램인지."""
+    """정의 섹션 반영. 프로그램이 놓은 정의의 수를 돌려준다. solo는 혼자 정리 프로그램인지."""
     entries = read_definition_section(text, solo)
     placed = 0
     for k, (hashes, name, sentences, delete) in enumerate(entries):

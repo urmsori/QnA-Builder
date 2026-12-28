@@ -191,7 +191,7 @@ function openSettings() {
       field('모델', bind(el('input', { type: 'text', autocomplete: 'off', spellcheck: 'false' }), 'model')),
       field('키 (없으면 비움)', bind(el('input', { type: 'password', autocomplete: 'off' }), 'key')),
       check('키와 MCP 토큰을 이 브라우저에 기억', 'remember'),
-      check('답을 조금씩 받기 (stream)', 'stream'),
+      check('답을 스트리밍 (stream)', 'stream'),
       el('div', { cls: 'qb-sec', text: 'LLM에 함께 보내는 값 (비우면 보내지 않음)' }),
       el('div', { cls: 'qb-grid' },
         field('추론 (reasoning_effort)', effort),

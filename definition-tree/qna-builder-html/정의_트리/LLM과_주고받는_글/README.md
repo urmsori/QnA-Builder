@@ -8,9 +8,9 @@
 - 화면이 [문답 빌더의 문답](../../../qna-builder/정의_트리/문답_빌더의_문답/README.md), [정의 트리](../../../qna-builder/정의_트리/정의_트리/README.md), [고유어 후보](../../../qna-builder/정의_트리/정의_트리/정의/정의_이름/고유어/고유어_후보.md), [빌드 산출물](../../../qna-builder/정의_트리/빌드_산출물/README.md)을 사용자에게 늘 표시
 - 화면이 [LLM 입력](LLM_입력/README.md)을 LLM에게 전달
 - LLM이 [LLM 입력](LLM_입력/README.md)을 읽고 [LLM 답](LLM_답.md)을 작성
-- 화면이 [구역 줄](구역_줄.md)로 [LLM 입력](LLM_입력/README.md)을 구역으로 구분
+- 화면이 [섹션 줄](섹션_줄.md)로 [LLM 입력](LLM_입력/README.md)을 섹션으로 구분
 - 화면이 물을 때마다 [LLM 입력](LLM_입력/README.md)을 새로 만들므로 LLM이 [LLM 입력](LLM_입력/README.md)과 도구의 결과에 든 내용만 보고 답변
 
-1. [구역 줄](구역_줄.md)
+1. [섹션 줄](섹션_줄.md)
 2. [LLM 입력](LLM_입력/README.md)
 3. [LLM 답](LLM_답.md)

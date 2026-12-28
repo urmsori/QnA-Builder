@@ -75,7 +75,7 @@ module.exports = {
     await put(p, '빵집_예약/정의_트리.md', text);
     await p.click('#qb [data-k=folder]');
     await p.waitForSelector('#qb .qb-savelist');
-    T.eq('저장 모양 단추가 없음', await p.$$eval('#qb [data-k=shape]', (a) => a.length), 0);
+    T.eq('저장 모양 버튼이 없음', await p.$$eval('#qb [data-k=shape]', (a) => a.length), 0);
     await p.click('#qb [data-k="unit-빵집_예약"]');
     await p.waitForFunction(() => /빵집_예약을 열었습니다/.test(document.querySelector('#qb').textContent));
     await p.click('#qb [data-k=save]');
@@ -143,7 +143,7 @@ module.exports = {
     T.eq('정의_트리.zip에 나눈 파일을 정의_트리 디렉토리 아래로', [await T.dlName(p), listed], ['정의_트리.zip', Object.keys(wantNow).sort().reduce((o, k) => (o['정의_트리/' + k] = wantNow[k], o), {})]);
     await T.done(p, '여러 파일 저장');
   },
-  async '정의 트리 나누기와 합치기를 프로그램과 견주기'(browser, T) {
+  async '정의 트리 나누기와 합치기를 프로그램과 비교'(browser, T) {
     const p = await T.open(browser, { init: fakePicker });
     await p.click('#qb [data-k=folder]');
     await p.waitForSelector('#qb .qb-savelist');
@@ -165,7 +165,7 @@ module.exports = {
       await p.waitForFunction(() => document.querySelectorAll('#qb .qb-def').length > 0);
       T.ok(name + ': 다시 열어 합친 정의 트리 글이 나누기 전과 글자까지 같음', (await exported(p, T)) === text);
     }
-    await T.done(p, '정의 트리 나누기와 합치기를 프로그램과 견주기');
+    await T.done(p, '정의 트리 나누기와 합치기를 프로그램과 비교');
   },
   async '좁은 화면의 여러 파일 저장'(browser, T) {
     const p = await T.open(browser, { work: SMALL, init: fakePicker, viewport: { width: 390, height: 780 }, touch: true });
@@ -179,9 +179,9 @@ module.exports = {
     await p.click('#qb [data-k=save]');
     await p.waitForFunction(() => /한 번 더/.test(document.querySelector('#qb [data-k=save]').textContent));
     const box = await p.$eval('#qb .qb-files', (e) => { const r = e.getBoundingClientRect(); return Array.from(e.querySelectorAll('button')).every((b) => { const x = b.getBoundingClientRect(); return x.left >= r.left - 1 && x.right <= window.innerWidth + 1; }); });
-    T.ok('좁은 화면에서 한 번 더 누르라는 저장 단추와 파일 단추가 화면 안에 놓임', box);
+    T.ok('좁은 화면에서 한 번 더 누르라는 저장 버튼과 파일 버튼이 화면 안에 놓임', box);
     const foot = await p.$$eval('#qb .qb-savefoot button', (a) => a.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top)]; }));
-    T.ok('새 정의 트리 단추가 화면 안에 놓임', foot.length === 1 && foot[0][1] <= 391, foot);
+    T.ok('새 정의 트리 버튼이 화면 안에 놓임', foot.length === 1 && foot[0][1] <= 391, foot);
     await T.shot(p, 'multi_03_narrow');
     await T.done(p, '좁은 화면의 여러 파일 저장');
   },
@@ -208,7 +208,7 @@ module.exports = {
     await p.click('#qb [data-k=row-20]');
     T.eq('고른 정의의 이름 아래와 목록 줄의 풀이에 정의 모양 파일의 경로', [await T.text(p, '#qb [data-k=path]'), await p.getAttribute('#qb [data-k=row-20]', 'title'), await p.getAttribute('#qb [data-k=row-19]', 'title'), await p.getAttribute('#qb [data-k=row-0]', 'title')],
       ['정의_트리/가지_7/잎_7-1.md', '잎 7-1\n정의_트리/가지_7/잎_7-1.md', '가지 7\n정의_트리/가지_7/README.md', '큰 가게\n정의_트리/README.md']);
-    T.ok('LLM 입력의 정의 트리 구역이 정의 트리 글보다 짧음', sec.length < 4000, sec.length);
+    T.ok('LLM 입력의 정의 트리 섹션이 정의 트리 글보다 짧음', sec.length < 4000, sec.length);
     T.ok('정의 읽기 행동의 도구를 전달', T.toolNames(T.reqs('가지 7을 살펴봐 줘')[0]).includes('read_definitions'));
     T.eq('정의 읽기 행동의 도구', T.tool('read_definitions', T.reqs('가지 7을 살펴봐 줘')[0]), { name: 'read_definitions', description: '정의 트리에서 그 이름의 정의를 정의 문장까지 읽는다', parameters: { type: 'object', properties: { names: { type: 'string', description: '읽을 정의 이름. 여럿이면 쉼표로 나눔' } }, required: ['names'] } });
     await T.say(p, '도구로: read_definitions {"names":"잎 9-1, 없는 정의\\n## 큰 가게"} ;; read_definitions {"names":" , "}');

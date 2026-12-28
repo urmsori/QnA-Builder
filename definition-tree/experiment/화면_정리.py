@@ -27,11 +27,11 @@ GRADER_SECONDS = 900
 GRADER = "opus"
 
 WIDTH, HEIGHT = 1300, 820
-FIND_SECONDS = 30          # 화면을 연 뒤 입력 칸과 단추를 찾는 시간
+FIND_SECONDS = 30          # 화면을 연 뒤 입력 칸과 버튼을 찾는 시간
 WAIT_START = 1.5           # 보내기로부터 확인을 시작하기까지
-WAIT_AFTER = 0.5           # 멈추기 단추가 사라진 뒤 더 기다리는 시간
+WAIT_AFTER = 0.5           # 멈추기 버튼이 사라진 뒤 더 기다리는 시간
 WAIT_LIMIT = 900           # 화면 정리 차례마다 기다리는 한도
-WAIT_STEP = 0.2            # 멈추기 단추를 다시 확인하는 사이
+WAIT_STEP = 0.2            # 멈추기 버튼을 다시 확인하는 사이
 
 STORED = "qna-builder-v1"
 ADDRESS_BOX = 'input[placeholder="http://llm.example/v1"]'
@@ -349,7 +349,7 @@ class LlmServer:
                 message, failed = self.relayed(messages, tools, text, arrived + BUILDER_SECONDS, record)
             else:
                 try:
-                    # 문답 빌더 구실의 시스템 프롬프트는 빈 글, 실험 입력 글은 화면이 보낸 글 전체
+                    # 문답 빌더 역할의 시스템 프롬프트는 빈 글, 실험 입력 글은 화면이 보낸 글 전체
                     message = {"choices": [{"message": {"role": "assistant", "content": 공통.call("", text, self.model, BUILDER_SECONDS)}}]}
                 except 공통.ExperimentError as error:
                     failed = str(error)
@@ -534,7 +534,7 @@ def main(argv):
             # LLM의 주소가 빈 화면은 열리자마자 LLM과 MCP 설정을 보여 준다.
             find(ADDRESS_BOX, "주소 입력 칸").fill("http://127.0.0.1:%d/v1" % server.port)
             page.keyboard.press("Escape")
-            attach = find(ATTACH_BUTTON, "자료 붙이기 단추")
+            attach = find(ATTACH_BUTTON, "자료 붙이기 버튼")
             talk_box = find(TALK_BOX, "말 적는 칸")
 
             start = time.time()

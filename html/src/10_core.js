@@ -112,7 +112,7 @@ function emptyWork() { return { turns: [], defs: [], mats: [], cands: [], outs: 
 function saveWork() {
   var o = workFile();
   o.undo = U.undo.map(function (u) { return { why: u.why, defs: packDefs(u.defs), cands: u.cands }; });
-  o.unit = U.unit; o.dirty = U.dirty; o.wrap = U.wrap; o.many = !!U.many;
+  o.unit = U.unit; o.dirty = U.dirty; o.wrap = U.wrap;
   lsSet(KEY_WORK, JSON.stringify(o));
 }
 function loadWork() {
@@ -123,7 +123,7 @@ function loadWork() {
   readWork(o);
   if (Array.isArray(o.undo)) U.undo = o.undo.filter(function (u) { return u && Array.isArray(u.defs); }).map(function (u) { return { why: String(u.why || ''), defs: unpackDefs(u.defs), cands: pairs(u.cands) }; }).slice(-20);
   if (o.unit && typeof o.unit === 'object' && typeof o.unit.name === 'string') U.unit = o.unit;
-  U.dirty = !!o.dirty; U.many = !!o.many;
+  U.dirty = !!o.dirty;
   if (o.wrap && typeof o.wrap.pre === 'string' && typeof o.wrap.post === 'string') U.wrap = o.wrap;
 }
 // 문답 빌더 작업이 바뀔 때마다 부른다

@@ -26,7 +26,7 @@ function mfRel(target, start) {
 }
 function mfOther(target) { return !target || target.charAt(0) === '#' || target.charAt(0) === '/' || MF_SCHEME.test(target); }
 function mfAddress(name) { return name.split(' ').join('-'); }
-function mfFileName(name) { return name.split(' ').join('_'); }
+function mfFileName(name) { return name.replace(/[ \/\\:*?"<>|]/g, '_'); }
 function mfDropBlank(lines) { lines = lines.slice(); if (lines.length && !lines[lines.length - 1].trim()) lines.pop(); return lines; }
 function mfOutside(line, change) { return line.split('`').map(function (p, i) { return i % 2 ? p : change(p); }).join('`'); }
 function mfWalk(top, out) { out = out || []; out.push(top); top.children.forEach(function (c) { mfWalk(c, out); }); return out; }
@@ -61,8 +61,7 @@ function mfSplit(text) {
     var folder = mfDirname(d.path), seen = {};
     d.children.forEach(function (c) {
       var name = mfFileName(c.name);
-      if (name.indexOf('/') >= 0 || name.indexOf('\\') >= 0) throw mfStop('정의 이름에 / 또는 \\ 가 있어 파일 이름으로 쓰지 못합니다: ' + c.name);
-      if (Object.prototype.hasOwnProperty.call(seen, name)) throw mfStop('같은 디렉토리에 같은 정의 이름이 둘 있습니다: ' + c.name);
+      if (Object.prototype.hasOwnProperty.call(seen, name)) throw mfStop('같은 디렉토리에 파일 이름이 같은 정의가 둘 있습니다: ' + c.name);
       if (name === 'README' && !c.children.length) throw mfStop('정의 이름 README는 파일 이름 README.md와 겹칩니다.');
       seen[name] = 1;
       c.path = mfJoinPath(folder, c.children.length ? name + '/' + MF_README : name + '.md');

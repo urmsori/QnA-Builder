@@ -279,7 +279,6 @@ function renderLeft() {
       });
       E.saves.appendChild(lst);
       var foot = el('div', { cls: 'qb-savefoot' }, B(U.armed.newtree ? '저장 안 한 변경을 버리려면 한 번 더' : '새 정의 트리', newTreeBtn, { k: 'newtree', cls: U.armed.newtree ? 'qb-armed' : null, disabled: U.busy || U.io }));
-      if (!CONF) foot.appendChild(B(U.many ? '여러 파일' : '파일 하나', toggleMany, { k: 'shape', disabled: U.busy || U.io, title: '정의 트리를 md 파일 하나로 저장할지 디렉토리와 md 파일 여럿으로 저장할지 고릅니다' }));
       E.saves.appendChild(foot);
     }
   }

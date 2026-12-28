@@ -1,6 +1,6 @@
 # 문답 빌더 실험
 
-문답 빌더의 정의 트리를 고친 뒤 고친 글이 좋아졌는지 재는 프로그램입니다. `definition-tree/qna-builder-experiment/정의_트리.md`를 보고 만들었습니다. Python에 딸린 기능과 `claude` 명령만 씁니다. 화면 정리만 Playwright와 Chromium을 더 씁니다. 아래 명령은 이 폴더에서 돌립니다.
+문답 빌더의 정의 트리를 고친 뒤 고친 글이 좋아졌는지 재는 프로그램입니다. `definition-tree/qna-builder-experiment/정의_트리`를 보고 만들었습니다. Python에 딸린 기능과 `claude` 명령만 씁니다. 화면 정리만 Playwright와 Chromium을 더 씁니다. 아래 명령은 이 폴더에서 돌립니다.
 
 ## 혼자 정리
 
@@ -23,7 +23,7 @@ USER_MODEL=opus python3 문답_정리.py 단일 scenarios/빵집_예약.md 결�
 NOTE=고친_정의_트리.md python3 문답_정리.py 멀티 scenarios/빵집_예약.md 결과/멀티/1 30
 ```
 
-답변 상한을 생략하면 60, 모델을 생략하면 `opus`입니다. 모델은 문답 빌더 구실의 모델입니다. 사용자 구실의 모델은 환경 변수 `USER_MODEL`로 따로 정하며 없으면 `sonnet`입니다. 환경 변수 `NOTE`로 실험 대상 글을 정합니다. 없으면 `definition-tree/qna-builder/정의_트리.md`를 씁니다. 결과 폴더에 `정의_트리.md`, `문답.md`, `출력.md`, `자람.json`, `채점.md`, `결과.json`을 씁니다.
+답변 상한을 생략하면 60, 모델을 생략하면 `opus`입니다. 모델은 문답 빌더 구실의 모델입니다. 사용자 구실의 모델은 환경 변수 `USER_MODEL`로 따로 정하며 없으면 `sonnet`입니다. 환경 변수 `NOTE`로 실험 대상 글을 정합니다. 없으면 `definition-tree/qna-builder/정의_트리`를 씁니다. 결과 폴더에 `정의_트리.md`, `문답.md`, `출력.md`, `자람.json`, `채점.md`, `결과.json`을 씁니다.
 
 ## 화면 정리
 

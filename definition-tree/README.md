@@ -23,5 +23,5 @@ pip install kiwipiepy
 ```
 
 ```bash
-python3 skill/src/scripts/정의_이름_쓰임_점검.py definition-tree/qna-builder/정의_트리.md
+python3 skill/src/scripts/정의_이름_쓰임_점검.py definition-tree/qna-builder/정의_트리
 ```

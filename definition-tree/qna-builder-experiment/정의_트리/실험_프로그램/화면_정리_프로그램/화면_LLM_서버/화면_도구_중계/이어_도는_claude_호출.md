@@ -1,0 +1,25 @@
+# 이어 도는 claude 호출
+- [화면 도구 중계](README.md) 하나가 [화면 MCP 서버](화면_MCP_서버.md)를 붙여 한 번 실행하고 끝날 때까지 이어 쓰는 `claude` 명령
+- LLM이 도구의 결과를 받은 뒤 같은 대화에서 이어서 답하게 하는 용도
+- [화면 LLM 서버](../README.md)가 `claude -p --tools "" --strict-mcp-config --mcp-config <MCP 설정> --allowedTools mcp__screen --output-format stream-json --verbose --include-partial-messages --system-prompt-file <파일> --model <모델>` 명령을 실행
+- `<MCP 설정>`은 JSON 글 `{"mcpServers": {"screen": {"type": "http", "url": "http://127.0.0.1:<포트>/mcp/<중계 이름>"}}}`
+- `--tools`의 빈 글로 `claude` 명령에 딸린 도구를 모두 제외
+- `--strict-mcp-config`로 [화면 MCP 서버](화면_MCP_서버.md)가 아닌 MCP를 모두 제외
+- `--allowedTools mcp__screen`으로 `claude` 명령이 허락을 묻지 않고 [화면 MCP 서버](화면_MCP_서버.md)의 도구를 수행
+- LLM이 받는 도구 이름은 화면의 도구 이름 앞에 `mcp__screen__`이 붙은 이름
+- `<파일>`, `<모델>`, 실행하는 폴더, 표준 입력, 환경 변수는 [문답 빌더 구실](../../../../실험_LLM_호출/실험_구실/문답_빌더_구실.md)의 [실험 LLM 호출](../../../../실험_LLM_호출/README.md)과 동일
+- 사용자가 환경 변수 `THINK`를 `off`로 주면 이어 도는 claude 호출도 추론을 끈 설정을 사용
+- `claude` 명령이 표준 출력에 JSON 객체를 한 줄에 하나씩 기록
+- [화면 LLM 서버](../README.md)가 `claude` 명령의 표준 오류를 표준 출력과 함께 수신
+- [화면 LLM 서버](../README.md)가 JSON 객체가 아닌 줄을 실패한 까닭에 적을 출력으로만 사용
+- `type`이 `stream_event`이고 `event.type`이 `message_start`인 줄은 LLM의 답 하나의 시작
+- `type`이 `assistant`인 줄은 답의 조각을 `message.content`에 담은 줄
+- [화면 LLM 서버](../README.md)가 `type`이 `text`인 조각의 `text`를 답의 글로 수집
+- 답 하나에 글 조각이 여럿이면 [화면 LLM 서버](../README.md)가 빈 줄 하나를 사이에 두고 연결
+- [화면 LLM 서버](../README.md)가 `type`이 `tool_use`인 조각의 `id`, `name`, `input`을 도구 호출로 수집
+- `type`이 `stream_event`이고 `event.type`이 `message_delta`이고 `event.delta.stop_reason`이 `tool_use`인 줄은 도구를 부른 답 하나의 끝
+- [화면 LLM 서버](../README.md)가 도구를 부른 답 하나의 끝에서 그때까지 수집한 글과 도구 호출을 화면에 응답
+- `type`이 `result`인 줄은 `claude` 명령의 끝
+- `result` 줄의 `is_error`가 거짓이면 성공이고 `result`의 글에서 앞뒤 빈칸을 뗀 글이 마지막 답의 글
+- `result` 줄의 `is_error`가 참이거나 `claude` 명령이 `result` 줄 없이 끝나면 실패
+- 실패한 시도마다 [화면 LLM 서버](../README.md)가 종료 값과 출력의 앞 200자를 표준 오류에 기록

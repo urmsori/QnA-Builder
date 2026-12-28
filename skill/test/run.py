@@ -22,8 +22,10 @@ PROGRAM = os.path.join(SKILL, "src", "scripts", "정의_이름_쓰임_점검.py"
 WORDS = os.path.join(SKILL, "src", "scripts", "한국어_학습용_어휘_목록.txt")
 TREES = os.path.join(HERE, "trees")
 EXPECTED = os.path.join(HERE, "expected")
-PROMPT = os.path.join(ROOT, "definition-tree", "qna-builder", "정의_트리.md")
-SKILL_TREE = os.path.join(ROOT, "definition-tree", "qna-builder-skill", "정의_트리.md")
+PROMPT = os.path.join(ROOT, "definition-tree", "qna-builder", "정의_트리")
+SKILL_TREE = os.path.join(ROOT, "definition-tree", "qna-builder-skill", "정의_트리")
+sys.path.insert(0, os.path.join(ROOT, "definition-tree"))
+import tree as _tree
 
 sys.dont_write_bytecode = True
 failed = []
@@ -137,7 +139,7 @@ for path in (PROMPT, SKILL_TREE):
 check("문답 빌더 정의 트리에 끊긴 링크와 빠진 링크가 없음",
       "\n7. 가리키는 정의가 없는 링크 0\n8. 링크가 빠진 정의 이름 0\n" in run(PROMPT)[1])
 for path in (PROMPT, SKILL_TREE):
-    check("링크 붙임 옵션이 그대로 돌려줌: " + os.path.relpath(path, ROOT), run(path, "--link")[1].strip() == text(path).strip())
+    check("링크 붙임 옵션이 그대로 돌려줌: " + os.path.relpath(path, ROOT), run(path, "--link")[1].strip() == _tree.read_dir(path))
 
 # ---- Skill 폴더, Skill 압축 파일
 done = subprocess.run([sys.executable, os.path.join(SKILL, "build.py")], stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -152,11 +154,11 @@ head = md.split("\n")[:5]
 description = ("문답 빌더. 사용자의 생각을 문답으로 명확하게 하여 정의 트리로 정리한다. "
                "사용자가 무언가를 정리하고 싶다고 하거나, 글이나 자료를 건네며 정리해 달라고 하거나, 문답 빌더를 부를 때 사용한다.")
 check("Skill 머리글 네 줄과 빈 줄 하나", head == ["---", "name: qna-builder", "description: " + description, "---", ""], head)
-prompt = text(PROMPT).strip("\n")
+prompt = _tree.read("qna-builder").strip("\n")
 rest = md[len("\n".join(head)) + 1:]
 check("문답 빌더 프롬프트는 한 글자도 고치지 않은 정의 트리", rest.startswith(prompt + "\n\n---\n\n"))
 extra = rest[len(prompt + "\n\n---\n\n"):]
-source = text(SKILL_TREE)
+source = _tree.read("qna-builder-skill")
 start = source.index("#### Skill 덧붙임 글")
 end = source.index("### 점검 프로그램 파일")
 want = source[start:end].strip().replace("](../qna-builder/정의_트리.md#", "](#")
@@ -166,8 +168,8 @@ _names = {l.lstrip("#").strip().replace(" ", "-") for l in (prompt + "\n" + want
 want = _re.sub(r"\[([^\]]+)\]\(#([^)]+)\)", lambda m: m.group(0) if m.group(2) in _names else m.group(1), want)
 check("SKILL.md 안에 가리키는 정의가 없는 링크가 없음", all(m in _names for m in _re.findall(r"\]\(#([^)]+)\)", md)))
 check("Skill 덧붙임 글은 그 정의와 그 아래 정의", extra == want + "\n", extra[:200])
-check("Skill 덧붙임 글의 아래 정의 다섯 개", [l for l in extra.split("\n") if l.startswith("#")]
-      == ["#### Skill 덧붙임 글", "##### 정의 트리 작성 파일", "##### 여러 파일 작성 디렉토리", "##### 시험 제작 명령", "##### 점검 도구 실행 명령",
+check("Skill 덧붙임 글의 아래 정의 네 개", [l for l in extra.split("\n") if l.startswith("#")]
+      == ["#### Skill 덧붙임 글", "##### 여러 파일 작성 디렉토리", "##### 시험 제작 명령", "##### 점검 도구 실행 명령",
           "##### Skill에 없는 점검 도구"])
 for name in ("정의_이름_쓰임_점검.py", "한국어_학습용_어휘_목록.txt", "여러_파일_정의_트리.py", "시험_제작.py"):
     with open(os.path.join(folder, "scripts", name), "rb") as f, open(os.path.join(SKILL, "src", "scripts", name), "rb") as g:
@@ -199,7 +201,7 @@ for name in ("qna-builder", "qna-builder-skill", "qna-builder-html", "qna-builde
     base = os.path.join(tmp, "definition-tree", name)
     os.makedirs(base)
     one = os.path.join(base, "정의_트리.md")
-    shutil.copyfile(os.path.join(ROOT, "definition-tree", name, "정의_트리.md"), one)
+    write(one, _tree.read(name) + "\n")
     folder_many = os.path.join(base, "정의_트리")
     code, out, err = many("나누기", one, folder_many)
     check("나누기: " + name, code == 0 and out.endswith("정의 트리에 없는 md 파일 0\n"), out + err)
@@ -248,10 +250,15 @@ code, out, err = many("나누기", os.path.join(base, "정의_트리.md"), folde
 check("나누기: 정의 트리에 없는 md 파일은 그대로 두고 경로를 출력",
       out == "쓴 파일 4\n정의 트리에 없는 md 파일 2\n  가게_점원.md\n  빈_곳/글.md\n" and os.path.exists(os.path.join(folder_many, "가게_점원.md")), out)
 for title, bad in (("정의 트리 레벨이 한 번에 둘 이상 깊어짐", "# 가\n- 가\n\n### 나\n- 나\n"), ("최상위 정의가 둘", "# 가\n- 가\n\n# 나\n- 나\n"),
-                   ("정의 이름에 /", "# 가\n- 가\n\n## 나/다\n- 나\n"), ("같은 디렉토리에 같은 정의 이름", "# 가\n- 가\n\n## 나\n- 나\n\n## 나\n- 나\n")):
+                   ("같은 디렉토리에 파일 이름이 같은 정의", "# 가\n- 가\n\n## 나 다\n- 나\n\n## 나/다\n- 나\n")):
     write(os.path.join(base, "틀림.md"), bad)
     code, out, err = many("나누기", os.path.join(base, "틀림.md"), os.path.join(base, "틀림"))
     check("나누기를 멈추고 까닭을 출력: " + title, code != 0 and err.strip() != "" and not os.path.exists(os.path.join(base, "틀림")), err)
+write(os.path.join(base, "글자.md"), "# 가\n- [나/다?](#나/다?)\n\n## 나/다?\n- 나\n")
+code, out, err = many("나누기", os.path.join(base, "글자.md"), os.path.join(base, "글자"))
+check("나누기: 파일 이름에 쓰지 못하는 글자를 _로 변경", code == 0 and sorted(os.listdir(os.path.join(base, "글자"))) == ["README.md", "나_다_.md"], out + err)
+code, out, err = many("합치기", os.path.join(base, "글자"), os.path.join(base, "글자_합친.md"))
+check("합치기: 바꾼 파일 이름에서도 정의 이름과 링크를 그대로 복원", text(os.path.join(base, "글자_합친.md")) == text(os.path.join(base, "글자.md")), text(os.path.join(base, "글자_합친.md")))
 with open(MANY, encoding="utf-8") as f:
     check("여러 파일 프로그램 파일의 실행에 필요한 프로그램은 Python 3 하나",
           re.findall(r"(?m)^(?:import|from) (\w+)", f.read()) == ["os", "re", "sys"])

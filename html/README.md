@@ -1,6 +1,6 @@
 # 문답 빌더 HTML
 
-`definition-tree/qna-builder-html/정의_트리.md`를 보고 만든 웹 페이지 파일과 Confluence HTML Macro 파일입니다.
+`definition-tree/qna-builder-html/정의_트리`를 보고 만든 웹 페이지 파일과 Confluence HTML Macro 파일입니다.
 빌드 산출물의 사용법과 동작은 그 정의 트리에 있습니다. 이 글은 이 폴더를 다루는 방법만 적습니다.
 
 ## 다시 만들기

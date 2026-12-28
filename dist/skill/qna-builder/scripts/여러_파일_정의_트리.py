@@ -36,7 +36,8 @@ def address(name):
 
 
 def file_name(name):
-    return name.replace(" ", "_")
+    """빈칸과 파일 이름에 쓰지 못하는 글자를 _로 바꾼다."""
+    return re.sub(r'[ /\\:*?"<>|]', "_", name)
 
 
 def drop_one_blank(lines):
@@ -119,10 +120,8 @@ def place(top):
         seen = set()
         for child in d.children:
             name = file_name(child.name)
-            if "/" in name or "\\" in name:
-                raise Stop("정의 이름에 / 또는 \\ 가 있어 파일 이름으로 쓰지 못합니다: %s" % child.name)
             if name in seen:
-                raise Stop("같은 디렉토리에 같은 정의 이름이 둘 있습니다: %s" % child.name)
+                raise Stop("같은 디렉토리에 파일 이름이 같은 정의가 둘 있습니다: %s" % child.name)
             if name == "README" and not child.children:
                 raise Stop("정의 이름 README는 파일 이름 README.md와 겹칩니다.")
             seen.add(name)

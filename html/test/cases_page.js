@@ -471,7 +471,7 @@ module.exports = {
     await p.waitForTimeout(300);
     T.eq('풀이의 이름', await T.texts(p, '#qb .qb-gloss .qb-gname'), ['정의 트리']);
     const fs = require('fs'), path = require('path');
-    const src = fs.readFileSync(path.join(__dirname, '..', '..', 'definition-tree', 'qna-builder', '정의_트리.md'), 'utf8');
+    const src = require('child_process').execFileSync('python3', ['-c', 'import sys\nsys.path.insert(0, "definition-tree")\nimport tree\nsys.stdout.write(tree.read(sys.argv[1]) + "\\n")', 'qna-builder'], { cwd: path.join(__dirname, '..', '..'), encoding: 'utf8' });
     const want = src.split('\n## 정의 트리\n')[1].split('\n\n')[0].split('\n').map((l) => l.slice(2).replace(/\[([^\]]+)\]\([^)]*\)/g, '$1'));
     T.eq('풀이는 문답 빌더 프롬프트의 정의 문장, 링크는 말만', await T.texts(p, '#qb .qb-gloss .qb-gsent'), want);
     await T.shot(p, 'page_06_gloss');

@@ -19,7 +19,7 @@ import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-TARGET = os.path.join(ROOT, "definition-tree", "qna-builder", "정의_트리.md")
+TARGET = os.path.join(ROOT, "definition-tree", "qna-builder", "정의_트리")
 CHECK_TOOL = os.path.join(ROOT, "skill", "src", "scripts", "정의_이름_쓰임_점검.py")
 GRADE_GUIDE = os.path.join(HERE, "채점.md")
 
@@ -78,6 +78,11 @@ class ExperimentError(Exception):
 
 
 def read(path):
+    """파일의 글. 경로가 정의 모양 디렉토리이면 md 파일 하나로 합친 글."""
+    if os.path.isdir(path):
+        sys.path.insert(0, os.path.join(ROOT, "definition-tree"))
+        import tree
+        return tree.read_dir(path) + "\n"
     with open(path, encoding="utf-8") as f:
         return f.read()
 

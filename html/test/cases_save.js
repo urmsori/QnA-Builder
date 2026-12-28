@@ -173,8 +173,8 @@ module.exports = {
     T.eq('저장한 뒤의 알림 글', (await T.notes(p)).pop(), '하위 폴더 빵집__예약_주문에 저장했습니다.');
     let f = await files(p);
     const tree = '# 빵집: 예약/주문?\n- 손님이 [예약 주문](#예약-주문)을 미리 넣는 일\n- 점원이 예약 접수로 주문을 확인\n- 손님이 없는 정의로 가는 [죽은 말](#없는-정의)을 확인\n\n## 예약 주문\n- 손님이 받을 날과 빵을 적은 주문\n- 빵집 예약의 시작\n\n## 예약 접수\n- 점원이 예약 주문을 확인하는 일\n';
-    T.eq('하위 폴더의 파일', Object.keys(f).filter((k) => k.startsWith('빵집')).sort(), ['빵집__예약_주문/문답_빌더_작업.json', '빵집__예약_주문/빌드_산출물/b_c.txt', '빵집__예약_주문/빌드_산출물/안내_글.md', '빵집__예약_주문/정의_트리.md']);
-    T.eq('정의_트리.md', f['빵집__예약_주문/정의_트리.md'], tree);
+    T.eq('하위 폴더의 파일', Object.keys(f).filter((k) => k.startsWith('빵집')).sort(), ['빵집__예약_주문/문답_빌더_작업.json', '빵집__예약_주문/빌드_산출물/b_c.txt', '빵집__예약_주문/빌드_산출물/안내_글.md', '빵집__예약_주문/정의_트리/README.md', '빵집__예약_주문/정의_트리/예약_접수.md', '빵집__예약_주문/정의_트리/예약_주문.md']);
+    T.eq('정의_트리 디렉토리의 README.md', f['빵집__예약_주문/정의_트리/README.md'], '# 빵집: 예약/주문?\n- 손님이 [예약 주문](예약_주문.md)을 미리 넣는 일\n- 점원이 예약 접수로 주문을 확인\n- 손님이 없는 정의로 가는 [죽은 말](#없는-정의)을 확인\n\n1. [예약 주문](예약_주문.md)\n2. [예약 접수](예약_접수.md)\n');
     T.eq('문답_빌더_작업.json은 defs와 outs를 뺀 작업 파일', JSON.parse(f['빵집__예약_주문/문답_빌더_작업.json']), { kind: 'qna-builder', turns: work.turns, mats: work.mats, cands: [] });
     T.eq('빌드 산출물 파일', [f['빵집__예약_주문/빌드_산출물/안내_글.md'], f['빵집__예약_주문/빌드_산출물/b_c.txt']], ['안내\n', '씨\n']);
     T.eq('저장 목록과 지금 연 저장 단위', [await T.texts(p, '#qb .qb-savelist button'), await T.text(p, '#qb .qb-savelist button.qb-cur')], [['가나다', '빵집__예약_주문', '스킬이_쓴_것'], '빵집__예약_주문']);
@@ -187,7 +187,7 @@ module.exports = {
     await p.keyboard.press('Control+s');
     await p.waitForFunction(() => document.querySelector('#qb [data-k=save]').textContent === '저장');
     f = await files(p);
-    T.eq('Ctrl+S로 덮어써 저장, 삭제한 빌드 산출물의 파일을 삭제', Object.keys(f).filter((k) => k.startsWith('빵집')).sort(), ['빵집__예약_주문/문답_빌더_작업.json', '빵집__예약_주문/빌드_산출물/안내_글.md', '빵집__예약_주문/정의_트리.md']);
+    T.eq('Ctrl+S로 덮어써 저장, 삭제한 빌드 산출물의 파일을 삭제', Object.keys(f).filter((k) => k.startsWith('빵집')).sort(), ['빵집__예약_주문/문답_빌더_작업.json', '빵집__예약_주문/빌드_산출물/안내_글.md', '빵집__예약_주문/정의_트리/README.md', '빵집__예약_주문/정의_트리/예약_접수.md', '빵집__예약_주문/정의_트리/예약_주문.md']);
     // 다시 열어도 연 저장 단위와 변경의 유무를 기억, 폴더 다시 열기
     await p.reload(); await p.waitForSelector('#qb .qb-say');
     await p.waitForFunction(() => document.querySelector('#qb [data-k=folder]').textContent === '폴더 다시 열기');

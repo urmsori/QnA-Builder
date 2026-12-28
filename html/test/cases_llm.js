@@ -21,7 +21,7 @@ module.exports = {
     await T.idle(p);
     let input = T.lastInput();
     T.ok('LLM 입력은 문답 빌더 프롬프트와 LLM과 주고받는 글로 시작', input.startsWith(P.replace(/\s+$/, '') + '\n\n===사용자의 자료===\n'), input.slice(0, 80));
-    T.ok('프롬프트는 문답 빌더의 정의 트리로 시작', P.startsWith(fs.readFileSync(path.join(ROOT, 'definition-tree/qna-builder/정의_트리.md'), 'utf8').replace(/\s+$/, '')));
+    T.ok('프롬프트는 문답 빌더의 정의 트리로 시작', P.startsWith(execFileSync('python3', ['-c', 'import sys\nsys.path.insert(0, "definition-tree")\nimport tree\nsys.stdout.write(tree.read(sys.argv[1]) + "\\n")', 'qna-builder'], { cwd: ROOT, encoding: 'utf8' }).replace(/\s+$/, '')));
     T.has('프롬프트 뒤에 LLM과 주고받는 글', P, 'LLM과 주고받는 글\n');
     T.ok('프롬프트의 LLM 답은 도구 호출 하나의 방식: 구역으로 내는 답과 그 아래 정의는 없음', P.includes('### LLM 답\n') && P.includes('write_definitions') && !/# (구역으로 내는 답|도구로 내는 답|말 구역|정의 구역|고유어 후보 답 구역|행동 구역|빌드 산출물 구역|할 수 있는 행동 구역|행동의 결과 구역)\n/.test(P) && !P.includes('===말===') && !P.includes('===정의==='));
     input = String(T.reqs('빵집 예약을 정리하고 싶어')[0].body.messages[0].content);

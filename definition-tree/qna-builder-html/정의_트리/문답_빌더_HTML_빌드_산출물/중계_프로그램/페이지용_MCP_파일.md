@@ -1,0 +1,11 @@
+# 페이지용 MCP 파일
+- [중계 프로그램](README.md)이 켜질 때 사용자가 화면의 [MCP 설정](../../LLM_연결/LLM과_MCP_설정/MCP_설정/README.md)에서 열도록 만들어 주는 `mcp_page.json`
+- [중계 프로그램](README.md)이 `mcp.json`과 같은 폴더에 기록
+- [중계 프로그램](README.md)이 `mcp.json`에서 읽은 MCP마다 같은 이름과 같은 차례로 기록
+- MCP마다 `type`은 `http`이고 `url`은 `http://localhost:포트/이름`
+- [중계 프로그램](README.md)이 `url`의 이름을 주소에 쓸 수 있는 글자로 바꾸어 기록
+- [중계 프로그램](README.md)이 토큰을 페이지용 MCP 파일에 넣지 않고 [요청 전달](요청_전달.md)에서 연결
+- 값에 `${`가 남은 헤더는 [중계 프로그램](README.md)이 채우지 못하므로 페이지용 MCP 파일의 `headers`에 그대로 기록
+- [중계 프로그램](README.md)이 `targets`의 [전할 주소](전할_주소.md)는 페이지용 MCP 파일에서 제외
+- [중계 프로그램](README.md)이 BOM 없는 UTF-8로 기록
+- [중계 프로그램](README.md)이 창에 `웹 페이지의 설정에서 'mcp.json 파일 열기'를 눌러 이 파일을 열어 주세요: 경로`를 기록

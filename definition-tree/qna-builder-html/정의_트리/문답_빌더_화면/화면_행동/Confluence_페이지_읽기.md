@@ -1,0 +1,12 @@
+# Confluence 페이지 읽기
+- 화면이 Confluence 페이지 하나의 본문을 읽어 [사용자의 자료](../../../../qna-builder/정의_트리/문답_빌더의_문답/사용자의_자료.md)에 넣는 [화면 행동](README.md)
+- 행동 이름은 `Confluence 페이지 읽기`이고 값은 `페이지 id 또는 제목`
+- 도구 이름은 `read_confluence_page`이고 인자는 꼭 있어야 하는 `page`
+- 풀이는 `이 Confluence의 페이지 본문을 읽는다`
+- [Confluence HTML Macro 파일](../../문답_빌더_HTML_빌드_산출물/Confluence_HTML_Macro_파일/README.md)의 화면만 제공
+- 화면이 숫자만 든 값을 페이지 id로, 그 밖의 값을 제목으로 판단
+- 화면이 Confluence의 `/rest/api/content`를 사용자의 로그인으로 요청
+- 화면이 본문에서 글만 남기고 Markdown 매크로 안의 글은 그대로 유지
+- 화면이 자료 이름으로 `Confluence 페이지 제목`의 모양을 사용
+- 페이지가 없으면 화면이 결과 `그런 Confluence 페이지를 찾지 못했습니다.`를 전달
+- 읽지 못하면 화면이 결과 `Confluence에서 읽지 못했습니다 (상태 번호).`를 전달

@@ -1,0 +1,22 @@
+# Claude에게 묻기
+- [Claude 안 화면](README.md)이 Claude가 준 묻는 자리를 불러 Claude에게 질문하는 일
+- [Claude 밖 화면](../Claude_밖_화면.md)의 [LLM 요청](../LLM_요청.md)이 맡는 일을 Claude 안에서 수행하려는 일
+- 화면이 `await window.claude.use("sample")`로 묻는 자리를 수신
+- Claude가 묻는 자리 대신 `null`을 주면 화면이 [Claude 밖 화면](../Claude_밖_화면.md)으로 동작
+- 화면이 [보내기](../../문답_빌더_화면/문답_진행/보내기.md) 한 번에 묻는 자리를 한 번만 호출
+- 화면이 묻는 자리의 첫째 값으로 [LLM 입력](../../LLM과_주고받는_글/LLM_입력/README.md) 전체를 글 하나로 전달
+- 화면이 묻는 자리의 둘째 값에 `tools`, `onText`, `signal`을 기록
+- `cache`는 `tools`와 함께 쓰지 않는 값이므로 화면이 생략
+- 화면이 `tools`에 [화면의 도구](../../문답_빌더_화면/화면의_도구/README.md)를 도구마다 `{name, description, inputSchema, execute}`의 모양으로 기록
+- `name`은 도구 이름, `description`은 도구의 설명, `inputSchema`는 인자의 JSON Schema
+- `execute`는 [Claude의 도구 실행](Claude의_도구_실행.md)을 하는 화면의 함수
+- `onText`는 [Claude 답 받기](Claude_답_받기.md)를 하는 화면의 함수
+- 화면이 [보내기](../../문답_빌더_화면/문답_진행/보내기.md)마다 새 `AbortController`를 만들어 그 `signal`을 전달
+- Claude가 첫 질문 때 사용자에게 Claude에게 묻는 일의 동의를 요청
+- 사용자가 [멈추기](../../문답_빌더_화면/문답_진행/멈추기.md)를 누르면 화면이 그 `AbortController`의 `abort`를 호출
+- 묻는 자리가 `{code, message, text}`의 모양으로 거절하면 화면이 `code`로 까닭을 판단
+- `code`가 `rate_limited`이면 화면이 [오류 알림](../오류_알림/README.md) `잠시 뒤에 다시 보내 주세요. 지금은 너무 자주 물었습니다.`를 표시
+- `code`가 `not_granted`이면 화면이 [오류 알림](../오류_알림/README.md) `Claude에게 묻는 일을 허락해야 문답을 진행할 수 있습니다.`를 표시
+- 화면이 `rate_limited`와 `not_granted`에는 [요청 다시 보내기](../요청_다시_보내기.md)를 생략
+- 그 밖의 `code`에는 화면이 [요청 다시 보내기](../요청_다시_보내기.md)를 거친 뒤에도 거절이면 [오류 알림](../오류_알림/README.md) `답을 받지 못했습니다. 다시 보내 주세요.`를 표시
+- 거절에 `text`가 있으면 화면이 그 글을 그때까지 받은 LLM의 말로 문답에 기록

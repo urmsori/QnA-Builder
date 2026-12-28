@@ -17,10 +17,10 @@
 
 | 정의 트리 | 정리한 대상 | 빌드 산출물 |
 |---|---|---|
-| `definition-tree/qna-builder/정의_트리.md` | 문답 빌더 | 문답 빌더 프롬프트 (이 글 전체) |
-| `definition-tree/qna-builder-skill/정의_트리.md` | 문답 빌더 Skill | `skill/`의 파일, `dist/skill/`, `dist/qna-builder-skill.zip` |
-| `definition-tree/qna-builder-html/정의_트리.md` | 문답 빌더 HTML | `html/`의 파일, `dist/qna-builder-web-page.html`, `dist/qna-builder-confluence.zip`, `dist/qna-builder-relay.zip` |
-| `definition-tree/qna-builder-experiment/정의_트리.md` | 문답 빌더 실험 | `definition-tree/experiment/`의 실험 프로그램 |
+| `definition-tree/qna-builder/정의_트리` | 문답 빌더 | 문답 빌더 프롬프트 (이 글 전체) |
+| `definition-tree/qna-builder-skill/정의_트리` | 문답 빌더 Skill | `skill/`의 파일, `dist/skill/`, `dist/qna-builder-skill.zip` |
+| `definition-tree/qna-builder-html/정의_트리` | 문답 빌더 HTML | `html/`의 파일, `dist/qna-builder-web-page.html`, `dist/qna-builder-confluence.zip`, `dist/qna-builder-relay.zip` |
+| `definition-tree/qna-builder-experiment/정의_트리` | 문답 빌더 실험 | `definition-tree/experiment/`의 실험 프로그램 |
 
 `definition-tree/` 폴더는 문답 빌더 웹 페이지의 "폴더 열기"로 열 수 있는 모양입니다.
 

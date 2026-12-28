@@ -5,7 +5,7 @@
 
     python3 문답_정리.py <단일|멀티> <실험 시나리오> <실험 결과 폴더> [답변 상한] [모델]
 
-환경 변수 NOTE는 실험 대상 글의 경로이다. 없으면 definition-tree/qna-builder/정의_트리.md를 쓴다.
+환경 변수 NOTE는 실험 대상 글의 경로이다. 없으면 definition-tree/qna-builder/정의_트리를 쓴다.
 환경 변수 USER_MODEL은 사용자 구실의 모델이다. 없으면 sonnet을 쓴다.
 """
 import os

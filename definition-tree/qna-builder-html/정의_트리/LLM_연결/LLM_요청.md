@@ -1,0 +1,19 @@
+# LLM 요청
+- [Claude 밖 화면](Claude_밖_화면.md)이 사용자가 정한 주소의 LLM에게 묻는 요청
+- 요청의 형식은 OpenAI 호환 형식의 `/v1/chat/completions`
+- 화면이 주소 끝의 `/`를 떼고 `/chat/completions`로 끝나지 않는 주소에 `/chat/completions`를 연결
+- 화면이 `POST`로 요청하고 헤더 `Content-Type: application/json`을 전달
+- 키가 있으면 화면이 헤더 `Authorization: Bearer 키`를 전달
+- 화면이 `messages`의 첫 글로 `role`이 `user`이고 `content`가 [LLM 입력](../LLM과_주고받는_글/LLM_입력/README.md) 전체인 글을 기록
+- 모델 이름이 있으면 화면이 `model`을 기록
+- 화면이 `tools`에 [화면의 도구](../문답_빌더_화면/화면의_도구/README.md)를 기록
+- [조금씩 받기](../문답_빌더_화면/문답_진행/조금씩_받기.md)를 켰으면 화면이 `stream`을 `true`로 기록
+- 화면이 [LLM에 함께 보내는 값](LLM과_MCP_설정/LLM_설정/LLM에_함께_보내는_값.md)을 맨 뒤에 합쳐 기록
+- 화면이 답의 `choices[0].message`를 [LLM 답](../LLM과_주고받는_글/LLM_답.md)으로 사용
+- 화면이 `message`의 `content`를 LLM이 사용자에게 한 말로 사용
+- `message`에 `tool_calls`가 있으면 화면이 [도구 호출 수행](../문답_빌더_화면/화면의_도구/도구_호출_수행.md)을 하고 결과를 `messages`에 더해 다시 요청
+- 화면이 답의 `choices[0].finish_reason`을 답이 끝난 까닭으로 사용
+- 빈 답과 서버 오류를 받은 화면이 [요청 다시 보내기](요청_다시_보내기.md)로 이 요청을 한 번 더 전달
+- 사용자가 [멈추기](../문답_빌더_화면/문답_진행/멈추기.md)를 누르면 화면이 요청을 중단
+- 화면이 브라우저에서 곧바로 요청하므로 LLM이 화면에서 오는 요청을 허락해야 도달
+- LLM이 화면에서 오는 요청을 허락하지 않으면 사용자가 [중계 프로그램](../문답_빌더_HTML_빌드_산출물/중계_프로그램/README.md)을 사용

@@ -70,7 +70,6 @@ var COMMANDS = [
   { n: '저장 (Ctrl+S)', show: function () { return saveFeature(); }, run: function () { saveUnit(); } },
   { n: '새 정의 트리', show: function () { return saveFeature() && listOpen(); }, run: function () { newTree(); } },
   { n: '폴더 열기', show: function () { return FS.can && !CL.inside; }, run: function () { dirPick(!FS.dir && !!FS.stored); } },
-  { n: '저장 모양 바꾸기: 파일 하나와 여러 파일', show: function () { return saveFeature() && listOpen() && !CONF; }, run: function () { toggleMany(); } },
   { n: '내보내기: 정의 트리 (정의_트리.md)', run: function () { exportTree(); } },
   { n: '내보내기: 여러 파일 정의 트리 (정의_트리.zip)', show: function () { return !CL.inside; }, run: function () { exportMany(); } },
   { n: '내보내기: 작업 전체 (문답, 정의 트리, 사용자의 자료, 빌드 산출물)', run: function () { exportWork(); } },

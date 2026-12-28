@@ -1,6 +1,7 @@
 """정의 트리 파일을 읽는 작은 모듈. skill/build.py와 html/build.py가 함께 쓴다.
 
-- read(name): definition-tree/<name>/정의_트리.md의 글 전체
+- read(name): definition-tree/<name>/정의_트리 디렉토리를 md 파일 하나로 합친 글
+- read_dir(디렉토리): 정의 모양 디렉토리 하나를 합친 글
 - subtree(text, 정의 이름): 그 정의와 그 아래 정의의 글
 - without(text, 정의 이름): 그 정의와 그 아래 정의를 뺀 글
 - sentences(text, 정의 이름): 그 정의의 정의 문장들 ('- '를 뗀 글)
@@ -14,8 +15,34 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 HEAD = re.compile(r"^(#{1,6}) (.+?)\s*$")
 
 
+def _multi():
+    """skill/src/scripts의 여러 파일 프로그램 파일을 불러온다."""
+    import importlib.util
+    path = os.path.join(HERE, "..", "skill", "src", "scripts", "여러_파일_정의_트리.py")
+    spec = importlib.util.spec_from_file_location("여러_파일_정의_트리", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+CROSS = re.compile(r"\]\(\.\./(qna-builder[a-z-]*)/정의_트리/([^)#]+)\)")
+
+
+def read_dir(directory):
+    """정의 모양 디렉토리 하나를 md 파일 하나의 글로 합친다."""
+    return _multi().join(directory, os.path.dirname(os.path.abspath(directory)))[0].strip()
+
+
 def read(name):
-    return open(os.path.join(HERE, name, "정의_트리.md"), encoding="utf-8").read().strip()
+    """definition-tree/<name>/정의_트리 디렉토리를 합친 글.
+    다른 정의 트리의 파일로 가는 링크는 `../<name>/정의_트리.md#주소` 모양으로 바꾼다."""
+    text = read_dir(os.path.join(HERE, name, "정의_트리"))
+
+    def one(m):
+        with open(os.path.join(HERE, m.group(1), "정의_트리", *m.group(2).split("/")), encoding="utf-8") as f:
+            title = f.readline().strip().lstrip("#").strip()
+        return "](../%s/정의_트리.md#%s)" % (m.group(1), title.replace(" ", "-"))
+    return CROSS.sub(one, text)
 
 
 def _span(text, name):

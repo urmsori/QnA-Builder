@@ -2,7 +2,7 @@
 const fs = require('fs');
 const path = require('path');
 const ROOT = path.resolve(__dirname, '..', '..');
-const TREE = fs.readFileSync(path.join(ROOT, 'definition-tree/qna-builder-html/정의_트리.md'), 'utf8');
+const TREE = require('child_process').execFileSync('python3', ['-c', 'import sys\nsys.path.insert(0, "definition-tree")\nimport tree\nsys.stdout.write(tree.read(sys.argv[1]) + "\\n")', 'qna-builder-html'], { cwd: ROOT, encoding: 'utf8' });
 
 const UNREACH = 'LLM 주소에 닿지 못했습니다. 주소가 맞는지, 이 페이지에서 그 주소로 보내는 것이 막혀 있지 않은지 확인해 주세요.';
 const statusErr = (st, text) => 'LLM이 ' + st + '로 답했습니다.' + (text ? ' LLM이 보낸 글: ' + text : '') + ' 주소, 모델, 키와 함께 보내는 값을 확인해 주세요.';
@@ -322,7 +322,7 @@ module.exports = {
     T.eq('차례가 끝나면 문답의 마지막 말 아래에 왼쪽에 붙은 단추, 다른 것과 겹치지 않음', [await T.texts(p, redo), await place(p)], [['다시 받기'], GOOD]);
     T.eq('마우스를 올리면 뜨는 글', await p.getAttribute(redo, 'title'), TIP);
     T.eq('명령 찾기: 기록이 있으면 누를 수 있는 모습', await cmdRow(p), [CMD, false, null, null]);
-    T.eq('마지막 차례의 기록은 브라우저 보관에서 제외', [Object.keys(w).sort(), JSON.stringify(w).includes('"last"')], [['cands', 'defs', 'dirty', 'kind', 'many', 'mats', 'outs', 'turns', 'undo', 'unit', 'wrap'], false]);
+    T.eq('마지막 차례의 기록은 브라우저 보관에서 제외', [Object.keys(w).sort(), JSON.stringify(w).includes('"last"')], [['cands', 'defs', 'dirty', 'kind', 'mats', 'outs', 'turns', 'undo', 'unit', 'wrap'], false]);
     await T.shot(p, '다시받기-넓은-화면');
     // 누른다
     play({ wait: 500, answer: { content: '새로 받은 답' } });

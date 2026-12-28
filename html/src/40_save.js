@@ -97,7 +97,7 @@ function replaceWork(w, unit) {
   W.turns = w.turns; W.defs = w.defs; W.mats = w.mats; W.cands = w.cands; W.outs = w.outs;
   U.log = W.turns.map(function (t) { return { k: 'turn', t: t }; });
   U.undo = []; U.sel = null; U.selSent = -1; U.recent = {}; U.closed = {};
-  U.unit = unit; U.dirty = false; U.last = null; U.many = !!(unit && unit.many);
+  U.unit = unit; U.dirty = false; U.last = null;
   afterTree(); saveWork();
 }
 function newTree() {
@@ -115,13 +115,6 @@ async function openUnit(item) {
   } catch (e) { showErr(e && e.qb ? e.qb : (CONF ? 'Confluence에 닿지 못했습니다.' : ERR_DIR)); }
   U.io = false; renderAll();
 }
-// 저장 모양 단추: 파일 하나와 여러 파일을 오간다
-function toggleMany() {
-  if (CONF || !listOpen() || U.busy || U.io) return;
-  U.many = !U.many;
-  if (W.defs.length) U.dirty = true;
-  saveWork(); renderAll();
-}
 async function saveUnit() {
   if (U.busy || U.io || !W.defs.length || !saveFeature()) return;
   // 폴더 저장에서 폴더를 열지 않았으면 폴더를 고르는 창을 먼저 띄우고, 고르면 이어서 저장한다
@@ -133,7 +126,7 @@ async function saveUnit() {
   try {
     if (!CONF) {
       // 여러 파일 저장: 나누지 못하면 저장하지 않고, 없앨 파일이 있으면 한 번 더 누르게 한다
-      if (U.many) {
+      {
         try { files = mfSplit(treeText(W.defs)); }
         catch (e0) { showErr('여러 파일로 나누지 못했습니다. ' + (e0 && e0.mf ? e0.mf : '')); U.io = false; U.saving = false; renderAll(); return; }
       }
@@ -225,10 +218,10 @@ async function dirStale(files) {
   try {
     var sub = await FS.dir.getDirectoryHandle(U.unit.name), was = !!U.unit.many, md = null;
     try { md = await dirMdFiles(await sub.getDirectoryHandle(MF_DIR), false); } catch (e) {}
-    if (U.many) {
+    {
       if (!was) { try { await sub.getFileHandle('정의_트리.md'); out.push('정의_트리.md'); } catch (e2) {} }
       if (md) Object.keys(md).sort().forEach(function (p) { if (!Object.prototype.hasOwnProperty.call(files, p)) out.push(MF_DIR + '/' + p); });
-    } else if (was && md) Object.keys(md).sort().forEach(function (p) { out.push(MF_DIR + '/' + p); });
+    }
   } catch (e3) {}
   return out;
 }

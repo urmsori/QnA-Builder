@@ -4,8 +4,8 @@
 
 ## 읽는 것
 
-- `definition-tree/qna-builder/정의_트리.md` 문답 빌더 프롬프트가 되는 정의 트리입니다.
-- `definition-tree/qna-builder-skill/정의_트리.md` 문답 빌더 Skill의 정의 트리입니다. Skill 머리글의 값, 파일과 폴더의 이름, Skill 덧붙임 글을 여기서 읽습니다.
+- `definition-tree/qna-builder/정의_트리` 문답 빌더 프롬프트가 되는 정의 트리입니다.
+- `definition-tree/qna-builder-skill/정의_트리` 문답 빌더 Skill의 정의 트리입니다. Skill 머리글의 값, 파일과 폴더의 이름, Skill 덧붙임 글을 여기서 읽습니다.
 - `skill/src/scripts/정의_이름_쓰임_점검.py` 점검 프로그램 파일입니다.
 - `skill/src/scripts/한국어_학습용_어휘_목록.txt` 낱말 목록 파일입니다. 국립국어원 「한국어 학습용 어휘 목록」(2003)이며 공공누리 제1유형으로 이용합니다.
 - `skill/src/scripts/여러_파일_정의_트리.py` 여러 파일 프로그램 파일입니다. 정의 트리를 디렉토리로 나누고, 디렉토리를 정의 트리 하나로 합치고, 파일 사이 링크를 점검합니다.

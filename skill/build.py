@@ -4,8 +4,8 @@
     python3 skill/build.py
 
 읽는 것
-- definition-tree/qna-builder/정의_트리.md        문답 빌더 프롬프트
-- definition-tree/qna-builder-skill/정의_트리.md  Skill 머리글의 값, 파일 이름, Skill 덧붙임 글
+- definition-tree/qna-builder/정의_트리        문답 빌더 프롬프트
+- definition-tree/qna-builder-skill/정의_트리  Skill 머리글의 값, 파일 이름, Skill 덧붙임 글
 - skill/src/scripts/                              점검 프로그램 파일, 낱말 목록 파일, 여러 파일 프로그램 파일, 시험 제작 프로그램 파일
 
 내는 것

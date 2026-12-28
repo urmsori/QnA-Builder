@@ -1,0 +1,23 @@
+# 화면 MCP 서버
+- [화면 LLM 서버](../README.md)가 화면이 준 `tools`를 `claude` 명령에게 MCP 도구로 내놓는 주소
+- `claude` 명령이 화면의 도구를 LLM에게 진짜 도구로 주게 하는 용도
+- 주소는 [화면 LLM 서버](../README.md)의 `/mcp/<중계 이름>`
+- `<중계 이름>`은 [화면 도구 중계](README.md)의 중계 이름
+- 화면 MCP 서버가 `POST`로 온 JSON-RPC 2.0 요청 하나에 JSON 응답 하나를 `Content-Type: application/json`으로 전달
+- 화면 MCP 서버가 `initialize`에 `protocolVersion`, `capabilities`, `serverInfo`를 응답
+- `protocolVersion`은 요청에 적힌 값이고 요청에 없으면 `2025-03-26`
+- `capabilities`는 `{"tools": {}}`
+- `serverInfo`는 `{"name": "screen", "version": "1"}`
+- 화면 MCP 서버가 `id`가 없는 알림에 상태 번호 `202`와 빈 글로 응답
+- 화면 MCP 서버가 `tools/list`에 [화면 도구 중계](README.md)의 첫 요청에 든 `tools`를 차례대로 응답
+- 화면 MCP 서버가 `function`의 `name`, `description`, `parameters`를 도구의 `name`, `description`, `inputSchema`로 고치지 않고 기록
+- `parameters`가 없는 도구의 `inputSchema`는 `{"type": "object", "properties": {}}`
+- 화면 MCP 서버가 `tools/call`을 받으면 응답하지 않고 그 호출의 도구 결과를 대기
+- 화면 MCP 서버가 `tools/call`의 `_meta`에 든 `claudecode/toolUseId`를 `<호출 id>`로 사용
+- `claudecode/toolUseId`가 없으면 화면 MCP 서버가 화면에 알린 호출 가운데 `tools/call`을 아직 받지 않았고 도구 이름이 같은 첫 호출의 `<호출 id>`를 사용
+- 도구 결과가 오면 화면 MCP 서버가 `{"content": [{"type": "text", "text": "<도구 결과>"}], "isError": false}`를 `tools/call`의 결과로 응답
+- [화면 도구 중계](README.md)의 `claude` 명령이 종료되면 화면 MCP 서버가 대기를 멈추고 `isError`가 `true`인 결과로 응답
+- 화면 MCP 서버가 `ping`에 빈 객체를 응답
+- 화면 MCP 서버가 그 밖의 요청에 코드 `-32601`인 JSON-RPC 오류를 응답
+- 화면 MCP 서버가 `GET`과 `DELETE` 요청에 상태 번호 `405`로 응답
+- 없는 중계 이름의 주소에는 화면 MCP 서버가 상태 번호 `404`로 응답

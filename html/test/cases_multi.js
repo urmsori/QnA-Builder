@@ -9,6 +9,10 @@ const ROOT = path.join(__dirname, '..', '..');
 const PY = path.join(ROOT, 'skill', 'src', 'scripts', '여러_파일_정의_트리.py');
 const TREES = ['qna-builder', 'qna-builder-skill', 'qna-builder-experiment', 'qna-builder-html'];
 
+// 도구 자신의 정의 트리를 md 파일 하나로 합친 글
+function treeOf(name) {
+  return execFileSync('python3', ['-c', 'import sys\nsys.path.insert(0, "definition-tree")\nimport tree\nsys.stdout.write(tree.read(sys.argv[1]) + "\\n")', name], { cwd: ROOT, encoding: 'utf8' });
+}
 function fakePicker() {
   window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle('여러', { create: true });
 }
@@ -66,22 +70,21 @@ const SMALL = { kind: 'qna-builder', turns: [],
 module.exports = {
   async '여러 파일 저장'(browser, T) {
     const p = await T.open(browser, { work: SMALL, init: fakePicker, edit: true });
+    const text = await exported(p, T);
+    // 앞선 판이 정의_트리.md로 저장한 하위 폴더를 열어 저장
+    await put(p, '빵집_예약/정의_트리.md', text);
     await p.click('#qb [data-k=folder]');
     await p.waitForSelector('#qb .qb-savelist');
-    T.eq('저장 모양 단추의 처음 글', [await T.text(p, '#qb [data-k=shape]'), await T.text(p, '#qb [data-k=save]')], ['파일 하나', '저장']);
-    const text = await exported(p, T);
-    // 파일 하나로 저장한 뒤 여러 파일로 바꿈
-    await p.click('#qb [data-k=save]'); await saved(p);
-    T.eq('파일 하나로 저장', Object.keys(only(await files(p), '빵집_예약/')), ['문답_빌더_작업.json', '정의_트리.md']);
-    await p.click('#qb [data-k=shape]');
-    T.eq('모양을 바꾸면 저장하지 않은 변경', [await T.text(p, '#qb [data-k=shape]'), await T.text(p, '#qb [data-k=save]')], ['여러 파일', '저장 ●']);
+    T.eq('저장 모양 단추가 없음', await p.$$eval('#qb [data-k=shape]', (a) => a.length), 0);
+    await p.click('#qb [data-k="unit-빵집_예약"]');
+    await p.waitForFunction(() => /빵집_예약을 열었습니다/.test(document.querySelector('#qb').textContent));
     await p.click('#qb [data-k=save]');
     await p.waitForFunction(() => /한 번 더/.test(document.querySelector('#qb [data-k=save]').textContent));
-    T.eq('앞 모양의 정의_트리.md를 없앨 파일로 알림', [await T.text(p, '#qb [data-k=save]'), (await T.notes(p)).pop()], ['한 번 더 누르면 파일 1개를 지우고 저장', '정의 트리에 없는 파일 1개를 지우고 저장합니다.\n정의_트리.md']);
+    T.eq('앞선 판의 정의_트리.md를 없앨 파일로 알림', [await T.text(p, '#qb [data-k=save]'), (await T.notes(p)).pop()], ['한 번 더 누르면 파일 1개를 지우고 저장', '정의 트리에 없는 파일 1개를 지우고 저장합니다.\n정의_트리.md']);
     T.ok('한 번 더 누르기 전에는 지우지 않음', '정의_트리.md' in only(await files(p), '빵집_예약/'));
     await T.shot(p, 'multi_01_armed');
     await p.keyboard.press('Escape');
-    T.eq('Esc를 누르면 처음 글', await T.text(p, '#qb [data-k=save]'), '저장 ●');
+    T.eq('Esc를 누르면 처음 글', await T.text(p, '#qb [data-k=save]'), '저장');
     await p.keyboard.press('Control+s');
     await p.waitForFunction(() => /한 번 더/.test(document.querySelector('#qb [data-k=save]').textContent));
     await p.keyboard.press('Control+s'); await saved(p);
@@ -109,7 +112,7 @@ module.exports = {
     await p.click('#qb [data-k=newtree]');
     await p.click('#qb [data-k="unit-빵집_예약"]');
     await p.waitForFunction(() => (document.querySelector('#qb .qb-rootname') || {}).textContent === '빵집 예약');
-    T.eq('여러 파일로 읽고 모양을 표시', [await T.text(p, '#qb [data-k=shape]'), (await T.work(p)).defs], ['여러 파일', [[1, '빵집 예약', ['- 손님이 [예약 주문](#예약-주문)을 미리 넣는 일', '- 점원이 [예약 접수](#예약-접수)로 주문을 확인', '- 밖의 글은 [안내](../안내.md#처음)와 `[예약 주문](#예약-주문)`']], [2, '예약 주문', ['- 손님이 받을 날과 빵을 적은 주문']]]]);
+    T.eq('여러 파일로 읽음', [(await T.work(p)).defs], [[[1, '빵집 예약', ['- 손님이 [예약 주문](#예약-주문)을 미리 넣는 일', '- 점원이 [예약 접수](#예약-접수)로 주문을 확인', '- 밖의 글은 [안내](../안내.md#처음)와 `[예약 주문](#예약-주문)`']], [2, '예약 주문', ['- 손님이 받을 날과 빵을 적은 주문']]]]);
     // 아래 정의 목록에 없는 파일과 README.md가 없는 디렉토리
     await put(p, '빵집_예약/정의_트리/덧붙인_정의.md', '# 덧붙인 정의\n- 목록에 없는 [예약 주문](예약_주문.md)\n');
     await put(p, '빵집_예약/정의_트리/빈곳/글.md', '# 글\n- 문장\n');
@@ -118,27 +121,18 @@ module.exports = {
     await p.waitForFunction(() => document.querySelectorAll('#qb .qb-def').length === 3);
     T.eq('합치며 알릴 일을 알림 글로', (await T.notes(p)).slice(-2), ['여러 파일을 읽으며 알릴 일 3가지\n덧붙인_정의.md: 아래 정의 목록에 없어 뒤에 붙임\n빈곳: 아래 정의 목록에 없어 뒤에 붙임\n빈곳: README.md가 없어 건너뜀', '하위 폴더 빵집_예약을 열었습니다.']);
     T.eq('목록에 없는 파일은 뒤에 붙임', (await T.work(p)).defs[2], [2, '덧붙인 정의', ['- 목록에 없는 [예약 주문](#예약-주문)']]);
-    // 나누지 못함: 정의 이름에 /
-    await T.pick(p, 0); await p.click(T.btn('아래에 정의 추가')); await p.keyboard.type('가/나'); await p.keyboard.press('Enter');
+    // 나누지 못함: 파일 이름이 같은 정의
+    await T.pick(p, 0); await p.click(T.btn('아래에 정의 추가')); await p.keyboard.type('덧붙인_정의'); await p.keyboard.press('Enter');
     const before = (await T.errs(p)).length;
     await p.click('#qb [data-k=save]');
     await p.waitForFunction((n) => document.querySelectorAll('#qb .qb-err').length > n, before);
-    T.eq('나누지 못하면 저장하지 않고 까닭을 알림', [(await T.errs(p)).pop(), await T.text(p, '#qb [data-k=save]')], ['여러 파일로 나누지 못했습니다. 정의 이름에 / 또는 \\ 가 있어 파일 이름으로 쓰지 못합니다: 가/나', '저장 ●']);
+    T.eq('나누지 못하면 저장하지 않고 까닭을 알림', [(await T.errs(p)).pop(), await T.text(p, '#qb [data-k=save]')], ['여러 파일로 나누지 못했습니다. 같은 디렉토리에 파일 이름이 같은 정의가 둘 있습니다: 덧붙인_정의', '저장 ●']);
     await p.click(T.btn('되돌리기'));
-    // 파일 하나로 되돌림: 디렉토리의 md 파일을 모두 없앨 파일로
-    await p.click('#qb [data-k=shape]');
-    await p.click('#qb [data-k=save]');
-    await p.waitForFunction(() => /한 번 더/.test(document.querySelector('#qb [data-k=save]').textContent));
-    T.eq('파일 하나로 바꾸면', await T.text(p, '#qb [data-k=save]'), '한 번 더 누르면 파일 4개를 지우고 저장');
-    await p.click('#qb [data-k=save]'); await saved(p);
-    T.eq('정의_트리.md를 쓰고 디렉토리의 md 파일을 지움', Object.keys(only(await files(p), '빵집_예약/')), ['문답_빌더_작업.json', '정의_트리.md', '정의_트리/그림.png']);
     // 명령
     await p.keyboard.press('Control+Shift+P');
     const names = await T.texts(p, '#qb .qb-cmd > span:first-child');
-    T.ok('명령 목록에 저장 모양 바꾸기와 여러 파일 내보내기', names.includes('저장 모양 바꾸기: 파일 하나와 여러 파일') && names.includes('내보내기: 여러 파일 정의 트리 (정의_트리.zip)'), names);
+    T.ok('명령 목록에 여러 파일 내보내기', !names.includes('저장 모양 바꾸기: 파일 하나와 여러 파일') && names.includes('내보내기: 여러 파일 정의 트리 (정의_트리.zip)'), names);
     await p.keyboard.press('Escape');
-    await T.cmd(p, '저장 모양 바꾸기');
-    T.eq('명령으로 모양을 바꿈', await T.text(p, '#qb [data-k=shape]'), '여러 파일');
     // 여러 파일 내보내기
     const now = await exported(p, T);
     const dl = p.waitForEvent('download');
@@ -156,9 +150,8 @@ module.exports = {
     for (const name of TREES) {
       await p.click('#qb [data-k=newtree]');
       if ((await T.text(p, '#qb [data-k=newtree]')) !== '새 정의 트리') await p.click('#qb [data-k=newtree]');
-      await importTree(p, T, '정의_트리.md', fs.readFileSync(path.join(ROOT, 'definition-tree', name, '정의_트리.md'), 'utf8'));
+      await importTree(p, T, '정의_트리.md', treeOf(name));
       const text = await exported(p, T);
-      await p.click('#qb [data-k=shape]');
       await p.click('#qb [data-k=save]'); await saved(p);
       const unit = (await T.text(p, '#qb .qb-savelist button.qb-cur'));
       const got = only(await files(p), unit + '/정의_트리/'), want = pySplit(text);
@@ -176,18 +169,19 @@ module.exports = {
   },
   async '좁은 화면의 여러 파일 저장'(browser, T) {
     const p = await T.open(browser, { work: SMALL, init: fakePicker, viewport: { width: 390, height: 780 }, touch: true });
+    await put(p, '빵집_예약/정의_트리.md', '# 빵집 예약\n- 손님이 예약 주문을 미리 넣는 일\n');
     await p.click('#qb [data-k=nav-목록]');
     await p.click('#qb [data-k=folder]');
     await p.waitForSelector('#qb .qb-savelist');
-    await p.click('#qb [data-k=shape]');
-    await p.click('#qb [data-k=save]'); await saved(p);
-    await p.click('#qb [data-k=shape]');
+    await p.click('#qb [data-k="unit-빵집_예약"]');
+    await p.waitForFunction(() => /빵집_예약을 열었습니다/.test(document.querySelector('#qb').textContent));
+    if (!(await p.$('#qb [data-k=save]')) || !(await p.isVisible('#qb [data-k=save]'))) await p.click('#qb [data-k=nav-목록]');
     await p.click('#qb [data-k=save]');
     await p.waitForFunction(() => /한 번 더/.test(document.querySelector('#qb [data-k=save]').textContent));
     const box = await p.$eval('#qb .qb-files', (e) => { const r = e.getBoundingClientRect(); return Array.from(e.querySelectorAll('button')).every((b) => { const x = b.getBoundingClientRect(); return x.left >= r.left - 1 && x.right <= window.innerWidth + 1; }); });
     T.ok('좁은 화면에서 한 번 더 누르라는 저장 단추와 파일 단추가 화면 안에 놓임', box);
     const foot = await p.$$eval('#qb .qb-savefoot button', (a) => a.map((b) => { const r = b.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right), Math.round(r.top)]; }));
-    T.ok('새 정의 트리 단추와 저장 모양 단추가 겹치지 않음', foot.length === 2 && (foot[0][1] <= foot[1][0] || foot[0][2] !== foot[1][2]) && foot[1][1] <= 391, foot);
+    T.ok('새 정의 트리 단추가 화면 안에 놓임', foot.length === 1 && foot[0][1] <= 391, foot);
     await T.shot(p, 'multi_03_narrow');
     await T.done(p, '좁은 화면의 여러 파일 저장');
   }

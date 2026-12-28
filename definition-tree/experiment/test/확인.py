@@ -20,7 +20,7 @@ sys.path.insert(0, EXPERIMENT)
 import 실험_공통 as 공통  # noqa: E402
 
 SCENARIOS = os.path.join(EXPERIMENT, "scenarios")
-TARGET = os.path.join(ROOT, "definition-tree", "qna-builder", "정의_트리.md")
+TARGET = os.path.join(ROOT, "definition-tree", "qna-builder", "정의_트리")
 failed = []
 count = [0]
 

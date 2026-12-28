@@ -1,0 +1,14 @@
+# LLM에 함께 보내는 값
+- 사용자가 [LLM 요청](../../LLM_요청.md)에 더 넣을 값을 적는 칸의 묶음
+- 화면이 묶음의 제목을 `LLM에 함께 보내는 값 (비우면 보내지 않음)`으로 표시
+- 화면이 비운 칸의 값은 [LLM 요청](../../LLM_요청.md)에서 제외
+- 화면이 빈 칸에 `보내지 않음`이라는 보기 글을 표시
+- 입력 칸 `추론 (reasoning_effort)`의 값은 [LLM 요청](../../LLM_요청.md)의 `reasoning_effort`
+- 사용자가 추론 칸에서 `none`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` 가운데 고르거나 다른 말을 직접 기록
+- 입력 칸 `temperature`의 숫자는 [LLM 요청](../../LLM_요청.md)의 `temperature`
+- 입력 칸 `top_p`의 숫자는 [LLM 요청](../../LLM_요청.md)의 `top_p`
+- 입력 칸 `max_tokens`의 숫자는 [LLM 요청](../../LLM_요청.md)의 `max_tokens`
+- 입력 칸 `그 밖의 값 (JSON. 요청에 그대로 합침)`의 JSON 객체는 화면이 [LLM 요청](../../LLM_요청.md)에 그대로 합치는 값
+- 같은 이름의 값은 화면이 그 밖의 값 칸에 적힌 값으로 교체
+- 그 밖의 값 칸의 보기 글은 `{"chat_template_kwargs": {"enable_thinking": false}}`
+- 그 밖의 값이 JSON 객체가 아니면 화면이 LLM에게 묻지 않고 [LLM 오류 알림](../../오류_알림/LLM_오류_알림.md)을 표시

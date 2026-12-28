@@ -4,8 +4,8 @@
     python3 html/build.py
 
 읽는 것
-- definition-tree/qna-builder/정의_트리.md       문답 빌더 프롬프트
-- definition-tree/qna-builder-html/정의_트리.md  LLM과 주고받는 글, 파일 이름, 로더가 적는 글, 내는 자리
+- definition-tree/qna-builder/정의_트리       문답 빌더 프롬프트
+- definition-tree/qna-builder-html/정의_트리  LLM과 주고받는 글, 파일 이름, 로더가 적는 글, 내는 자리
 - html/src/                                      문답 빌더 화면의 모양과 동작을 적은 파일
 - html/relay/                                    중계 프로그램의 파일 (있을 때만)
 

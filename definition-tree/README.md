@@ -32,3 +32,4 @@ python3 skill/src/scripts/정의_이름_쓰임_점검.py definition-tree/qna-bui
 
 - `정의 트리 작성`과 `정의 트리에 어긋나는 정의 트리`에 있는, 한 가지 일이 바로 아래 두 정의에 걸치는지 확인하는 문장은 모듈 사이의 결합도와 모듈 안의 응집도를 근거로 합니다. W. P. Stevens, G. J. Myers, L. L. Constantine, "Structured design", IBM Systems Journal 13(2), 1974, doi 10.1147/sj.132.0115.
 - `시험 제작`은 관점 기반 읽기를 근거로 합니다. V. R. Basili 외, "The empirical investigation of perspective-based reading", Empirical Software Engineering 1, 1996, doi 10.1007/BF00368702.
+- 걸친 종류를 구분하는 문장은 같은 논문의 결합도 종류와, 한 프로그램이 다른 프로그램의 결과에 기대는 uses 관계를 근거로 합니다. 결과를 사용하는 걸침은 그대로 두고, 레벨이 다른 일은 맞는 레벨로 옮기고, 양쪽에 든 같은 일은 따로 뺍니다. D. L. Parnas, "Designing software for ease of extension and contraction", IEEE Transactions on Software Engineering SE-5(2), 1979, doi 10.1109/TSE.1979.234169.

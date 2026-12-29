@@ -34,3 +34,4 @@ python3 skill/src/scripts/정의_이름_쓰임_점검.py definition-tree/qna-bui
 - `시험 제작`은 관점 기반 읽기를 근거로 합니다. V. R. Basili 외, "The empirical investigation of perspective-based reading", Empirical Software Engineering 1, 1996, doi 10.1007/BF00368702.
 - 걸친 종류를 구분하는 문장은 같은 논문의 결합도 종류와, 한 프로그램이 다른 프로그램의 결과에 기대는 uses 관계를 근거로 합니다. 결과를 사용하는 걸침은 그대로 두고, 레벨이 다른 일은 맞는 레벨로 옮기고, 양쪽에 든 같은 일은 따로 뺍니다. D. L. Parnas, "Designing software for ease of extension and contraction", IEEE Transactions on Software Engineering SE-5(2), 1979, doi 10.1109/TSE.1979.234169.
 - 한 정의가 다른 정의에 주는 대상을 주는 정의와 받는 정의 모두에 쓰는 문장은 SysML의 item flow를 근거로 합니다. item flow는 흐르는 대상 하나와 그 대상을 내는 쪽과 받는 쪽을 함께 적습니다. 주고받는 대상이 양쪽 정의에 같은 정의 이름으로 있으면 정의 트리에서 정의 사이의 인터페이스 표를 뽑을 수 있습니다. OMG Systems Modeling Language (OMG SysML), version 1.6, 2019.
+- 정의 트리 레벨 하나를 작성한 뒤 다른 정의 여럿을 함께 사용하여 일을 진행하는 정의를 찾아 새 바로 위 정의의 아래로 옮기는 문장은 위와 같은 Parnas 1979의 uses 관계를 근거로 합니다. 사용하는 쪽과 사용되는 쪽을 다른 레벨에 두면 사용되는 쪽만 떼어 쓸 수 있습니다.

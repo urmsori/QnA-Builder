@@ -286,8 +286,9 @@ check("Skill 폴더 안의 점검 프로그램이 디렉토리를 읽고 정의 
 
 shutil.rmtree(tmp)
 print()
-_own = many("담당", PROMPT, os.path.join(os.path.dirname(PROMPT), "필요_트리"))[1]
-check("담당 점검 명령: 문답 빌더 정의 트리에 담당하는 필요 항목이 없는 정의와 담당하는 정의가 없는 말단 필요가 없음",
+_detail = os.path.join(os.path.dirname(os.path.dirname(PROMPT)), "qna-builder-detail")
+_own = many("담당", os.path.join(_detail, "정의_트리"), os.path.join(_detail, "필요_트리"))[1]
+check("담당 점검 명령: 줄이기 전의 문답 빌더 정의 트리에 담당하는 필요 항목이 없는 정의와 담당하는 정의가 없는 말단 필요가 없음",
       _own.startswith("1. 담당하는 필요 항목이 없는 정의 0\n2. 담당하는 정의가 없는 말단 필요 0\n3. 답이 없는 질문 항목 "), _own[:200])
 
 print("실패 %d" % len(failed) if failed else "모두 통과")

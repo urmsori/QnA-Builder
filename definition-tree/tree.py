@@ -25,7 +25,6 @@ def _multi():
     return module
 
 
-OWN = re.compile(r"- 담당은 ")
 CROSS = re.compile(r"\]\(\.\./(qna-builder[a-z-]*)/정의_트리/([^)#]+)\)")
 
 
@@ -36,11 +35,8 @@ def read_dir(directory):
 
 def read(name):
     """definition-tree/<name>/정의_트리 디렉토리를 합친 글.
-    정의가 담당하는 필요 항목을 적은 정의 문장은 뺀다.
     다른 정의 트리의 파일로 가는 링크는 `../<name>/정의_트리.md#주소` 모양으로 바꾼다."""
     text = read_dir(os.path.join(HERE, name, "정의_트리"))
-    # 문답 빌더 프롬프트: 정의가 담당하는 필요 항목을 적은 정의 문장은 제외 (필요 모양 파일이 정한 줄의 시작 글)
-    text = "\n".join(l for l in text.split("\n") if not OWN.match(l))
 
     def one(m):
         with open(os.path.join(HERE, m.group(1), "정의_트리", *m.group(2).split("/")), encoding="utf-8") as f:

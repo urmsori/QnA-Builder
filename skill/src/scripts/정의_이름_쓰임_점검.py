@@ -39,7 +39,6 @@ class Definition:
     def __init__(self, index, level, name, parent):
         self.index, self.level, self.name, self.parent = index, level, name, parent
         self.sentences = []
-        self.kept = []     # (앞에 놓인 정의 문장의 수, 줄). 정의가 담당하는 필요 항목을 적은 줄
 
 
 class Sentence:
@@ -75,9 +74,6 @@ def parse(text):
                     break
             current = Definition(len(definitions), level, name, parent)
             definitions.append(current)
-        elif line.startswith("- 담당은 "):
-            if current is not None:
-                current.kept.append((len(current.sentences), line))
         elif line.startswith("- ") or line.startswith("* "):
             if current is not None:
                 current.sentences.append(Sentence(current, len(current.sentences) + 1, line[2:].strip()))
@@ -269,7 +265,6 @@ def linked(r):
     for d in r.definitions:
         lines = ["#" * d.level + " " + d.name]
         for i, s in enumerate(d.sentences):
-            lines += [line for at, line in d.kept if at == i]
             out, last = [], 0
             for a, b, kind, target, _ in s.spans:
                 out.append(s.plain[last:a])
@@ -281,7 +276,6 @@ def linked(r):
                 last = b
             out.append(s.plain[last:])
             lines.append("- " + "".join(out))
-        lines += [line for at, line in d.kept if at >= len(d.sentences)]
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks) + "\n"
 

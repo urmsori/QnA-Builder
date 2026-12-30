@@ -431,31 +431,15 @@ def check(directory):
 
 # ---------------------------------------------------------------- 담당 점검
 
-OWN = re.compile(r"- 담당은 ")
+OWN = "- 담당은 "
 STATE = "- 상태는 "
 
 
 def owned(tree_dir, need_dir):
-    """정의와 필요 항목이 이어진 자리를 센다. 담당하는 필요 항목이 없는 정의, 담당하는 정의가 없는 채택한 말단 필요,
-    답이 없는 질문 항목, 필요 상태가 없는 필요 항목을 찾는다."""
+    """정의와 필요 항목이 이어진 자리를 센다. 담당하는 필요 항목이 없는 정의, 담당하는 정의가 없는 채택한 말단 필요와
+    답이 없는 질문 항목, 답이 없는 질문 항목, 필요 상태가 없는 필요 항목을 찾는다. 담당은 필요 모양 파일에서 읽는다."""
     tree_dir, need_dir = os.path.abspath(tree_dir), os.path.abspath(need_dir)
-    taken, no_need = set(), []
-    for path in md_files(tree_dir):
-        full = os.path.normpath(os.path.join(tree_dir, *path.split("/")))
-        with open(full, encoding="utf-8") as f:
-            lines = f.read().split("\n")
-        if not lines or not HEAD.match(lines[0]):
-            continue
-        found = False
-        for line in lines:
-            if OWN.match(line):
-                for m in LINK.finditer(line):
-                    goal = os.path.normpath(os.path.join(os.path.dirname(full), m.group(2).partition("#")[0]))
-                    if goal.startswith(need_dir + os.sep) and os.path.isfile(goal):
-                        taken.add(goal)
-                        found = True
-        if not found:
-            no_need.append(path)
+    taken = set()
     no_definition, no_answer, no_state = [], [], []
     for path in md_files(need_dir):
         full = os.path.normpath(os.path.join(need_dir, *path.split("/")))
@@ -464,15 +448,30 @@ def owned(tree_dir, need_dir):
         with open(full, encoding="utf-8") as f:
             lines = f.read().split("\n")
         sentences = [l for l in lines if l.startswith("- ")]
+        found = False
+        for line in sentences:
+            if line.startswith(OWN):
+                for m in LINK.finditer(line):
+                    goal = os.path.normpath(os.path.join(os.path.dirname(full), m.group(2).partition("#")[0]))
+                    if goal.startswith(tree_dir + os.sep) and os.path.isfile(goal):
+                        taken.add(goal)
+                        found = True
         state = [l[len(STATE):].strip() for l in sentences if l.startswith(STATE)]
         if not state:
             no_state.append(path)
         leaf = os.path.basename(full) != README
         question = bool(sentences) and sentences[0].rstrip().endswith("?")
-        if question and leaf:
+        if question and leaf and state[:1] != ["제외"]:
             no_answer.append(path)
-        if leaf and not question and state[:1] == ["채택"] and full not in taken:
+        if leaf and not found and ((question and state[:1] != ["제외"]) or (not question and state[:1] == ["채택"])):
             no_definition.append(path)
+    no_need = []
+    for path in md_files(tree_dir):
+        full = os.path.normpath(os.path.join(tree_dir, *path.split("/")))
+        with open(full, encoding="utf-8") as f:
+            first = f.readline()
+        if HEAD.match(first.rstrip("\n")) and full not in taken:
+            no_need.append(path)
     out = []
     for title, found in (("1. 담당하는 필요 항목이 없는 정의", no_need), ("2. 담당하는 정의가 없는 말단 필요", no_definition),
                          ("3. 답이 없는 질문 항목", no_answer), ("4. 필요 상태가 없는 필요 항목", no_state)):

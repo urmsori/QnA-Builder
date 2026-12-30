@@ -6,4 +6,3 @@
 - 본체는 Confluence 페이지의 첨부 파일로 제공
 - Confluence 페이지의 하위 페이지 하나에 [정의 트리](../../정의_트리/README.md) 하나를 저장
 - 하위 페이지의 본문은 Numbered Headings 매크로로 감싼 Markdown 매크로에 넣은 [정의 트리](../../정의_트리/README.md)
-- 담당은 [Confluence에서 사용](../../../필요_트리/다양한_환경/Confluence에서_사용.md)

@@ -436,7 +436,7 @@ STATE = "- 상태는 "
 
 
 def owned(tree_dir, need_dir):
-    """정의와 필요 항목이 이어진 자리를 센다. 담당하는 필요 항목이 없는 정의, 담당하는 정의가 없는 말단 필요,
+    """정의와 필요 항목이 이어진 자리를 센다. 담당하는 필요 항목이 없는 정의, 담당하는 정의가 없는 채택한 말단 필요,
     답이 없는 질문 항목, 필요 상태가 없는 필요 항목을 찾는다."""
     tree_dir, need_dir = os.path.abspath(tree_dir), os.path.abspath(need_dir)
     taken, no_need = set(), []
@@ -471,7 +471,7 @@ def owned(tree_dir, need_dir):
         question = bool(sentences) and sentences[0].rstrip().endswith("?")
         if question and leaf:
             no_answer.append(path)
-        if leaf and not question and state[:1] != ["제외"] and full not in taken:
+        if leaf and not question and state[:1] == ["채택"] and full not in taken:
             no_definition.append(path)
     out = []
     for title, found in (("1. 담당하는 필요 항목이 없는 정의", no_need), ("2. 담당하는 정의가 없는 말단 필요", no_definition),

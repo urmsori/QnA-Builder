@@ -168,9 +168,9 @@ _names = {l.lstrip("#").strip().replace(" ", "-") for l in (prompt + "\n" + want
 want = _re.sub(r"\[([^\]]+)\]\(#([^)]+)\)", lambda m: m.group(0) if m.group(2) in _names else m.group(1), want)
 check("SKILL.md 안에 가리키는 정의가 없는 링크가 없음", all(m in _names for m in _re.findall(r"\]\(#([^)]+)\)", md)))
 check("Skill 덧붙임 글은 그 정의와 그 아래 정의", extra == want + "\n", extra[:200])
-check("Skill 덧붙임 글의 아래 정의 네 개", [l for l in extra.split("\n") if l.startswith("#")]
+check("Skill 덧붙임 글의 아래 정의 다섯 개", [l for l in extra.split("\n") if l.startswith("#")]
       == ["#### Skill 덧붙임 글", "##### 여러 파일 작성 디렉토리", "##### 시험 제작 명령", "##### 점검 도구 실행 명령",
-          "##### Skill에 없는 점검 도구"])
+          "##### Skill에 없는 점검 도구", "##### 필요 트리 작성 디렉토리"])
 for name in ("정의_이름_쓰임_점검.py", "한국어_학습용_어휘_목록.txt", "여러_파일_정의_트리.py", "시험_제작.py"):
     with open(os.path.join(folder, "scripts", name), "rb") as f, open(os.path.join(SKILL, "src", "scripts", name), "rb") as g:
         check("고치지 않고 복사: " + name, f.read() == g.read())
@@ -287,5 +287,9 @@ check("Skill 폴더 안의 점검 프로그램이 디렉토리를 읽고 정의 
 
 shutil.rmtree(tmp)
 print()
+_own = many("담당", PROMPT, os.path.join(os.path.dirname(PROMPT), "필요_트리"))[1]
+check("담당 점검 명령: 문답 빌더 정의 트리에 담당하는 필요 항목이 없는 정의와 담당하는 정의가 없는 말단 필요가 없음",
+      _own.startswith("1. 담당하는 필요 항목이 없는 정의 0\n2. 담당하는 정의가 없는 말단 필요 0\n3. 답이 없는 질문 항목 "), _own[:200])
+
 print("실패 %d" % len(failed) if failed else "모두 통과")
 sys.exit(1 if failed else 0)

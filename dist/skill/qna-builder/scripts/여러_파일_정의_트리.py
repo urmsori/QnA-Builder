@@ -4,6 +4,7 @@
     python3 여러_파일_정의_트리.py 나누기 <정의 트리 파일> <디렉토리>
     python3 여러_파일_정의_트리.py 합치기 <디렉토리> <정의 트리 파일>
     python3 여러_파일_정의_트리.py 점검 <디렉토리>
+    python3 여러_파일_정의_트리.py 담당 <정의 트리 디렉토리> <필요 트리 디렉토리>
 
 같은 입력에 늘 같은 출력을 낸다. 점검은 고칠 자리로 보이는 자리를 제안만 한다.
 """
@@ -428,6 +429,57 @@ def check(directory):
     return "\n".join(out) + "\n"
 
 
+# ---------------------------------------------------------------- 담당 점검
+
+OWN = re.compile(r"- 담당은 ")
+STATE = "- 상태는 "
+
+
+def owned(tree_dir, need_dir):
+    """정의와 필요 항목이 이어진 자리를 센다. 담당하는 필요 항목이 없는 정의, 담당하는 정의가 없는 말단 필요,
+    답이 없는 질문 항목, 필요 상태가 없는 필요 항목을 찾는다."""
+    tree_dir, need_dir = os.path.abspath(tree_dir), os.path.abspath(need_dir)
+    taken, no_need = set(), []
+    for path in md_files(tree_dir):
+        full = os.path.normpath(os.path.join(tree_dir, *path.split("/")))
+        with open(full, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        if not lines or not HEAD.match(lines[0]):
+            continue
+        found = False
+        for line in lines:
+            if OWN.match(line):
+                for m in LINK.finditer(line):
+                    goal = os.path.normpath(os.path.join(os.path.dirname(full), m.group(2).partition("#")[0]))
+                    if goal.startswith(need_dir + os.sep) and os.path.isfile(goal):
+                        taken.add(goal)
+                        found = True
+        if not found:
+            no_need.append(path)
+    no_definition, no_answer, no_state = [], [], []
+    for path in md_files(need_dir):
+        full = os.path.normpath(os.path.join(need_dir, *path.split("/")))
+        if full == os.path.join(need_dir, README):
+            continue
+        with open(full, encoding="utf-8") as f:
+            lines = f.read().split("\n")
+        sentences = [l for l in lines if l.startswith("- ")]
+        state = [l[len(STATE):].strip() for l in sentences if l.startswith(STATE)]
+        if not state:
+            no_state.append(path)
+        leaf = os.path.basename(full) != README
+        question = bool(sentences) and sentences[0].rstrip().endswith("?")
+        if question and leaf:
+            no_answer.append(path)
+        if leaf and not question and state[:1] != ["제외"] and full not in taken:
+            no_definition.append(path)
+    out = []
+    for title, found in (("1. 담당하는 필요 항목이 없는 정의", no_need), ("2. 담당하는 정의가 없는 말단 필요", no_definition),
+                         ("3. 답이 없는 질문 항목", no_answer), ("4. 필요 상태가 없는 필요 항목", no_state)):
+        out += ["%s %d" % (title, len(found))] + ["  " + f for f in found]
+    return "\n".join(out) + "\n"
+
+
 # ---------------------------------------------------------------- 실행
 
 def main(argv):
@@ -452,6 +504,11 @@ def main(argv):
             if not os.path.isdir(argv[1]):
                 sys.exit("디렉토리가 아닙니다: %s" % argv[1])
             sys.stdout.write(check(argv[1]))
+        elif len(argv) == 3 and argv[0] == "담당":
+            for d in argv[1:]:
+                if not os.path.isdir(d):
+                    sys.exit("디렉토리가 아닙니다: %s" % d)
+            sys.stdout.write(owned(argv[1], argv[2]))
         else:
             sys.exit(USAGE)
     except Stop as stop:

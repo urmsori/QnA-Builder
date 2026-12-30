@@ -1,6 +1,6 @@
 # 실험 시나리오
 - 사용자 한 사람의 사정을 적은 Markdown 파일
-- [문답 빌더](../../../qna-builder/정의_트리/README.md)가 정리할 내용과 채점의 기준을 [문답 빌더 실험](../README.md)에 제공
+- [문답 빌더](../../../qna-builder-detail/정의_트리/README.md)가 정리할 내용과 채점의 기준을 [문답 빌더 실험](../README.md)에 제공
 - 저장소에서 놓이는 자리는 `definition-tree/experiment/scenarios/` 폴더
 - 첫 줄은 `# `로 시작하는 실험 시나리오의 이름
 - 이름 아래에 [사용자 역할](../실험_LLM_호출/실험_역할/사용자_역할.md)을 하는 LLM에게 하는 말을 적은 줄이 위치

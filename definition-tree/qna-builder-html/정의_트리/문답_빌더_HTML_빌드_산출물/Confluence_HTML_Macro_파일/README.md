@@ -1,5 +1,5 @@
 # Confluence HTML Macro 파일
-- [문답 빌더 Confluence HTML Macro](../../../../qna-builder/정의_트리/빌드_산출물/문답_빌더_프롬프트/문답_빌더_Confluence_HTML_Macro.md)를 이루는 파일 둘
+- [문답 빌더 Confluence HTML Macro](../../../../qna-builder-detail/정의_트리/빌드_산출물/문답_빌더_프롬프트/문답_빌더_Confluence_HTML_Macro.md)를 이루는 파일 둘
 - [로더](로더/README.md)는 사용자가 HTML Macro에 붙여 넣는 파일
 - [본체](본체.md)는 사용자가 Confluence 페이지에 첨부 파일로 올리는 파일
 - 새 버전으로 바꿀 때 사용자가 HTML Macro를 그대로 두고 [본체](본체.md)만 새로 올리도록 둘로 나눈 구성

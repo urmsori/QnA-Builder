@@ -12,7 +12,7 @@
 - [실험 프로그램](../실험_프로그램/README.md)이 명령에 넘기는 환경 변수에서 `CLAUDE_CODE_USER_EMAIL`, `CLAUDE_CODE_SESSION_ID`, `CLAUDE_CODE_REMOTE_SESSION_ID`, `CLAUDE_CODE_REMOTE`, `CLAUDE_CODE_ENTRYPOINT`, `CLAUDE_CODE_CHILD_SESSION`, `CLAUDE_CODE_SESSION_OWNER`를 제거
 - [실험 프로그램](../실험_프로그램/README.md)이 환경 변수 `CLAUDE_CODE_EXTRA_BODY`를 `{"output_config":{"effort":"low"}}`로 지정
 - 사용자가 환경 변수 `THINK`를 `off`로 주면 [실험 프로그램](../실험_프로그램/README.md)이 [문답 빌더 역할](실험_역할/문답_빌더_역할.md)의 호출에 `CLAUDE_CODE_EXTRA_BODY`를 `{"thinking":{"type":"disabled"}}`로 지정
-- 추론을 끈 LLM으로도 [정의 트리](../../../qna-builder/정의_트리/정의_트리/README.md)를 잘 작성하는지 보는 데 필요한 설정
+- 추론을 끈 LLM으로도 [정의 트리](../../../qna-builder-detail/정의_트리/정의_트리/README.md)를 잘 작성하는지 보는 데 필요한 설정
 - 추론을 끈 호출은 환경 변수 `CLAUDE_CODE_DISABLE_EXPERIMENTAL_BETAS`를 `1`로 추가
 - 명령의 종료 값이 0이고 표준 출력에 글이 있으면 성공
 - 성공한 호출의 답은 표준 출력에서 앞뒤 빈칸을 뗀 글

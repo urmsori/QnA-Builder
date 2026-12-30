@@ -160,17 +160,16 @@ check("문답 빌더 프롬프트는 한 글자도 고치지 않은 정의 트�
 extra = rest[len(prompt + "\n\n---\n\n"):]
 source = _tree.read("qna-builder-skill")
 start = source.index("#### Skill 덧붙임 글")
-end = source.index("### 점검 프로그램 파일")
-want = source[start:end].strip().replace("](../qna-builder/정의_트리.md#", "](#")
+end = source.index("#### 시험 제작 명령")
+want = source[start:end].strip().replace("](../qna-builder/정의_트리.md#", "](#").replace("](../qna-builder-detail/정의_트리.md#", "](#")
 # 가리키는 정의가 SKILL.md 안에 없는 링크는 말만 남는다.
 import re as _re
 _names = {l.lstrip("#").strip().replace(" ", "-") for l in (prompt + "\n" + want).split("\n") if l.startswith("#")}
 want = _re.sub(r"\[([^\]]+)\]\(#([^)]+)\)", lambda m: m.group(0) if m.group(2) in _names else m.group(1), want)
 check("SKILL.md 안에 가리키는 정의가 없는 링크가 없음", all(m in _names for m in _re.findall(r"\]\(#([^)]+)\)", md)))
 check("Skill 덧붙임 글은 그 정의와 그 아래 정의", extra == want + "\n", extra[:200])
-check("Skill 덧붙임 글의 아래 정의 다섯 개", [l for l in extra.split("\n") if l.startswith("#")]
-      == ["#### Skill 덧붙임 글", "##### 여러 파일 작성 디렉토리", "##### 시험 제작 명령", "##### 점검 도구 실행 명령",
-          "##### Skill에 없는 점검 도구", "##### 필요 트리 작성 디렉토리"])
+check("Skill 덧붙임 글의 아래 정의 세 개", [l for l in extra.split("\n") if l.startswith("#")]
+      == ["#### Skill 덧붙임 글", "##### 여러 파일 작성 디렉토리", "##### 점검 도구 실행 명령", "##### 필요 트리 작성 디렉토리"])
 for name in ("정의_이름_쓰임_점검.py", "한국어_학습용_어휘_목록.txt", "여러_파일_정의_트리.py", "시험_제작.py"):
     with open(os.path.join(folder, "scripts", name), "rb") as f, open(os.path.join(SKILL, "src", "scripts", name), "rb") as g:
         check("고치지 않고 복사: " + name, f.read() == g.read())
@@ -197,7 +196,7 @@ def write(path, content):
         f.write(content)
 
 
-for name in ("qna-builder", "qna-builder-skill", "qna-builder-html", "qna-builder-experiment"):
+for name in ("qna-builder", "qna-builder-detail", "qna-builder-skill", "qna-builder-html", "qna-builder-experiment"):
     base = os.path.join(tmp, "definition-tree", name)
     os.makedirs(base)
     one = os.path.join(base, "정의_트리.md")

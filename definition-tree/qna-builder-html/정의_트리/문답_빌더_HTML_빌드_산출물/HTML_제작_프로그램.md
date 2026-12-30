@@ -1,13 +1,13 @@
 # HTML 제작 프로그램
-- [문답 빌더](../../../qna-builder/정의_트리/README.md)가 [문답 빌더 HTML 빌드 산출물](README.md)을 다시 제작할 때 돌리는 Python 프로그램
-- [정의 트리](../../../qna-builder/정의_트리/정의_트리/README.md)가 바뀐 뒤 [웹 페이지 파일](웹_페이지_파일.md)과 [Confluence HTML Macro 파일](Confluence_HTML_Macro_파일/README.md)에 담긴 글을 그 [정의 트리](../../../qna-builder/정의_트리/정의_트리/README.md)에 맞추는 데 필요
+- [문답 빌더](../../../qna-builder-detail/정의_트리/README.md)가 [문답 빌더 HTML 빌드 산출물](README.md)을 다시 제작할 때 돌리는 Python 프로그램
+- [정의 트리](../../../qna-builder-detail/정의_트리/정의_트리/README.md)가 바뀐 뒤 [웹 페이지 파일](웹_페이지_파일.md)과 [Confluence HTML Macro 파일](Confluence_HTML_Macro_파일/README.md)에 담긴 글을 그 [정의 트리](../../../qna-builder-detail/정의_트리/정의_트리/README.md)에 맞추는 데 필요
 - 파일은 `html/build.py`
 - 실행 명령은 `python3 html/build.py`
 - 프로그램이 돌 때마다 `definition-tree/qna-builder/정의_트리`와 `definition-tree/qna-builder-html/정의_트리`를 읽음
-- 프로그램이 [문답 빌더 프롬프트](../../../qna-builder/정의_트리/빌드_산출물/문답_빌더_프롬프트/README.md)와 [LLM과 주고받는 글](../LLM과_주고받는_글/README.md)을 돌 때마다 두 [정의 트리](../../../qna-builder/정의_트리/정의_트리/README.md)에서 읽어 이어 붙임
-- 프로그램이 [정의 트리](../../../qna-builder/정의_트리/정의_트리/README.md)를 `definition-tree/tree.py` 모듈로 읽음
+- 프로그램이 [문답 빌더 프롬프트](../../../qna-builder-detail/정의_트리/빌드_산출물/문답_빌더_프롬프트/README.md)와 [LLM과 주고받는 글](../LLM과_주고받는_글/README.md)을 돌 때마다 두 [정의 트리](../../../qna-builder-detail/정의_트리/정의_트리/README.md)에서 읽어 이어 붙임
+- 프로그램이 [정의 트리](../../../qna-builder-detail/정의_트리/정의_트리/README.md)를 `definition-tree/tree.py` 모듈로 읽음
 - 프로그램이 이어 붙인 글에서 `definition-tree/qna-builder/정의_트리`로 가는 링크를 같은 글 안의 링크로 변경
-- 프로그램이 이어 붙인 글에서 가리키는 [정의](../../../qna-builder/정의_트리/정의_트리/정의/README.md)가 그 글 안에 없는 링크를 말만 남기고 삭제
+- 프로그램이 이어 붙인 글에서 가리키는 [정의](../../../qna-builder-detail/정의_트리/정의_트리/정의/README.md)가 그 글 안에 없는 링크를 말만 남기고 삭제
 - [문답 빌더 화면](../문답_빌더_화면/README.md)의 모양과 동작을 적은 파일은 `html/src` 폴더에 위치
 - [중계 프로그램](중계_프로그램/README.md)의 파일은 `html/relay` 폴더에 위치
 - 프로그램이 [웹 페이지 파일](웹_페이지_파일.md)을 `dist/qna-builder-web-page.html`로 제작

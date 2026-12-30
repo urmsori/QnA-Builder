@@ -6,7 +6,7 @@
 - without(text, 정의 이름): 그 정의와 그 아래 정의를 뺀 글
 - sentences(text, 정의 이름): 그 정의의 정의 문장들 ('- '를 뗀 글)
 - attach(main, sub): 프롬프트가 되는 정의 트리 뒤에 다른 정의 트리의 한 부분을 붙인 글.
-  붙이는 부분에서 문답 빌더 정의 트리로 가는 링크는 같은 글 안의 링크로 바꾼다.
+  붙이는 부분에서 문답 빌더 정의 트리와 문답 빌더 세부 정의 트리로 가는 링크는 같은 글 안의 링크로 바꾼다.
 - value(정의 문장들, 앞 글): 그 앞 글로 시작하는 정의 문장이 백틱 안에 적은 값
 """
 import os, re
@@ -88,7 +88,7 @@ def plain(sentence):
 
 def attach(main, sub, between=""):
     """between을 주면 두 글 사이에 빈 줄, between, 빈 줄을 차례로 둔다."""
-    sub = re.sub(r"\]\(\.\./qna-builder/정의_트리\.md#", "](#", sub)
+    sub = re.sub(r"\]\(\.\./qna-builder(?:-detail)?/정의_트리\.md#", "](#", sub)
     parts = [main.strip()] + ([between] if between else []) + [sub.strip()]
     whole = "\n\n".join(parts) + "\n"
     # 가리키는 정의가 붙인 글 안에 없는 링크는 말만 남긴다.

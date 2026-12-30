@@ -1,5 +1,5 @@
 # Confluence 페이지 읽기
-- 화면이 Confluence 페이지 하나의 본문을 읽어 [사용자의 자료](../../../../qna-builder/정의_트리/문답_빌더의_문답/사용자의_자료.md)에 넣는 [화면 행동](README.md)
+- 화면이 Confluence 페이지 하나의 본문을 읽어 [사용자의 자료](../../../../qna-builder-detail/정의_트리/문답_빌더의_문답/사용자의_자료.md)에 넣는 [화면 행동](README.md)
 - 행동 이름은 `Confluence 페이지 읽기`이고 값은 `페이지 id 또는 제목`
 - 도구 이름은 `read_confluence_page`이고 인자는 꼭 있어야 하는 `page`
 - 풀이는 `이 Confluence의 페이지 본문을 읽는다`

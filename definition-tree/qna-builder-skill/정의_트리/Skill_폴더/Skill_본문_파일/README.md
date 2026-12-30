@@ -9,7 +9,7 @@
 - [문답 빌더 프롬프트](../../../../qna-builder/정의_트리/빌드_산출물/문답_빌더_프롬프트/README.md) 뒤에 빈 줄 하나, `---` 한 줄, 빈 줄 하나가 차례로 위치
 - 그 뒤에 [Skill 덧붙임 글](Skill_덧붙임_글/README.md)이 위치
 - [Skill 덧붙임 글](Skill_덧붙임_글/README.md)에서 `definition-tree/qna-builder/정의_트리`로 가는 링크는 같은 파일 안의 링크로 변경
-- [Skill 덧붙임 글](Skill_덧붙임_글/README.md)에서 가리키는 [정의](../../../../qna-builder/정의_트리/정의_트리/정의_트리_구조/정의/README.md)가 이 파일 안에 없는 링크는 말만 남기고 삭제
+- [Skill 덧붙임 글](Skill_덧붙임_글/README.md)에서 가리키는 [정의](../../../../qna-builder/정의_트리/정의_트리/정의/README.md)가 이 파일 안에 없는 링크는 말만 남기고 삭제
 
 1. [Skill 머리글](Skill_머리글.md)
 2. [Skill 덧붙임 글](Skill_덧붙임_글/README.md)

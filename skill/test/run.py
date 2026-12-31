@@ -169,7 +169,7 @@ want = _re.sub(r"\[([^\]]+)\]\(#([^)]+)\)", lambda m: m.group(0) if m.group(2) i
 check("SKILL.md 안에 가리키는 정의가 없는 링크가 없음", all(m in _names for m in _re.findall(r"\]\(#([^)]+)\)", md)))
 check("Skill 덧붙임 글은 그 정의와 그 아래 정의", extra == want + "\n", extra[:200])
 check("Skill 덧붙임 글의 아래 정의 세 개", [l for l in extra.split("\n") if l.startswith("#")]
-      == ["#### Skill 덧붙임 글", "##### 여러 파일 작성 디렉토리", "##### 점검 도구 실행 명령", "##### 필요 트리 작성 파일"])
+      == ["#### Skill 덧붙임 글", "##### 여러 파일 작성 디렉토리", "##### 점검 도구 실행 명령", "##### 아이디어 트리 작성 파일"])
 for name in ("정의_이름_쓰임_점검.py", "한국어_학습용_어휘_목록.txt", "여러_파일_정의_트리.py", "시험_제작.py"):
     with open(os.path.join(folder, "scripts", name), "rb") as f, open(os.path.join(SKILL, "src", "scripts", name), "rb") as g:
         check("고치지 않고 복사: " + name, f.read() == g.read())

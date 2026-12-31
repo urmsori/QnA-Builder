@@ -17,7 +17,7 @@
 
 | 정의 트리 | 정리한 대상 | 빌드 산출물 |
 |---|---|---|
-| `definition-tree/qna-builder/정의_트리` | 문답 빌더의 핵심 (정의 8개) | 문답 빌더 프롬프트 (이 글 전체) |
+| `definition-tree/qna-builder/정의_트리` | 문답 빌더의 핵심 (정의 7개) | 문답 빌더 프롬프트 (이 글 전체) |
 | `definition-tree/qna-builder-detail/정의_트리` | 줄이기 전의 문답 빌더. 도구가 기대는 세부 | 프롬프트에 들어가지 않음 |
 | `definition-tree/qna-builder-skill/정의_트리` | 문답 빌더 Skill | `skill/`의 파일, `dist/skill/`, `dist/qna-builder-skill.zip` |
 | `definition-tree/qna-builder-html/정의_트리` | 문답 빌더 HTML | `html/`의 파일, `dist/qna-builder-web-page.html`, `dist/qna-builder-confluence.zip`, `dist/qna-builder-relay.zip` |

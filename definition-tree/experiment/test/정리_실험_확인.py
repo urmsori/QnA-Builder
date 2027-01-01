@@ -66,10 +66,10 @@ def test_parts():
     check("인스턴스: 표의 값", (values["차례 상한"], values["대기 표시"], values["채점 역할"]), ("60", "===대기===", "opus"))
     check("섹션", 실험.sections("앞말\n=== 정의 트리 ===\n# 가\n- 나\n===대기===\n"), {"정의 트리": "# 가\n- 나", "대기": ""})
     check("붙임 글은 실험 대상 글을 고치지 않고 아래에 붙음", 실험.below("글\n", "붙임"), "글\n\n---\n붙임\n")
-    m = 실험.measure({"아이디어 트리": "- 가\n  - 나일까?\n글", "정의 트리": "# 가\n- 1\n- 2\n## 나\n- 1", "인스턴스": "| 가 |\n\n| 나 |"})
+    m = 실험.measure({"아이디어 트리": "- 가\n  - 나일까? (질문)\n글", "정의 트리": "# 가\n- 1\n- 2\n## 나\n- 1", "인스턴스": "| 가 |\n\n| 나 |"})
     check("잰 값", m, {"정의": 2, "정의 문장": 3, "가장 긴 정의": 2, "아이디어": 2, "질문으로 남은 아이디어": 1, "인스턴스 줄": 2})
     given = 실험.material(실험.read(SCENARIO))
-    check("맡긴 정리의 자료", (given.startswith("## 하려는 것\n"), "\n## 사정\n1. 까닭" in given, "## 함께 건넨 글\n```" in given, "버릇" in given), (True, True, True, False))
+    check("맡긴 정리의 자료", (given.startswith("## 하려는 것\n"), "\n## 사정\n1. 까닭" in given, "## 함께 건넨 글\n```\n○○빵집 메뉴\n소금빵 3,200원" in given, "버릇" in given), (True, True, True, False))
 
 
 def test_entrusted():

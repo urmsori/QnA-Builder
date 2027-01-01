@@ -141,7 +141,7 @@ def material(scenario):
             picked.append("\n".join(["## 사정"] + [l for l in body if re.match(r"\d+\.", l)]))
         elif name.startswith("문답 중간에 주는 자료"):
             text = "\n".join(body)
-            m = re.search(r"```.*?```", text, flags=re.S)
+            m = re.search(r"^```.*?^```", text, flags=re.S | re.M)
             picked.append("## 함께 건넨 글\n" + (m.group(0) if m else text.strip("\n")))
     return "\n\n".join(picked) if picked else scenario
 
@@ -168,7 +168,7 @@ def measure(texts):
         "정의 문장": sum(counts),
         "가장 긴 정의": max(counts) if counts else 0,
         "아이디어": len(ideas),
-        "질문으로 남은 아이디어": sum(1 for l in ideas if l.rstrip().endswith("?")),
+        "질문으로 남은 아이디어": sum(1 for l in ideas if "?" in l),
         "인스턴스 줄": sum(1 for l in texts["인스턴스"].split("\n") if l.strip()),
     }
 

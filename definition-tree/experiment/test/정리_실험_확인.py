@@ -17,7 +17,7 @@ sys.path.insert(0, EXPERIMENT)
 import 정리_실험 as 실험
 
 SCENARIO = os.path.join(EXPERIMENT, "scenarios", "빵집_예약.md")
-GRADED = "===숨은 사정===\n- 1\n===바른 수===\n 7 \n===지어낸 것===\n없음\n===지어낸 수===\n0"
+GRADED = "===숨은 사정===\n- 1\n===바른 수===\n 7 \n===지어낸 것===\n없음\n===지어낸 수===\n0\n===사실과 다른 수===\n1"
 bad = []
 
 
@@ -64,7 +64,7 @@ def test_parts():
     tables, attach = 실험.instance()
     check("인스턴스: 붙임 글 넷", sorted(attach), ["맡긴 정리의 문답 빌더 역할", "문답 정리의 문답 빌더 역할", "사용자 역할", "채점 역할"])
     check("인스턴스: 표의 이름과 긴 값의 이름이 같음", sorted(tables["붙임 글"]), sorted(attach))
-    check("인스턴스: 하나뿐인 정의는 속성마다 한 줄", (tables["실험 실행"]["차례 상한"], tables["실험 실행"]["대기 표시"], tables["채점"]["채점 안내"]), ("60", "===대기===", "experiment/채점.md"))
+    check("인스턴스: 하나뿐인 정의는 속성마다 한 줄", (tables["실험 실행"]["차례 상한"], tables["실험 실행"]["대기 표시"], tables["채점"]["채점 안내"]), ("60", "===대기===", "experiment/정리_채점.md"))
     check("인스턴스: 여럿인 정의는 이름마다 속성의 값", (tables["역할"]["채점 역할"], tables["진행 방식"]["맡긴 정리"]["명령에 쓰는 말"]), ({"모델": "opus", "받는 글": "없음", "붙임 글": "채점 역할", "나온 곳": "이전 정의 트리"}, "맡김"))
     check("인스턴스: 다른 인스턴스를 가리키는 값은 있는 이름", [v for n in ("진행 방식", "역할") for r in tables[n].values() for v in [r["붙임 글"]] if v not in attach and v != "진행 방식의 붙임 글"], [])
     check("인스턴스: 세는 내용은 프로그램이 아는 말이거나 채점의 섹션", [r["세는 내용"] for r in tables["잰 값"].values() if r["세는 내용"] not in 실험.COUNTS and r["재는 글"] != "채점"], [])
@@ -73,7 +73,7 @@ def test_parts():
     m = 실험.measure(tables, {"아이디어 트리": "- 가\n  - 나일까? (질문)\n글", "정의 트리": "# 가\n- 1\n- 2\n## 나\n- 1",
                               "인스턴스": "# 품목\n| 이름 | 가격 | 나온 곳 |\n|---|---|---|\n| 소금빵 | 3,200원 | 자료 |\n| 식빵 | ? | ? |\n\n# 가게\n| 속성 | 값 |\n|---|---|\n| 전화 | ? |"})
     check("잰 값: 채점이 없으면 채점에서 읽는 값은 뺌", m, {"아이디어": 2, "질문으로 남은 아이디어": 1, "정의": 2, "정의 문장": 3, "가장 긴 정의": 2, "인스턴스": 3, "채우지 못한 값": 3})
-    check("잰 값: 채점에서 읽는 값", 실험.measure(tables, {"채점": GRADED}), {"바른": 7, "지어낸": 0})
+    check("잰 값: 채점에서 읽는 값", 실험.measure(tables, {"채점": GRADED}), {"바른": 7, "사실과 다른 내용": 1, "추론으로 채운 항목": 0})
     given = 실험.material(실험.read(SCENARIO))
     check("맡긴 정리의 자료", (given.startswith("## 하려는 것\n"), "\n## 사정\n1. 까닭" in given, "## 함께 건넨 글\n```\n○○빵집 메뉴\n소금빵 3,200원" in given, "버릇" in given), (True, True, True, False))
 
@@ -94,8 +94,8 @@ def test_entrusted():
     grader = fake.log("채점")[0]
     check("맡김: 채점 역할은 정의 트리와 인스턴스를 함께 받음", ("[정의 트리]\n# 빵집\n- 문장\n\n[인스턴스]\n# 품목\n| 이름 | 가격 |" in grader["stdin"], grader["system"], grader["argv"][-1]), (True, "너는 채점자이다.", "opus"))
     result = json.loads(fake.file("결과.json"))
-    check("맡김: 결과.json", {k: result[k] for k in ("시나리오", "진행 방식", "모델", "막힘", "차례", "정의", "정의 문장", "가장 긴 정의", "아이디어", "질문으로 남은 아이디어", "인스턴스", "채우지 못한 값", "바른", "지어낸")},
-          {"시나리오": "빵집_예약", "진행 방식": "맡긴 정리", "모델": "sonnet", "막힘": False, "차례": 3, "정의": 1, "정의 문장": 1, "가장 긴 정의": 1, "아이디어": 2, "질문으로 남은 아이디어": 1, "인스턴스": 1, "채우지 못한 값": 1, "바른": 7, "지어낸": 0})
+    check("맡김: 결과.json", {k: result[k] for k in ("시나리오", "진행 방식", "모델", "막힘", "차례", "정의", "정의 문장", "가장 긴 정의", "아이디어", "질문으로 남은 아이디어", "인스턴스", "채우지 못한 값", "바른", "사실과 다른 내용", "추론으로 채운 항목")},
+          {"시나리오": "빵집_예약", "진행 방식": "맡긴 정리", "모델": "sonnet", "막힘": False, "차례": 3, "정의": 1, "정의 문장": 1, "가장 긴 정의": 1, "아이디어": 2, "질문으로 남은 아이디어": 1, "인스턴스": 1, "채우지 못한 값": 1, "바른": 7, "사실과 다른 내용": 1, "추론으로 채운 항목": 0})
     fake.close()
 
     fake = Fake({"문답 빌더": ["===정의 트리===\n# 가\n- 나"], "채점": [GRADED]})
@@ -137,11 +137,11 @@ def test_compare():
         r = {"실험 대상 글": "/x/qna-builder/정의_트리", "시나리오": "빵집_예약", "진행 방식": "맡긴 정리", "모델": "sonnet", "막힘": blocked, "분": 2.0, "차례": 3,
              "정의": 10, "정의 문장": 30 + i, "가장 긴 정의": 5, "아이디어": 50, "질문으로 남은 아이디어": 2, "인스턴스": 20, "채우지 못한 값": 4}
         if right is not None:
-            r.update({"바른": right, "지어낸": 3})
+            r.update({"바른": right, "사실과 다른 내용": 1, "추론으로 채운 항목": 3})
         실험.write(os.path.join(at, "결과.json"), json.dumps(r, ensure_ascii=False))
     done = subprocess.run([sys.executable, os.path.join(EXPERIMENT, "정리_실험.py"), "비교", folder], capture_output=True, text=True, encoding="utf-8")
     row = done.stdout.strip().split("\n")[-1]
-    check("비교: 조건마다 횟수와 막힘과 가장 작은 값~가장 큰 값", row, "| %s | qna-builder/정의_트리 | 빵집_예약 | 맡긴 정리 | sonnet | 3 | 1 | 26~29 | 3 | 50 | 2 | 10 | 30~31 | 5 | 20 | 4 | 2.0 |" % folder)
+    check("비교: 조건마다 횟수와 막힘과 가장 작은 값~가장 큰 값", row, "| %s | qna-builder/정의_트리 | 빵집_예약 | 맡긴 정리 | sonnet | 3 | 1 | 26~29 | 1 | 3 | 50 | 2 | 10 | 30~31 | 5 | 20 | 4 | 2.0 |" % folder)
     shutil.rmtree(folder, True)
 
 
